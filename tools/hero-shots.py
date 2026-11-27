@@ -141,6 +141,20 @@ def main():
             page.wait_for_timeout(800)
             shot(page, "hero-06-char-select-iphone")
 
+            # 캐릭터 만들기(성별 미리보기) — 슬롯이 하나 남아 있어 바로 열립니다.
+            page.set_viewport_size({"width": 1280, "height": 800})
+            page.wait_for_timeout(600)
+            page.click("#char-add")
+            page.wait_for_selector("#char-create", state="visible", timeout=8000)
+            page.wait_for_timeout(500)
+            page.click("#gender-male")
+            page.fill("#char-name", "카이")
+            page.wait_for_timeout(500)
+            shot(page, "hero-07-char-create-desktop")
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(800)
+            shot(page, "hero-08-char-create-iphone")
+
             # 초상화 확대 컷 (원형 프레임만)
             page.set_viewport_size({"width": 1280, "height": 800})
             page.wait_for_timeout(600)

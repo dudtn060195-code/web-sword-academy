@@ -382,6 +382,26 @@ async function newCharacter(acc, name, gender) {
       ok('성별 스프라이트 코드 확인', 'hero-<성별>-<팔레트>-<프레임> · 카드 미리보기 공용');
     }
 
+    {
+      /* 2026-11-28 — 캐릭터 만들기 성별 카드도 선택 카드와 같은 남/여 검사 일러스트를 씁니다.
+       * 도트 미리보기(gc-sprite)는 남으면 안 되고, 그림은 비율을 지키는 object-fit: contain으로 깔립니다. */
+      assert.ok(html.includes('class="gc-art" id="preview-female"') &&
+        html.includes('class="gc-art" id="preview-male"'), '캐릭터 만들기 미리보기가 일러스트(gc-art)로 바뀌지 않았습니다');
+      assert.ok(!html.includes('gc-sprite'), '옛 도트 미리보기 클래스(gc-sprite)가 남아 있습니다');
+      assert.ok(html.includes('.gc-art {') && html.includes('object-fit: contain'),
+        'gc-art 스타일(비율 유지 object-fit)이 없습니다');
+      const mainJs = await (await fetch(BASE + '/main.js')).text();
+      const preview = mainJs.slice(mainJs.indexOf('function renderGenderPreviews'), mainJs.indexOf('function selectGender'));
+      assert.ok(preview.includes('HERO_ART.female') && preview.includes('HERO_ART.male'),
+        '캐릭터 만들기 미리보기가 HERO_ART를 쓰지 않습니다');
+      for (const f of ['select-female.png', 'select-male.png']) {
+        const art = await fetch(BASE + '/assets/hero/' + f);
+        assert.strictEqual(art.status, 200, f + ' → ' + art.status);
+      }
+      ok('캐릭터 만들기 미리보기 — 남/여 검사 일러스트',
+        'gc-art · object-fit contain · select-{female,male}.png 200');
+    }
+
     const health = await (await fetch(BASE + '/healthz')).json();
     assert.strictEqual(health.ok, true);
     assert.ok(health.store && typeof health.store.accounts === 'number', '/healthz에 계정 수가 없습니다');

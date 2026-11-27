@@ -270,6 +270,22 @@ def main():
             page.wait_for_selector("#char-select", state="visible", timeout=20000)
             page.click("#char-add")
             page.wait_for_selector("#char-create", state="visible", timeout=10000)
+            # 2026-11-28 — 성별 카드 미리보기가 남/여 검사 일러스트인지(로드 완료·비율 유지)
+            page.wait_for_function(
+                "() => ['preview-female', 'preview-male'].every(id => {"
+                " const i = document.getElementById(id);"
+                " return i && i.complete && i.naturalWidth > 0; })",
+                timeout=10000)
+            arts = page.eval_on_selector_all(
+                "#preview-female, #preview-male",
+                "els => els.map(e => ({ src: e.currentSrc.split('/').pop(), nw: e.naturalWidth,"
+                " nh: e.naturalHeight, fit: getComputedStyle(e).objectFit }))")
+            art_ok = (len(arts) == 2
+                      and sorted(a["src"] for a in arts) == ["select-female.png", "select-male.png"]
+                      and all(a["nw"] == 560 and a["nh"] == 740 for a in arts)
+                      and all(a["fit"] == "contain" for a in arts))
+            ck.check("캐릭터 만들기 미리보기 — 남/여 검사 일러스트", art_ok,
+                     " · ".join("%s %dx%d %s" % (a["src"], a["nw"], a["nh"], a["fit"]) for a in arts))
             page.fill("#char-name", "타이틀검사")
             page.click("#char-create-btn")
             page.wait_for_selector("#hud:not(.hidden)", state="visible", timeout=30000)

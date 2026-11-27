@@ -337,11 +337,6 @@
     return def ? def.aura : '오러 없음';
   }
 
-  /** 이름 → 팔레트 (게임 안 캐릭터와 카드 미리보기가 같은 색을 쓰게) */
-  function charPalette(name) {
-    return hashStr(String(name || '')) % CHAR_PALETTES.length;
-  }
-
   function isFinePointer() {
     try {
       return !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
@@ -712,12 +707,12 @@
 
   const createState = { gender: 'female' };
 
+  /* 2026-11-28 — 캐릭터 만들기 카드도 선택 카드와 같은 남/여 검사 일러스트를 씁니다.
+     (카드 위 '여자·남자' 글씨가 뜻을 전하므로 그림은 장식으로 둡니다.)
+     맵 위를 걷는 도트 캐릭터는 그대로입니다. */
   function renderGenderPreviews() {
-    const name = ((el.charName && el.charName.value) || '').trim();
-    // 이름을 넣기 전에는 기본 팔레트(갈색 머리·푸른 옷)로 보여 줍니다.
-    const palIdx = name ? charPalette(name) : 0;
-    if (el.previewFemale) el.previewFemale.src = heroSpriteDataUrl('female', palIdx);
-    if (el.previewMale) el.previewMale.src = heroSpriteDataUrl('male', palIdx);
+    if (el.previewFemale) el.previewFemale.src = HERO_ART.female;
+    if (el.previewMale) el.previewMale.src = HERO_ART.male;
   }
 
   function selectGender(gender) {

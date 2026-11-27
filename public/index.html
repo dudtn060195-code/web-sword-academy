@@ -1882,14 +1882,21 @@
 
   .gc-label { font-size: 12.5px; font-weight: 800; color: #e8d9a9; letter-spacing: 0.02em; }
 
-  .gc-sprite {
-    width: 72px;
-    height: 108px;
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
+  /* 2026-11-28 — 캐릭터 만들기 카드도 도트 스프라이트 대신 남/여 검사 일러스트를 씁니다.
+     선택 카드(.cs-art)와 같은 투명 PNG를 카드 폭에 맞춰 비율 그대로(object-fit: contain) 보여 주고,
+     키만 제한해 화면이 길어지지 않게 합니다. 그림이 잘린 아래쪽은 그라데이션으로 카드에 스며듭니다. */
+  .gc-art {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 286px;
+    object-fit: contain;
+    object-position: bottom center;
     -webkit-user-drag: none;
     pointer-events: none;
-    filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
+    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.5));
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 80%, rgba(0, 0, 0, 0) 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 80%, rgba(0, 0, 0, 0) 100%);
   }
 
   .hint.centered { text-align: center; }
@@ -1909,7 +1916,17 @@
     .overlay h2 { font-size: 18px; }
     .cs-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
     .cs-art { height: 138px; }
-    .gc-sprite { width: 62px; height: 93px; }
+    .gc-art { max-height: 210px; }
+  }
+
+  /* 화면 높이가 낮은 가로 화면(아이폰 가로 등)에서는 그림을 낮추고,
+     패널이 화면 위로 잘려 보이지 않도록 위에서부터 스크롤되게 합니다. */
+  @media (max-height: 700px) {
+    .gc-art { max-height: 200px; }
+  }
+
+  @media (max-height: 600px) {
+    #char-create { align-items: flex-start; }
   }
 
   /* ══════════ Step 6 — 퀘스트 HUD · NPC 대화창 · 알림 ══════════ */
@@ -2361,7 +2378,7 @@
   }
 
   /* 픽셀 그림은 확대해도 또렷하게 */
-  .gc-sprite, .jp-rune, .nd-portrait img,
+  .jp-rune, .nd-portrait img,
   .bcmd-rune, .skill-rune, .item-ico {
     image-rendering: pixelated;
     image-rendering: crisp-edges;
@@ -3497,11 +3514,11 @@
     <div class="gc-grid">
       <button class="gc-card" id="gender-female" data-gender="female" type="button" aria-pressed="false">
         <span class="gc-label">여자</span>
-        <img class="gc-sprite" id="preview-female" alt="" draggable="false">
+        <img class="gc-art" id="preview-female" alt="" draggable="false">
       </button>
       <button class="gc-card" id="gender-male" data-gender="male" type="button" aria-pressed="false">
         <span class="gc-label">남자</span>
-        <img class="gc-sprite" id="preview-male" alt="" draggable="false">
+        <img class="gc-art" id="preview-male" alt="" draggable="false">
       </button>
     </div>
     <label for="char-name" class="label-gap">캐릭터 이름</label>
