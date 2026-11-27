@@ -3211,7 +3211,8 @@ async function newCharacter(acc, name, gender) {
         cr.close();
       }
 
-      /* ══════════ 2026-11-27 — 소드리아 타이틀 시작 화면 ══════════
+      /* ══════════ 2026-11-27 — 소드리아 타이틀 시작 화면
+       *       2026-11-28 — '새 게임'·'불러오기' → 하나의 '로그인'(주인공 버튼) + 작은 설정·안내
        * 일러스트를 화면 가득 깔고 왼쪽에 실제로 눌리는 메뉴를 얹었습니다.
        * 그림에 그려져 있던 정적 메뉴는 assets/title-bg-clean.jpg에서 지웠고,
        * 설정·조작 안내 창은 #hud 밖으로 빼서 타이틀에서도 열립니다. */
@@ -3222,15 +3223,35 @@ async function newCharacter(acc, name, gender) {
         assert.ok(/<title>소드리아 · 검술 아카데미 온라인<\/title>/.test(htmlT),
           '탭 제목이 "소드리아 · 검술 아카데미 온라인"이 아닙니다');
 
-        for (const id of ['title-new', 'title-load', 'title-settings', 'title-help',
-          'title-back', 'title-card', 'title-load-badge', 'title-account']) {
+        for (const id of ['title-login', 'title-login-badge', 'title-login-sub',
+          'title-settings', 'title-help', 'title-back', 'title-card', 'title-account']) {
           assert.ok(new RegExp('id="' + id + '"').test(htmlT), '타이틀 화면에 ' + id + '가 없습니다');
         }
+        for (const gone of ['title-new', 'title-load', 'title-load-badge']) {
+          assert.ok(!new RegExp('id="' + gone + '"').test(htmlT),
+            '옛 버튼 ' + gone + '가 아직 남아 있습니다(로그인으로 합쳐야 함)');
+        }
         const menu = htmlT.slice(htmlT.indexOf('class="title-menu"'), htmlT.indexOf('<div class="auth-veil"'));
-        for (const label of ['새 게임', '불러오기', '설정', '조작 안내']) {
+        for (const label of ['로그인', '설정', '조작 안내']) {
           assert.ok(menu.includes(label), '타이틀 메뉴에 "' + label + '" 버튼이 없습니다');
         }
+        assert.ok(!menu.includes('새 게임') && !menu.includes('불러오기'),
+          '타이틀 메뉴에 옛 "새 게임/불러오기" 글자가 남아 있습니다');
         assert.ok(!menu.includes('게임 종료'), '타이틀 메뉴에 데스크톱용 "게임 종료"가 남아 있습니다');
+
+        /* 로그인 = 주인공 버튼(금테·광·검 문장), 설정·조작 안내 = 그 아래 작은 두 칸 */
+        const hero = htmlT.slice(htmlT.indexOf('id="title-login"'), htmlT.indexOf('class="tm-minor"'));
+        assert.ok(hero.includes('tm-btn tm-hero'), '로그인 버튼에 tm-hero(주인공) 클래스가 없습니다');
+        assert.ok(hero.includes('tm-crest'), '로그인 버튼에 검 문장(tm-crest)이 없습니다');
+        assert.ok(hero.includes('id="title-login-badge"'), "로그인 버튼에 '이어하기' 배지가 없습니다");
+        const minor = htmlT.slice(htmlT.indexOf('class="tm-minor"'), htmlT.indexOf('class="title-note"'));
+        for (const id of ['title-settings', 'title-help']) {
+          assert.ok(minor.includes('id="' + id + '"') && minor.includes('tm-small'),
+            id + '가 작은 보조 버튼(tm-small)이 아닙니다');
+        }
+        for (const css of ['#start .tm-hero {', '#start .tm-small {', '#start .tm-minor {']) {
+          assert.ok(htmlT.includes(css), '타이틀 버튼 스타일 ' + css + ' 이 없습니다');
+        }
         assert.ok(htmlT.includes('assets/title-bg-clean.jpg'), '타이틀 배경 그림 경로가 없습니다');
 
         /* 설정·조작 안내 창은 #hud 밖 — 타이틀에서도 열려야 합니다 */
@@ -3246,14 +3267,17 @@ async function newCharacter(acc, name, gender) {
           assert.ok(htmlT.includes(text), '조작 안내 창에 "' + text + '" 안내가 없습니다');
         }
 
-        /* main.js — 타이틀 흐름 (새 게임/불러오기/설정/조작 안내, 세션이 살아 있으면 이어하기) */
+        /* main.js — 타이틀 흐름 (로그인 하나 + 설정/조작 안내, 세션이 살아 있으면 이어하기) */
         for (const fn of ['function titleSession()', 'function openAuthCard(', 'function closeAuthCard(',
           'function showTitleHome(', 'function syncTitle(']) {
           assert.ok(mainT.includes(fn), 'main.js에 ' + fn + '가 없습니다');
         }
-        for (const id of ['el.titleNew', 'el.titleLoad', 'el.titleSettings', 'el.titleHelp', 'el.titleBack']) {
+        for (const id of ['el.titleLogin', 'el.titleSettings', 'el.titleHelp', 'el.titleBack']) {
           assert.ok(mainT.includes(id + '.addEventListener'), id + ' 버튼이 연결되지 않았습니다');
         }
+        assert.ok(!mainT.includes('el.titleNew') && !mainT.includes('el.titleLoad'),
+          'main.js에 옛 새 게임/불러오기 연결이 남아 있습니다');
+        assert.ok(mainT.includes('el.titleLoginBadge'), "main.js가 '이어하기' 배지를 다루지 않습니다");
         const boot = mainT.slice(mainT.indexOf('async function bootstrapAuth()'),
           mainT.indexOf('/* ──────────────── 전투 커맨드 정의'));
         assert.ok(boot.includes('showTitleHome()'), '세션 확인 뒤 타이틀로 돌아가지 않습니다');
@@ -3269,13 +3293,15 @@ async function newCharacter(acc, name, gender) {
           assert.strictEqual(buf[0], 0xff, file + '이 JPEG가 아닙니다');
         }
 
-        /* e2e — 타이틀 화면 실제 브라우저 검사 */
+        /* e2e — 타이틀 화면 실제 브라우저 검사(로그인 하나 · 세 화면 크기 · 겹침 없음) */
         const e2eTitle = fs.readFileSync(path.join(__dirname, 'e2e-title.py'), 'utf8');
-        assert.ok(e2eTitle.includes('#title-load') && e2eTitle.includes('#title-back'),
+        assert.ok(e2eTitle.includes('#title-login') && e2eTitle.includes('#title-back'),
           '타이틀 화면 e2e 테스트가 없습니다');
+        assert.ok(e2eTitle.includes('1920') && e2eTitle.includes('390'),
+          '타이틀 e2e가 데스크톱·아이폰 크기를 함께 확인하지 않습니다');
 
-        ok('⑪ 타이틀 시작 화면 — 일러스트 배경 · 실제 버튼 4개 · 타이틀로 돌아오기',
-          'title-bg-clean.jpg · 새 게임/불러오기/설정/조작 안내 · 이어하기 배지');
+        ok('⑪ 타이틀 시작 화면 — 일러스트 배경 · 로그인(주인공) + 작은 설정·조작 안내',
+          'title-bg-clean.jpg · tm-hero/tm-crest · 로그인=이어하기 배지 · e2e 4화면');
       }
 
 

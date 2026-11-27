@@ -54,9 +54,9 @@
   const el = {
     start: document.getElementById('start'),
     /* 2026-11-27 — 타이틀 화면: 일러스트 위 실제 메뉴 */
-    titleNew: document.getElementById('title-new'),
-    titleLoad: document.getElementById('title-load'),
-    titleLoadBadge: document.getElementById('title-load-badge'),
+    titleLogin: document.getElementById('title-login'),
+    titleLoginBadge: document.getElementById('title-login-badge'),
+    titleLoginSub: document.getElementById('title-login-sub'),
     titleSettings: document.getElementById('title-settings'),
     titleHelp: document.getElementById('title-help'),
     titleBack: document.getElementById('title-back'),
@@ -343,21 +343,25 @@
 
   const titleState = { pane: 'login' };
 
-  /** 지금 로그인되어 있는가 (타이틀 '불러오기'가 이어하기가 되는 기준) */
+  /** 지금 로그인되어 있는가 (타이틀 '로그인'이 이어하기가 되는 기준) */
   function titleSession() {
     return !!(auth.token && auth.account);
   }
 
-  /** 타이틀 왼쪽 메뉴의 안내 문구 · '이어하기' 배지 */
+  /** 타이틀 왼쪽 메뉴의 안내 문구 · '로그인'의 이어하기 배지 · 작은 설명 */
   function syncTitle() {
     const on = titleSession();
     if (el.titleAccount) {
       const who = on ? (auth.account.displayName || auth.account.username) : '';
       el.titleAccount.textContent = on
-        ? who + ' 님으로 로그인되어 있습니다 · 불러오기로 이어서'
-        : '아직 로그인하지 않았습니다 · 새 게임으로 시작해 보세요';
+        ? who + ' 님으로 로그인되어 있습니다 · 로그인으로 이어서'
+        : '아직 로그인하지 않았습니다 · 로그인으로 모험을 시작해 보세요';
     }
-    if (el.titleLoadBadge) el.titleLoadBadge.classList.toggle('hidden', !on);
+    if (el.titleLoginBadge) el.titleLoginBadge.classList.toggle('hidden', !on);
+    if (el.titleLoginSub) {
+      el.titleLoginSub.textContent = on ? '캐릭터를 골라 이어서' : '아이디로 모험을 시작하세요';
+    }
+    if (el.titleLogin) el.titleLogin.setAttribute('aria-label', on ? '로그인 · 이어하기' : '로그인');
   }
 
   /** 로그인·회원가입 카드를 타이틀 위에 올립니다. */
@@ -372,7 +376,7 @@
       el.start.classList.add('auth-open');
     }
     const signup = titleState.pane === 'signup';
-    if (el.titleCardKicker) el.titleCardKicker.textContent = signup ? '새 게임 · 계정 만들기' : '불러오기 · 로그인';
+    if (el.titleCardKicker) el.titleCardKicker.textContent = signup ? '계정 만들기' : '로그인';
     if (el.titleCardName) el.titleCardName.textContent = signup ? '새 모험을 시작할까요?' : '모험을 이어갈까요?';
     if (el.titleCardSub) {
       el.titleCardSub.textContent = signup
@@ -855,7 +859,7 @@
       return;
     }
     /* 2026-11-27 — 세션이 살아 있으면 예전처럼 바로 마을로 들어가지 않고
-     * 타이틀에 남습니다. '불러오기'가 '이어하기'가 되어 캐릭터 선택으로 갑니다. */
+     * 타이틀에 남습니다. '로그인'이 '이어하기'가 되어 캐릭터 선택으로 갑니다. */
     auth.token = stored.token;
     auth.account = r.data.account;
     auth.characters = r.data.characters || [];
@@ -5799,25 +5803,12 @@
   if (el.toSignup) el.toSignup.addEventListener('click', () => switchAuthTab('signup'));
   if (el.toLogin) el.toLogin.addEventListener('click', () => switchAuthTab('login'));
 
-  /* ── 타이틀 메뉴 (2026-11-27) ──
+  /* ── 타이틀 메뉴 (2026-11-28) ──
    * 일러스트 위의 실제 버튼에서 화면으로 이어집니다.
-   *   새 게임  — 로그인 전: 계정 만들기 / 로그인 후: 캐릭터 만들기
-   *   불러오기 — 로그인 전: 로그인    / 로그인 후: 캐릭터 선택(이어하기)
-   *   설정 · 조작 안내 — 게임 안에서 쓰는 창을 그대로 */
-  if (el.titleNew) {
-    el.titleNew.addEventListener('click', () => {
-      if (titleSession()) {
-        showScreen('select');
-        renderCharacterSelect();
-        selectMessage('');
-        openCreate();
-        return;
-      }
-      openAuthCard('signup');
-    });
-  }
-  if (el.titleLoad) {
-    el.titleLoad.addEventListener('click', () => {
+   *   로그인 — 로그인 전: 로그인 카드(안에서 '계정 만들기'로 전환) / 로그인 후: 캐릭터 선택(이어하기)
+   *   설정 · 조작 안내 — 로그인 아래 작은 보조 버튼(게임 안에서 쓰는 창을 그대로) */
+  if (el.titleLogin) {
+    el.titleLogin.addEventListener('click', () => {
       if (!titleSession()) {
         openAuthCard('login');
         return;

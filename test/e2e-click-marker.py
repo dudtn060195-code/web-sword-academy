@@ -127,9 +127,9 @@ def main():
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(BASE + "/?renderer=canvas", wait_until="domcontentloaded")
-            # 2026-11-27 — 타이틀 메뉴가 먼저 뜨므로 '불러오기'를 눌러 로그인 카드를 엽니다.
-            page.wait_for_selector("#title-load", state="visible", timeout=40000)
-            page.click("#title-load")
+            # 2026-11-27 — 타이틀 메뉴가 먼저 뜨므로 '로그인'을 눌러 로그인 카드를 엽니다.
+            page.wait_for_selector("#title-login", state="visible", timeout=40000)
+            page.click("#title-login")
             page.wait_for_selector("#login-id", state="visible", timeout=20000)
             page.wait_for_timeout(2000)
 

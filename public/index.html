@@ -397,6 +397,271 @@
     #start .title-bg { background-position: 86% 30%; }
   }
 
+  /* ══════════════ 타이틀 로그인 (2026-11-28) ══════════════
+   * 새 게임·불러오기를 하나로 합친 '로그인'은 타이틀의 주인공 버튼입니다.
+   * 금빛 이중 테두리 + 사파이어 빛 + 검(⚔) 문장 + 금빛 글씨, 뒤에 천천히 숨쉬는 푸른 광.
+   * 설정·조작 안내는 그 아래 두 칸짜리 작은 보조 버튼입니다. */
+  #start .tm-hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    width: 100%;
+    min-height: clamp(90px, 12.8vh, 108px);
+    padding: 11px 18px 12px;
+    text-align: center;
+    border: 1px solid rgba(226, 198, 132, 0.95);
+    border-radius: 3px;
+    background:
+      radial-gradient(132% 66% at 50% -8%, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0) 62%),
+      radial-gradient(122% 96% at 50% 0%, rgba(100, 166, 250, 0.48) 0%, rgba(30, 66, 124, 0.14) 58%, rgba(10, 20, 38, 0) 100%),
+      linear-gradient(180deg, rgba(38, 78, 138, 0.97) 0%, rgba(16, 33, 62, 0.97) 52%, rgba(7, 14, 26, 0.98) 100%);
+    box-shadow:
+      0 0 0 1px rgba(9, 16, 28, 0.95),
+      0 0 0 3px rgba(214, 178, 100, 0.52),
+      0 0 26px rgba(84, 164, 255, 0.52),
+      0 0 64px rgba(30, 78, 168, 0.40),
+      inset 0 0 30px rgba(58, 128, 255, 0.34),
+      inset 0 1px 0 rgba(255, 246, 214, 0.66),
+      inset 0 -1px 0 rgba(214, 178, 100, 0.30),
+      0 12px 30px rgba(0, 0, 0, 0.52);
+    transition: box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+
+  /* 네 모서리 금빛 장식(ㄱ자) — 기존 파란 마름모(::before) 자리를 대신합니다 */
+  #start .tm-hero::before {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    z-index: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+    transform: none;
+    pointer-events: none;
+    border: 0;
+    background-color: transparent;
+    background-image:
+      linear-gradient(90deg, #efd79a, #efd79a),
+      linear-gradient(180deg, #efd79a, #efd79a),
+      linear-gradient(90deg, #efd79a, #efd79a),
+      linear-gradient(180deg, #efd79a, #efd79a),
+      linear-gradient(90deg, #efd79a, #efd79a),
+      linear-gradient(180deg, #efd79a, #efd79a),
+      linear-gradient(90deg, #efd79a, #efd79a),
+      linear-gradient(180deg, #efd79a, #efd79a);
+    background-repeat: no-repeat;
+    background-position:
+      left top, left top,
+      right top, right top,
+      left bottom, left bottom,
+      right bottom, right bottom;
+    background-size:
+      17px 2px, 2px 17px,
+      17px 2px, 2px 17px,
+      17px 2px, 2px 17px,
+      17px 2px, 2px 17px;
+    box-shadow: none;
+    filter: drop-shadow(0 0 5px rgba(255, 214, 128, 0.6));
+    opacity: 0.92;
+  }
+
+  /* 뒤에서 천천히 숨쉬는 푸른 광 — 버튼 바깥으로 번집니다 */
+  #start .tm-hero::after {
+    content: "";
+    position: absolute;
+    inset: -15px;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 17px;
+    background: radial-gradient(58% 64% at 50% 50%, rgba(96, 168, 255, 0.55), rgba(96, 168, 255, 0) 72%);
+    filter: blur(8px);
+    animation: heroAura 4.8s ease-in-out infinite;
+  }
+
+  @keyframes heroAura {
+    0%, 100% { opacity: 0.46; }
+    50%      { opacity: 1; }
+  }
+
+  /* 마름모 금테 안의 검 문장 */
+  #start .tm-hero .tm-crest {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(32px, 3.8vh, 38px);
+    height: clamp(32px, 3.8vh, 38px);
+    margin: 0 0 6px;
+    font-size: clamp(16px, 1.7vh, 20px);
+    line-height: 1;
+  }
+
+  #start .tm-hero .tm-crest::before {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    z-index: -1;
+    transform: rotate(45deg);
+    border: 1px solid rgba(240, 214, 150, 0.95);
+    background: linear-gradient(135deg, rgba(74, 140, 216, 0.6) 0%, rgba(12, 24, 44, 0.92) 100%);
+    box-shadow: 0 0 14px rgba(170, 218, 255, 0.6), inset 0 0 10px rgba(104, 176, 255, 0.6);
+  }
+
+  #start .tm-hero .tm-crest .tm-ico {
+    font-size: 0.8em;
+    filter: grayscale(1) brightness(2.6) contrast(1.1) drop-shadow(0 0 7px rgba(255, 226, 160, 0.9));
+  }
+
+  #start .tm-hero .tm-label {
+    flex: none;
+    font-family: "AppleMyungjo", "Batang", "Nanum Myeongjo", "Times New Roman", Georgia, serif;
+    font-size: clamp(26px, 2.6vw, 33px);
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-indent: 0.2em;
+    line-height: 1.1;
+    background: linear-gradient(180deg, #fffdf4 0%, #f8e8ba 44%, #cfa54e 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 12px rgba(255, 226, 150, 0.32));
+  }
+
+  #start .tm-hero .tm-hero-sub {
+    margin-top: 4px;
+    font-family: inherit;
+    font-size: clamp(10px, 0.95vw, 12px);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-indent: 0.14em;
+    color: rgba(223, 233, 247, 0.78);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    word-break: keep-all;
+  }
+
+  /* '이어하기' — 금빛 리본처럼 테두리 위에 살짝 걸칩니다(안쪽 모서리 장식과 겹치지 않게) */
+  #start .tm-hero .tm-badge {
+    position: absolute;
+    z-index: 2;
+    top: -9px;
+    right: 10px;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    border: 1px solid rgba(92, 66, 18, 0.55);
+    animation: badgeGlow 2.6s ease-in-out infinite;
+  }
+
+  @keyframes badgeGlow {
+    0%, 100% { box-shadow: 0 0 8px rgba(226, 187, 96, 0.45); }
+    50%      { box-shadow: 0 0 16px rgba(255, 232, 160, 0.95); }
+  }
+
+  #start .tm-hero:hover,
+  #start .tm-hero:focus-visible,
+  #start .tm-hero:active {
+    transform: none;
+    border-color: #fff0c8;
+    background:
+      radial-gradient(122% 96% at 50% 0%, rgba(126, 184, 255, 0.54) 0%, rgba(38, 80, 148, 0.16) 58%, rgba(10, 20, 38, 0) 100%),
+      linear-gradient(180deg, rgba(48, 92, 158, 0.98) 0%, rgba(22, 44, 80, 0.98) 52%, rgba(10, 19, 34, 0.99) 100%);
+    box-shadow:
+      0 0 0 1px rgba(9, 16, 28, 0.95),
+      0 0 0 3px rgba(230, 195, 116, 0.46),
+      0 0 34px rgba(96, 172, 255, 0.62),
+      0 0 76px rgba(34, 86, 180, 0.46),
+      inset 0 0 0 1px rgba(255, 244, 208, 0.26),
+      inset 0 0 34px rgba(72, 146, 255, 0.42),
+      inset 0 1px 0 rgba(255, 246, 214, 0.72),
+      0 14px 34px rgba(0, 0, 0, 0.56);
+  }
+
+  #start .tm-hero:hover .tm-label,
+  #start .tm-hero:focus-visible .tm-label {
+    background: linear-gradient(180deg, #ffffff 0%, #ffefc4 44%, #e2b85e 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+
+  /* ── 로그인 아래 작은 보조 버튼 (설정 · 조작 안내) ── */
+  #start .tm-minor {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(6px, 0.9vh, 9px);
+    width: 100%;
+  }
+
+  #start .tm-small {
+    width: 100%;
+    min-height: 0;
+    justify-content: center;
+    gap: 0.42em;
+    padding: 0.5em 0.5em 0.5em 1.35em;
+    font-size: clamp(11px, 0.98vw, 13px);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: rgba(199, 214, 234, 0.84);
+    border: 1px solid rgba(150, 196, 255, 0.20);
+    background: linear-gradient(180deg, rgba(20, 36, 62, 0.72) 0%, rgba(8, 14, 26, 0.60) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(233, 206, 140, 0.16),
+      0 4px 12px rgba(0, 0, 0, 0.34);
+    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.7);
+  }
+
+  #start .tm-small::before {
+    left: 0.62em;
+    width: 0.32em;
+    height: 0.32em;
+    margin-top: -0.16em;
+    background: linear-gradient(135deg, #cfe6ff 0%, #6ba8dd 60%, #24496f 100%);
+    box-shadow: 0 0 6px rgba(120, 195, 255, 0.5);
+  }
+
+  #start .tm-small .tm-ico { font-size: 0.95em; opacity: 0.92; }
+
+  #start .tm-small:hover,
+  #start .tm-small:focus-visible {
+    transform: none;
+    color: #f1f7ff;
+    border-color: rgba(158, 214, 255, 0.6);
+    background: linear-gradient(180deg, rgba(32, 56, 92, 0.84) 0%, rgba(12, 20, 36, 0.70) 100%);
+    box-shadow:
+      0 0 14px rgba(66, 152, 255, 0.3),
+      inset 0 1px 0 rgba(240, 216, 150, 0.4),
+      0 4px 14px rgba(0, 0, 0, 0.4);
+  }
+
+  #start .tm-small:active { transform: scale(0.985); }
+
+  @media (prefers-reduced-motion: reduce) {
+    #start .tm-hero::after { animation: none; opacity: 0.78; }
+    #start .tm-hero .tm-badge { animation: none; }
+  }
+
+  /* 세로 화면 — 로그인은 조금 더 크게, 보조 버튼은 누르기 편한 높이로 */
+  @media (max-aspect-ratio: 1/1) {
+    #start .tm-hero { min-height: 98px; padding: 10px 14px 11px; }
+    #start .tm-hero .tm-label { font-size: 28px; }
+    #start .tm-small { padding: 0.62em 0.5em 0.62em 1.5em; font-size: 13px; }
+  }
+
+  /* 가로가 아주 낮은 화면(아이폰 가로 등) — 세로 공간을 아껴 겹침 없이 */
+  @media (max-height: 460px) {
+    #start .tm-hero { min-height: 74px; padding: 6px 14px 7px; }
+    #start .tm-hero .tm-crest { width: 22px; height: 22px; margin-bottom: 2px; font-size: 13px; }
+    #start .tm-hero .tm-crest::before { inset: 4px; }
+    #start .tm-hero .tm-label { font-size: 23px; }
+    #start .tm-hero .tm-hero-sub { margin-top: 2px; font-size: 9.5px; }
+    #start .tm-small { padding: 0.4em 0.4em 0.4em 1.25em; font-size: 11px; }
+    #start .title-note { margin-top: 0.5em; line-height: 1.45; }
+  }
+
   .panel {
     width: min(430px, 100%);
     background: var(--panel);
@@ -3123,31 +3388,34 @@
 
   <!-- 실제로 눌리는 타이틀 메뉴 -->
   <nav class="title-menu" aria-label="타이틀 메뉴">
-    <button id="title-new" class="tm-btn primary" type="button">
-      <span class="tm-ico" aria-hidden="true">⚔️</span><span class="tm-label">새 게임</span>
+    <!-- 로그인 — 타이틀의 주인공 버튼. 로그인 전: 로그인 카드 / 로그인 후: 캐릭터 선택(이어하기) -->
+    <button id="title-login" class="tm-btn tm-hero" type="button" aria-label="로그인">
+      <span class="tm-crest" aria-hidden="true"><span class="tm-ico">⚔️</span></span>
+      <span class="tm-label">로그인</span>
+      <span class="tm-hero-sub" id="title-login-sub">아이디로 모험을 시작하세요</span>
+      <span class="tm-badge hidden" id="title-login-badge">이어하기</span>
     </button>
-    <button id="title-load" class="tm-btn" type="button">
-      <span class="tm-ico" aria-hidden="true">📂</span><span class="tm-label">불러오기</span>
-      <span class="tm-badge hidden" id="title-load-badge">이어하기</span>
-    </button>
-    <button id="title-settings" class="tm-btn" type="button">
-      <span class="tm-ico" aria-hidden="true">⚙️</span><span class="tm-label">설정</span>
-    </button>
-    <button id="title-help" class="tm-btn" type="button">
-      <span class="tm-ico" aria-hidden="true">📖</span><span class="tm-label">조작 안내</span>
-    </button>
+    <!-- 로그인 아래 작은 보조 메뉴 -->
+    <div class="tm-minor">
+      <button id="title-settings" class="tm-btn tm-small" type="button">
+        <span class="tm-ico" aria-hidden="true">⚙️</span><span class="tm-label">설정</span>
+      </button>
+      <button id="title-help" class="tm-btn tm-small" type="button">
+        <span class="tm-ico" aria-hidden="true">📖</span><span class="tm-label">조작 안내</span>
+      </button>
+    </div>
     <p class="title-note">
       <span id="continent-name">소드리아</span> 대륙 · <b id="region-name">초보자의 마을</b><br>
-      <span id="title-account">아직 로그인하지 않았습니다 · 새 게임으로 시작해 보세요</span>
+      <span id="title-account">아직 로그인하지 않았습니다 · 로그인으로 모험을 시작해 보세요</span>
     </p>
   </nav>
 
   <div class="auth-veil" id="auth-veil" aria-hidden="true"></div>
 
-  <!-- 로그인 · 회원가입 카드 (새 게임·불러오기를 누르면 열립니다) -->
+  <!-- 로그인 · 회원가입 카드 ('로그인'을 누르면 열립니다) -->
   <section class="title-card" id="title-card" role="dialog" aria-modal="true" aria-labelledby="title-card-name">
     <button id="title-back" class="tm-back" type="button">← 타이틀로</button>
-    <div class="kicker" id="title-card-kicker">불러오기</div>
+    <div class="kicker" id="title-card-kicker">로그인</div>
     <h1 id="title-card-name">모험을 이어갈까요?</h1>
     <p class="tc-sub" id="title-card-sub">
       아이디로 로그인하면 내 캐릭터로 마을에 들어갑니다.
@@ -3181,7 +3449,7 @@
     <p id="err"></p>
     <p class="hint">
       아이디는 영문·숫자 4~12자, 비밀번호는 6자 이상입니다<br>
-      로그인은 한 번만 — 다음에 열면 <b>불러오기</b>로 마지막 캐릭터·지역에 이어집니다<br>
+      로그인은 한 번만 — 다음에 열면 <b>로그인</b>으로 마지막 캐릭터·지역에 이어집니다<br>
       <b>레벨·경험치·지역까지 계정에 저장됩니다</b>
     </p>
   </section>
