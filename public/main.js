@@ -4963,12 +4963,16 @@
       sfx('click');
     }
 
-    /** 클릭한 자리에 작게 목표 표시를 띄웁니다 (걷는 동안 잔잔하게 떨림) */
+    /** 클릭한 자리에 작게 목표 표시를 띄웁니다 (걷는 동안 잔잔하게 떨림)
+     *  2026-11-27 — 빠르게 연속 클릭하면 이전 링만 지우고 가운데 점은 남아
+     *  잔상처럼 쌓이던 버그 수정: 새로 그리기 전에 이전 표시(링 + 점 + 트윈)를
+     *  clearClickMarker()로 통째로 정리합니다. */
     showClickMarker(wx, wy) {
-      if (this.clickMarker) { this.clickMarker.destroy(); this.clickMarker = null; }
+      this.clearClickMarker();
       const ring = this.add.ellipse(wx, wy, 20, 10, 0x000000, 0).setDepth(500001);
       ring.setStrokeStyle(2, 0xffe9a8, 0.95);
       const dot = this.add.ellipse(wx, wy, 5, 3, 0xffe9a8, 0.9).setDepth(500001);
+      dot.setName('clickMarkerDot');
       this.clickMarker = ring;
       this.clickMarkerDot = dot;
       this.tweens.add({

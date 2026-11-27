@@ -3149,6 +3149,68 @@ async function newCharacter(acc, name, gender) {
           'disableGlobalCapture · addKeys(...,false) · e2e-keyboard.py');
       }
 
+      /* ══════════ 2026-11-27 — 필드 HP 자동 회복 속도 ══════════
+       * 영무 님: "체력바가 너무 빨리 참 (포션 같은 아이템이 필요 없을 정도로)".
+       * 예전 초당 3은 최대 HP 60을 20초에 다 채워, 맞아도 금방 회복됐습니다.
+       * 지금은 초당 0.12 — 약 8초에 1 HP. 서버에서 실제로 10초 재어 봅니다. */
+      {
+        assert.ok(BATTLE.fieldRegenPerSec > 0, '회복은 0보다 커야 합니다');
+        assert.ok(BATTLE.fieldRegenPerSec <= 0.25,
+          '초당 0.25 이하(2초에 0.5 HP 이하)여야 합니다: ' + BATTLE.fieldRegenPerSec);
+        assert.ok(BATTLE.playerHp / BATTLE.fieldRegenPerSec >= 240,
+          '최대 HP를 다 채우는 데 4분 이상 걸려야 합니다: ' +
+          Math.round(BATTLE.playerHp / BATTLE.fieldRegenPerSec) + '초');
+
+        const accR = await newAccount('regen');
+        const charR = await newCharacter(accR, '회복검사', 'male');
+        const R = await connectPlayer(accR, charR.id);
+        const cr = R.socket;
+        const wr = R.welcome;
+
+        /* 전투에 들어가 HP를 40으로 낮춘 뒤 바로 도망 — 필드 HP 40에서 재기 시작합니다. */
+        let cur = { x: wr.you.x, y: wr.you.y };
+        const startedList = [];
+        let startErr = null;
+        cr.on('battle:started', (d) => startedList.push(d));
+        cr.on('battle:error', (d) => { startErr = d; });
+        for (const def of MONSTER_CLOUDS) {
+          if (startedList.length) break;
+          const live = (wr.clouds || []).find((c) => c.id === def.id);
+          if (live && live.alive === false) continue;
+          const pos = cloudPosAt(def, Date.now());
+          cur = walkTo(cr, cur, pos);
+          await sleep(150);
+          startErr = null;
+          cr.emit('battle:start', { cloudId: def.id });
+          await sleep(400);
+        }
+        assert.ok(startedList.length, '회복 측정용 전투에 들어가지 못했습니다: ' +
+          JSON.stringify(startErr));
+
+        cr.emit('battle:debug', { hp: 40, gauge: 1 });
+        await sleep(200);
+        const fleeP = once(cr, 'battle:ended', 5000);
+        cr.emit('battle:action', { action: 'flee' });
+        const fled = await fleeP;
+        assert.strictEqual(fled.result, 'flee');
+
+        /* 전투 자리에서 멀어져 다시 부딪히지 않게 한 뒤 10초 잽니다. */
+        cur = walkTo(cr, cur, { x: wr.you.x, y: wr.you.y });
+        let hpNow = fled.hp;
+        cr.on('hp', (d) => { if (d && Number.isFinite(d.hp)) hpNow = d.hp; });
+        const hp0 = hpNow;
+        await sleep(10000);
+        const hp1 = hpNow;
+        const gain = hp1 - hp0;
+        assert.ok(gain >= 1 && gain <= 2,
+          '10초 동안 1~2 HP만 회복해야 합니다: ' + gain + ' HP (' + hp0 + ' → ' + hp1 + ')');
+        assert.ok(hp1 < fled.maxHp, '10초 만에 가득 차면 안 됩니다: ' + hp1 + '/' + fled.maxHp);
+        ok('⑩ 필드 HP 회복 — 10초에 ' + gain + ' HP만 참',
+          '초당 ' + BATTLE.fieldRegenPerSec + ' · ' + hp0 + ' → ' + hp1 + '/' + fled.maxHp +
+          ' · 최대 HP 60 가득 차는 데 ' + Math.round(60 / BATTLE.fieldRegenPerSec) + '초');
+        cr.close();
+      }
+
 
     c4.close();
     c3.close();
