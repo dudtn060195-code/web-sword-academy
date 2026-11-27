@@ -364,6 +364,18 @@
     if (el.titleLogin) el.titleLogin.setAttribute('aria-label', on ? '로그인 · 이어하기' : '로그인');
   }
 
+  /** 카드 제목·설명 — 로그인 ↔ 계정 만들기를 오갈 때도 같이 바뀝니다. */
+  function setAuthCardPane(pane) {
+    const signup = pane === 'signup';
+    if (el.titleCardKicker) el.titleCardKicker.textContent = signup ? '계정 만들기' : '로그인';
+    if (el.titleCardName) el.titleCardName.textContent = signup ? '새 모험을 시작할까요?' : '모험을 이어갈까요?';
+    if (el.titleCardSub) {
+      el.titleCardSub.textContent = signup
+        ? '아이디와 비밀번호를 정하면 계정이 만들어지고, 곧바로 캐릭터를 만들 수 있습니다.'
+        : '아이디로 로그인하면 내 캐릭터를 골라 마을로 들어갑니다.';
+    }
+  }
+
   /** 로그인·회원가입 카드를 타이틀 위에 올립니다. */
   function openAuthCard(pane) {
     titleState.pane = pane === 'signup' ? 'signup' : 'login';
@@ -375,14 +387,7 @@
       el.start.style.display = '';
       el.start.classList.add('auth-open');
     }
-    const signup = titleState.pane === 'signup';
-    if (el.titleCardKicker) el.titleCardKicker.textContent = signup ? '계정 만들기' : '로그인';
-    if (el.titleCardName) el.titleCardName.textContent = signup ? '새 모험을 시작할까요?' : '모험을 이어갈까요?';
-    if (el.titleCardSub) {
-      el.titleCardSub.textContent = signup
-        ? '아이디와 비밀번호를 정하면 계정이 만들어지고, 곧바로 캐릭터를 만들 수 있습니다.'
-        : '아이디로 로그인하면 내 캐릭터를 골라 마을로 들어갑니다.';
-    }
+    setAuthCardPane(titleState.pane);
     authError('');
     switchAuthTab(titleState.pane);
   }
@@ -454,6 +459,7 @@
     titleState.pane = signup ? 'signup' : 'login';
     if (el.loginForm) el.loginForm.classList.toggle('hidden', signup);
     if (el.signupForm) el.signupForm.classList.toggle('hidden', !signup);
+    setAuthCardPane(titleState.pane);
     authError('');
     const target = signup ? el.signupId : el.loginId;
     // 카드가 열려 있을 때만 커서를 넣습니다(타이틀 메뉴에서 돌아올 때는 넣지 않음)

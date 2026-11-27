@@ -221,8 +221,16 @@ def main():
             page.wait_for_selector("#login-id", state="visible", timeout=10000)
             page.click("#to-signup")
             page.wait_for_selector("#signup-id", state="visible", timeout=10000)
-            ck.check("로그인 카드 → '계정 만들기'로 회원가입 전환", visible(page, "#signup-form"),
-                     page.eval_on_selector("#title-card-kicker", "el => el.textContent.trim()"))
+            kicker2 = page.eval_on_selector("#title-card-kicker", "el => el.textContent.trim()")
+            ck.check("로그인 카드 → '계정 만들기'로 회원가입 전환",
+                     visible(page, "#signup-form") and "계정 만들기" in kicker2,
+                     "kicker=%s" % kicker2)
+            page.click("#to-login")
+            page.wait_for_timeout(250)
+            ck.check("'이미 계정이 있습니다' → 로그인 카드로 복귀",
+                     visible(page, "#login-form") and
+                     "로그인" == page.eval_on_selector(
+                         "#title-card-kicker", "el => el.textContent.trim()"), "")
 
             # ⑦ Esc — 카드 닫기
             page.keyboard.press("Escape")
