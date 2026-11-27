@@ -1793,14 +1793,20 @@
 
   .cs-card:active { transform: translateY(0); }
 
-  .cs-sprite {
-    width: 64px;
-    height: 96px;
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
+  /* 2026-11-28 — 캐릭터 선택 카드는 도트 스프라이트 대신 남/여 검사 일러스트를 씁니다.
+     흰 배경은 투명하게 잘라 두었고, 그림이 잘린 아래쪽은 그라데이션으로 카드에 스며들게 합니다.
+     남녀 모두 560×740 프레임에 머리 크기를 맞춰 두어 두 카드가 같은 비율로 보입니다. */
+  .cs-art {
+    display: block;
+    width: 100%;
+    height: 166px;
+    object-fit: contain;
+    object-position: bottom center;
     -webkit-user-drag: none;
     pointer-events: none;
-    filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
+    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.5));
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 74%, rgba(0, 0, 0, 0) 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 74%, rgba(0, 0, 0, 0) 100%);
   }
 
   .cs-name { font-size: 14px; font-weight: 800; color: #fbf5e2; }
@@ -1902,7 +1908,7 @@
   @media (max-width: 420px) {
     .overlay h2 { font-size: 18px; }
     .cs-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
-    .cs-sprite { width: 54px; height: 81px; }
+    .cs-art { height: 138px; }
     .gc-sprite { width: 62px; height: 93px; }
   }
 
@@ -2355,7 +2361,7 @@
   }
 
   /* 픽셀 그림은 확대해도 또렷하게 */
-  .cs-sprite, .gc-sprite, .jp-rune, .ch-portrait img, .nd-portrait img,
+  .gc-sprite, .jp-rune, .nd-portrait img,
   .bcmd-rune, .skill-rune, .item-ico {
     image-rendering: pixelated;
     image-rendering: crisp-edges;
@@ -2527,13 +2533,16 @@
     box-shadow: inset 0 0 0 2px rgba(201, 162, 74, 0.45);
   }
 
+  /* 2026-11-28 — 체력바 옆 원형 초상화는 얼굴 중심 상반신 일러스트(face-*.png)로 채웁니다. */
   .ch-portrait img {
     position: absolute;
-    left: 50%;
-    top: 1px;
-    width: 64px;
-    height: 96px;
-    margin-left: -32px;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 36%;
+    transform: scale(1.06);
     pointer-events: none;
     -webkit-user-drag: none;
   }
@@ -3310,7 +3319,6 @@
 
     .ch-circle { width: 92px; height: 92px; }
     .ch-portrait { width: 54px; height: 54px; margin: -27px 0 0 -27px; }
-    .ch-portrait img { width: 52px; height: 78px; margin-left: -26px; }
     .ch-level { padding: 0 5px; }
     .ch-level b { font-size: 12px; }
     .ch-name { min-width: 46px; max-width: 84px; padding: 0 6px; font-size: 11px; }
@@ -3354,7 +3362,6 @@
     .qrow-prog { font-size: 9px; }
     .ch-circle { width: 84px; height: 84px; }
     .ch-portrait { width: 50px; height: 50px; margin: -25px 0 0 -25px; }
-    .ch-portrait img { width: 48px; height: 72px; margin-left: -24px; }
     .ch-menu button { padding: 6px 6px; font-size: 10px; }
     .ch-name { min-width: 52px; padding: 0 7px; font-size: 11px; }
     .ch-stat { font-size: 8.5px; }

@@ -51,6 +51,20 @@
   const PLAYER_DEPTH = 600000;
   const playerDepth = (screenY) => PLAYER_DEPTH + screenY;
 
+  /* ───────── 캐릭터 일러스트 ─────────
+   * 2026-11-28 — 남/여 검사 일러스트(투명 PNG)를 캐릭터 선택 카드와
+   * 체력바 HUD 원형 초상화에 씁니다. 맵 위를 걷는 도트 캐릭터는 그대로입니다.
+   */
+  const HERO_ART = {
+    male: 'assets/hero/select-male.png',
+    female: 'assets/hero/select-female.png'
+  };
+  const HERO_FACE = {
+    male: 'assets/hero/face-male.png',
+    female: 'assets/hero/face-female.png'
+  };
+  const genderKey = (g) => (g === 'female' ? 'female' : 'male');
+
   const el = {
     start: document.getElementById('start'),
     /* 2026-11-27 — 타이틀 화면: 일러스트 위 실제 메뉴 */
@@ -584,10 +598,11 @@
     badge.textContent = genderLabel(ch.gender);
 
     const img = document.createElement('img');
-    img.className = 'cs-sprite';
+    img.className = 'cs-art';
     img.alt = '';
     img.draggable = false;
-    img.src = heroSpriteDataUrl(ch.gender, charPalette(ch.name));
+    img.dataset.g = genderKey(ch.gender);
+    img.src = HERO_ART[genderKey(ch.gender)];
 
     const name = document.createElement('span');
     name.className = 'cs-name';
@@ -1114,8 +1129,9 @@
     if (el.hudName) el.hudName.textContent = net.nickname || '—';
     if (el.lv) el.lv.textContent = String(net.level || 1);
     if (el.hudPortrait) {
-      const gender = net.gender === 'female' ? 'female' : 'male';
-      el.hudPortrait.src = heroSpriteDataUrl(gender, charPalette(net.nickname || '나'));
+      const gender = genderKey(net.gender);
+      el.hudPortrait.src = HERO_FACE[gender];
+      el.hudPortrait.alt = (gender === 'female' ? '여자' : '남자') + ' 검사 초상화';
     }
   }
 
