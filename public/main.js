@@ -355,7 +355,7 @@
       const who = on ? (auth.account.displayName || auth.account.username) : '';
       el.titleAccount.textContent = on
         ? who + ' 님으로 로그인되어 있습니다 · 로그인으로 이어서'
-        : '아직 로그인하지 않았습니다 · 로그인으로 모험을 시작해 보세요';
+        : '아직 로그인하지 않았습니다 · 로그인으로 시작해 보세요';
     }
     if (el.titleLoginBadge) el.titleLoginBadge.classList.toggle('hidden', !on);
     if (el.titleLoginSub) {
