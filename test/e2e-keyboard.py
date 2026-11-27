@@ -114,7 +114,10 @@ def main():
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(BASE + "/?renderer=canvas", wait_until="domcontentloaded")
-            page.wait_for_selector("#login-id", state="visible", timeout=40000)
+            # 2026-11-27 — 시작 화면이 타이틀 메뉴가 되어, 로그인 카드는 '불러오기'를 눌러야 열립니다.
+            page.wait_for_selector("#title-load", state="visible", timeout=40000)
+            page.click("#title-load")
+            page.wait_for_selector("#login-id", state="visible", timeout=20000)
             # Phaser가 키보드 캡처를 걸 시간을 충분히 준다 (버그는 이 시점에 생겼음)
             page.wait_for_timeout(2500)
 

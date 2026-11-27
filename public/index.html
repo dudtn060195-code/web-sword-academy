@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1411">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>검술 아카데미 온라인 — 8단계 도트 UI</title>
+<title>소드리아 · 검술 아카데미 온라인</title>
 <style>
   :root {
     --ink: #f3ecd6;
@@ -39,28 +39,357 @@
 
   #game canvas { display: block; }
 
-  /* ── 시작 화면 ── */
+  /* ══════════ 타이틀 시작 화면 (2026-11-27) ══════════
+   * 소드리아 일러스트(1536×1024)를 화면 가득 깔고, 왼쪽에 실제로 눌리는 메뉴를 얹습니다.
+   * 그림에 그려져 있던 정적 메뉴는 assets/title-bg-clean.jpg에서 지웠습니다. */
   #start {
     position: fixed;
     inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
-    background:
-      radial-gradient(120% 90% at 50% 0%, rgba(30, 52, 40, 0.72), rgba(7, 12, 10, 0.92) 70%),
-      linear-gradient(180deg, rgba(7, 12, 10, 0.55), rgba(7, 12, 10, 0.86));
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
+    display: block;
+    padding: 0;
+    background: #05080e;
     z-index: 20;
-    transition: opacity 0.35s ease, transform 0.35s ease;
-    overflow-y: auto;
+    overflow: hidden;
+    transition: opacity 0.4s ease, transform 0.4s ease;
   }
 
   #start.gone {
     opacity: 0;
-    transform: scale(1.02);
+    transform: scale(1.03);
     pointer-events: none;
+  }
+
+  #start .title-bg {
+    position: absolute;
+    inset: 0;
+    background-image: url('/assets/title-bg-clean.jpg');
+    background-size: cover;
+    background-position: 62% 26%;
+    background-repeat: no-repeat;
+    transform: scale(1.02);
+    transform-origin: 60% 40%;
+    animation: titleDrift 52s ease-in-out infinite alternate;
+  }
+
+  @keyframes titleDrift {
+    from { transform: scale(1.02); }
+    to   { transform: scale(1.06); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #start .title-bg { animation: none; }
+  }
+
+  /* 왼쪽 메뉴 자리를 가라앉히는 그늘 — 로고(위)와 영웅(오른쪽)은 그대로 살립니다 */
+  #start .title-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg,
+        rgba(4, 8, 16, 0.90) 0%,
+        rgba(4, 8, 16, 0.78) 15%,
+        rgba(4, 8, 16, 0.44) 31%,
+        rgba(4, 8, 16, 0.12) 46%,
+        rgba(4, 8, 16, 0) 60%),
+      linear-gradient(180deg,
+        rgba(4, 8, 16, 0.35) 0%,
+        rgba(4, 8, 16, 0) 24%,
+        rgba(4, 8, 16, 0) 66%,
+        rgba(4, 8, 16, 0.62) 100%);
+  }
+
+  /* ── 왼쪽 메뉴 ── */
+  #start .title-menu {
+    position: absolute;
+    z-index: 2;
+    left: clamp(16px, 5.6vw, 108px);
+    top: 47%;
+    transform: translateY(-14%);
+    width: clamp(228px, 26.5vw, 368px);
+    display: flex;
+    flex-direction: column;
+    gap: clamp(7px, 1.3vh, 13px);
+    transition: opacity 0.28s ease, filter 0.28s ease;
+  }
+
+  #start .title-menu::before {
+    content: "";
+    position: absolute;
+    inset: -12% -18% -14% -14%;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(60% 54% at 30% 50%, rgba(38, 96, 178, 0.30), rgba(8, 14, 26, 0) 72%);
+    filter: blur(6px);
+  }
+
+  #start.auth-open .title-menu { opacity: 0.16; filter: blur(1px); pointer-events: none; }
+
+  .tm-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.62em;
+    width: 100%;
+    margin: 0;
+    padding: 0.82em 1em 0.82em 2em;
+    font-family: inherit;
+    font-size: clamp(14.5px, 1.35vw, 19px);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #d9e6f6;
+    text-align: left;
+    cursor: pointer;
+    border: 1px solid rgba(150, 196, 255, 0.28);
+    border-radius: 2px;
+    background:
+      linear-gradient(90deg, rgba(28, 56, 102, 0.80) 0%, rgba(14, 26, 48, 0.66) 48%, rgba(8, 14, 26, 0.34) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(233, 206, 140, 0.26),
+      inset 0 0 18px rgba(24, 62, 124, 0.30),
+      0 8px 20px rgba(0, 0, 0, 0.42);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+    transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+  }
+
+  /* 왼쪽 마름모 보석 */
+  .tm-btn::before {
+    content: "";
+    position: absolute;
+    left: 0.72em;
+    top: 50%;
+    width: 0.44em;
+    height: 0.44em;
+    margin-top: -0.22em;
+    transform: rotate(45deg);
+    background: linear-gradient(135deg, #d7eeff 0%, #59a7e8 54%, #1e4c7c 100%);
+    box-shadow: 0 0 8px rgba(120, 195, 255, 0.7);
+    transition: box-shadow 0.18s ease, background 0.18s ease;
+  }
+
+  .tm-btn.primary,
+  .tm-btn:hover,
+  .tm-btn:focus-visible {
+    color: #ffffff;
+    border-color: rgba(158, 214, 255, 0.92);
+    background:
+      linear-gradient(90deg, rgba(42, 84, 144, 0.86) 0%, rgba(20, 38, 70, 0.70) 52%, rgba(9, 16, 30, 0.38) 100%);
+    box-shadow:
+      0 0 0 1px rgba(122, 200, 255, 0.45),
+      0 0 22px rgba(66, 152, 255, 0.50),
+      inset 0 0 22px rgba(58, 128, 255, 0.32),
+      inset 0 1px 0 rgba(240, 216, 150, 0.5);
+    transform: translateX(5px);
+  }
+
+  .tm-btn:hover::before,
+  .tm-btn:focus-visible::before,
+  .tm-btn.primary::before {
+    background: linear-gradient(135deg, #ffffff 0%, #8fd0ff 52%, #2f6ba8 100%);
+    box-shadow: 0 0 12px rgba(150, 215, 255, 0.95);
+  }
+
+  .tm-btn:active { transform: translateX(5px) scale(0.992); }
+
+  .tm-ico {
+    flex: none;
+    font-size: 1.02em;
+    line-height: 1;
+    /* 이모지를 판타지 UI에 맞춰 흰 선 아이콘처럼 (색은 그림에서 빼고 밝기만) */
+    filter: grayscale(1) brightness(2.35) contrast(1.05) drop-shadow(0 0 6px rgba(140, 200, 255, 0.55));
+  }
+
+  .tm-label { flex: 1; }
+
+  .tm-badge {
+    flex: none;
+    font-size: 0.62em;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #0a1220;
+    background: linear-gradient(180deg, #ffe9a8, #c9a24a);
+    padding: 0.22em 0.55em;
+    border-radius: 2px;
+    box-shadow: 0 0 10px rgba(226, 187, 96, 0.55);
+  }
+
+  #start .title-note {
+    margin: 0.9em 0 0;
+    padding-left: 2em;
+    width: max(100%, 320px);
+    font-size: clamp(10.5px, 0.92vw, 12.5px);
+    line-height: 1.65;
+    color: rgba(206, 220, 238, 0.72);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+    word-break: keep-all;
+  }
+
+  #start .title-note b { color: #e8d9a9; font-weight: 700; }
+
+  /* ── 그림 로고가 가려지는 화면(아이폰 세로·4:3)에서는 글자 로고를 따로 ── */
+  #start .title-brand { display: none; }
+
+  #start .tb-main {
+    font-family: "Trajan Pro", "Cinzel", "Times New Roman", Georgia, serif;
+    font-size: clamp(34px, 8.6vw, 54px);
+    font-weight: 700;
+    letter-spacing: 0.10em;
+    line-height: 1;
+    background: linear-gradient(180deg, #fdf6e0 0%, #e6cf95 46%, #b98f42 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.7));
+  }
+
+  #start .tb-sub {
+    font-family: "AppleMyungjo", "Batang", "Nanum Myeongjo", serif;
+    font-size: clamp(15px, 3.4vw, 20px);
+    letter-spacing: 0.34em;
+    color: #e8d9a9;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  }
+
+  #start .tb-tag {
+    font-size: clamp(10px, 2.4vw, 12.5px);
+    letter-spacing: 0.16em;
+    color: rgba(214, 228, 244, 0.78);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+  }
+
+  /* ── 로그인 · 회원가입 카드 ── */
+  #start .auth-veil {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: rgba(3, 6, 12, 0.66);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  #start.auth-open .auth-veil { opacity: 1; pointer-events: auto; }
+
+  #start .title-card {
+    position: absolute;
+    z-index: 4;
+    display: none;
+    top: 50%;
+    left: auto;
+    right: clamp(16px, 6vw, 120px);
+    transform: translateY(-50%);
+    width: min(408px, calc(100% - 32px));
+    max-height: calc(100% - 40px);
+    overflow-y: auto;
+    padding: 20px 22px 18px;
+    background: linear-gradient(180deg, rgba(13, 22, 34, 0.97), rgba(8, 13, 22, 0.97));
+    border: 1px solid rgba(150, 196, 255, 0.30);
+    box-shadow: 0 0 0 1px rgba(201, 162, 74, 0.16), 0 28px 70px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    animation: titleCardIn 0.22s ease-out;
+  }
+
+  #start.auth-open .title-card { display: block; }
+
+  @keyframes titleCardIn {
+    from { opacity: 0; transform: translateY(calc(-50% + 10px)); }
+    to   { opacity: 1; transform: translateY(-50%); }
+  }
+
+  #start .tm-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 12px;
+    padding: 5px 10px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #cfdcee;
+    background: rgba(20, 34, 54, 0.85);
+    border: 1px solid rgba(150, 196, 255, 0.28);
+    border-radius: 2px;
+    cursor: pointer;
+  }
+
+  #start .tm-back:hover { color: #fff; border-color: rgba(158, 214, 255, 0.9); background: rgba(32, 58, 96, 0.9); }
+
+  #start .tc-sub {
+    margin: 0 0 16px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: #a9b6c6;
+  }
+
+  #start .title-card h1 { font-size: 21px; }
+
+  /* 4:3·태블릿 가로처럼 가로가 조금 좁은 화면 — 메뉴는 왼쪽 그대로, 그림 로고가 잘리지 않게 왼쪽으로 */
+  @media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
+    #start .title-bg { background-position: 18% 26%; }
+    #start .title-menu { top: 48%; }
+    #start .title-card { right: clamp(12px, 3.6vw, 80px); }
+  }
+
+  /* 세로 화면(움직이는 전화·태블릿) — 그림 로고가 잘리므로 글자 로고 위, 메뉴 아래 */
+  @media (max-aspect-ratio: 1/1) {
+    #start .title-bg { background-position: 72% 30%; }
+    #start .title-veil {
+      background:
+        radial-gradient(46% 30% at 0% 17%, rgba(4, 8, 16, 0.97) 0%, rgba(4, 8, 16, 0.72) 34%, rgba(4, 8, 16, 0) 76%),
+        linear-gradient(180deg,
+          rgba(4, 8, 16, 0.86) 0%,
+          rgba(4, 8, 16, 0.50) 24%,
+          rgba(4, 8, 16, 0.16) 44%,
+          rgba(4, 8, 16, 0.62) 74%,
+          rgba(4, 8, 16, 0.92) 100%);
+    }
+
+    #start .title-brand {
+      display: flex;
+      position: absolute;
+      z-index: 2;
+      top: calc(6.4vh + env(safe-area-inset-top));
+      left: 0;
+      right: 0;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.35em;
+      text-align: center;
+    }
+
+    #start .title-menu {
+      left: 50%;
+      right: auto;
+      top: auto;
+      bottom: calc(6.4vh + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: min(370px, calc(100% - 40px));
+      gap: 8px;
+    }
+
+    #start .tm-btn { padding: 0.86em 1em 0.86em 2.1em; font-size: 16px; }
+
+    #start .title-note { text-align: center; padding-left: 0; width: auto; }
+
+    #start .title-card {
+      left: 50%;
+      right: auto;
+      transform: translate(-50%, -50%);
+      width: min(420px, calc(100% - 24px));
+      max-height: calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
+
+    @keyframes titleCardIn {
+      from { opacity: 0; transform: translate(-50%, calc(-50% + 10px)); }
+      to   { opacity: 1; transform: translate(-50%, -50%); }
+    }
+  }
+
+  /* 태블릿 세로(0.69~1.0) — 그림 속 로고가 화면에 남지 않게 조금 더 오른쪽으로 */
+  @media (min-aspect-ratio: 11/16) and (max-aspect-ratio: 1/1) {
+    #start .title-bg { background-position: 86% 30%; }
   }
 
   .panel {
@@ -2459,6 +2788,30 @@
 
   .sheet-note { font-size: 10.5px; line-height: 1.6; color: #93a08f; }
 
+  /* 조작 안내 창(타이틀·게임 공용) */
+  .help-row {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    gap: 10px;
+    align-items: baseline;
+    padding: 7px 0;
+    border-bottom: 1px dashed rgba(201, 162, 74, 0.18);
+  }
+
+  .help-row:last-of-type { border-bottom: none; }
+
+  .help-keys {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: var(--px-gold-l);
+    white-space: nowrap;
+  }
+
+  .help-keys kbd { margin-right: 2px; }
+
+  .help-desc { font-size: 11.5px; line-height: 1.55; color: var(--px-ink); word-break: keep-all; }
+
   /* ══════════ Step 8b — 설정 창의 도트 토글 스위치 ══════════ */
   .set-sound { display: flex; flex-direction: column; }
 
@@ -2752,16 +3105,47 @@
 <div id="game"></div>
 
 <div id="start">
-  <div class="panel">
-    <div class="kicker">8단계 · 도트 UI · 대화창</div>
-    <h1>검술 아카데미 온라인</h1>
-    <p class="where">
-      <span id="continent-name">소드리아</span> 대륙 · <b id="region-name">초보자의 마을</b>
+  <!-- 배경 일러스트 · 왼쪽을 가라앉히는 그늘 -->
+  <div class="title-bg" aria-hidden="true"></div>
+  <div class="title-veil" aria-hidden="true"></div>
+
+  <!-- 그림 로고가 잘리는 화면(아이폰 세로 등)에서만 보이는 글자 로고 -->
+  <div class="title-brand" aria-hidden="true">
+    <span class="tb-main">SODORIA</span>
+    <span class="tb-sub">소드리아</span>
+    <span class="tb-tag">다시, 전설이 시작되는 곳</span>
+  </div>
+
+  <!-- 실제로 눌리는 타이틀 메뉴 -->
+  <nav class="title-menu" aria-label="타이틀 메뉴">
+    <button id="title-new" class="tm-btn primary" type="button">
+      <span class="tm-ico" aria-hidden="true">⚔️</span><span class="tm-label">새 게임</span>
+    </button>
+    <button id="title-load" class="tm-btn" type="button">
+      <span class="tm-ico" aria-hidden="true">📂</span><span class="tm-label">불러오기</span>
+      <span class="tm-badge hidden" id="title-load-badge">이어하기</span>
+    </button>
+    <button id="title-settings" class="tm-btn" type="button">
+      <span class="tm-ico" aria-hidden="true">⚙️</span><span class="tm-label">설정</span>
+    </button>
+    <button id="title-help" class="tm-btn" type="button">
+      <span class="tm-ico" aria-hidden="true">📖</span><span class="tm-label">조작 안내</span>
+    </button>
+    <p class="title-note">
+      <span id="continent-name">소드리아</span> 대륙 · <b id="region-name">초보자의 마을</b><br>
+      <span id="title-account">아직 로그인하지 않았습니다 · 새 게임으로 시작해 보세요</span>
     </p>
-    <p id="sub" class="sub">
-      아이디로 로그인한 뒤 내 캐릭터로 마을에 들어갑니다.
-      축제날의 마을에서 시작해 <b>제국 아카데미 입학</b> → <b>교무관 첫 수업</b> → <b>비밀의 숲 실습</b>까지 이어집니다.
-      캐릭터는 <b>여자·남자</b> 중에 고를 수 있고, 계정마다 <b>3개까지</b> 만들 수 있습니다.
+  </nav>
+
+  <div class="auth-veil" id="auth-veil" aria-hidden="true"></div>
+
+  <!-- 로그인 · 회원가입 카드 (새 게임·불러오기를 누르면 열립니다) -->
+  <section class="title-card" id="title-card" role="dialog" aria-modal="true" aria-labelledby="title-card-name">
+    <button id="title-back" class="tm-back" type="button">← 타이틀로</button>
+    <div class="kicker" id="title-card-kicker">불러오기</div>
+    <h1 id="title-card-name">모험을 이어갈까요?</h1>
+    <p class="tc-sub" id="title-card-sub">
+      아이디로 로그인하면 내 캐릭터로 마을에 들어갑니다.
     </p>
 
     <form id="login-form" autocomplete="on">
@@ -2791,13 +3175,11 @@
 
     <p id="err"></p>
     <p class="hint">
-      PC <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키 · 모바일: 화면을 끌어서 이동<br>
-      왼쪽 아래 <b>기술</b> 창에서 오러(검기)를 고르고, 몬스터 구름에 닿으면 <b>전투</b>가 시작됩니다<br>
-      동쪽 <b>성문</b>으로 나가면 <b>바람의 평원</b> — 더 센 몬스터, 더 많은 경험치<br>
-      로그인은 한 번만 — 다음에 열면 자동 로그인되고 마지막 캐릭터·지역으로 이어집니다<br>
+      아이디는 영문·숫자 4~12자, 비밀번호는 6자 이상입니다<br>
+      로그인은 한 번만 — 다음에 열면 <b>불러오기</b>로 마지막 캐릭터·지역에 이어집니다<br>
       <b>레벨·경험치·지역까지 계정에 저장됩니다</b>
     </p>
-  </div>
+  </section>
 </div>
 
 <!-- Step 4.5 — 캐릭터 선택 -->
@@ -3061,6 +3443,34 @@
   </div>
 </div>
 
+<div id="map-modal" class="sheet" role="dialog" aria-modal="true" aria-labelledby="map-title">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <span class="sheet-ico">🗺</span>
+      <h3 id="map-title">지도</h3>
+      <button class="sheet-close" type="button" data-close="map" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="map-sub">대륙 · 소드리아 <b id="map-region-name"></b></div>
+      <div id="world-map-wrap"><canvas id="world-map-canvas" width="520" height="150" aria-label="대륙 지도"></canvas></div>
+      <div class="map-sub">지역 지도</div>
+      <div id="map-canvas-wrap"><canvas id="map-canvas" width="520" height="300" aria-label="지역 지도"></canvas></div>
+      <div class="map-route" id="map-route"></div>
+      <div class="map-legend">
+        <span><i style="background:#7c6a44"></i>길</span>
+        <span><i style="background:#6e6a58"></i>광장·돌바닥</span>
+        <span><i style="background:#2b5a80"></i>물</span>
+        <span><i style="background:#5a3a26"></i>건물</span>
+        <span><i style="background:#ffe9a8"></i>나</span>
+        <span><i style="background:#e0c060"></i>성문</span>
+        <span class="legend-npc"><i style="background:#ffe9a8;border-radius:50%"></i>NPC</span>
+        <span class="legend-relic"><i style="background:#b07ad8"></i>유물</span>
+      </div>
+      <div class="sheet-note" id="map-note"></div>
+    </div>
+  </div>
+</div>
+
 <div id="sheet-settings" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-settings-title">
   <div class="sheet-card">
     <div class="sheet-head">
@@ -3092,7 +3502,7 @@
           </button>
         </div>
       </div>
-      <div class="sheet-actions">
+      <div class="sheet-actions" id="sheet-settings-actions">
         <button id="hud-characters" class="sheet-btn" type="button"><span class="sb-ico">👥</span>캐릭터 바꾸기 — 캐릭터 선택 화면</button>
         <button id="hud-logout" class="sheet-btn danger" type="button"><span class="sb-ico">⏻</span>로그아웃</button>
       </div>
@@ -3109,30 +3519,31 @@
   </div>
 </div>
 
-<div id="map-modal" class="sheet" role="dialog" aria-modal="true" aria-labelledby="map-title">
+<!-- ══════════ 타이틀·게임 공용 — 조작 안내 창 ══════════ -->
+<div id="sheet-help" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-help-title">
   <div class="sheet-card">
     <div class="sheet-head">
-      <span class="sheet-ico">🗺</span>
-      <h3 id="map-title">지도</h3>
-      <button class="sheet-close" type="button" data-close="map" aria-label="닫기">✕</button>
+      <span class="sheet-ico">📖</span>
+      <h3 id="sheet-help-title">조작 안내</h3>
+      <button class="sheet-close" type="button" data-close="help" aria-label="닫기">✕</button>
     </div>
     <div class="sheet-body">
-      <div class="map-sub">대륙 · 소드리아 <b id="map-region-name"></b></div>
-      <div id="world-map-wrap"><canvas id="world-map-canvas" width="520" height="150" aria-label="대륙 지도"></canvas></div>
-      <div class="map-sub">지역 지도</div>
-      <div id="map-canvas-wrap"><canvas id="map-canvas" width="520" height="300" aria-label="지역 지도"></canvas></div>
-      <div class="map-route" id="map-route"></div>
-      <div class="map-legend">
-        <span><i style="background:#7c6a44"></i>길</span>
-        <span><i style="background:#6e6a58"></i>광장·돌바닥</span>
-        <span><i style="background:#2b5a80"></i>물</span>
-        <span><i style="background:#5a3a26"></i>건물</span>
-        <span><i style="background:#ffe9a8"></i>나</span>
-        <span><i style="background:#e0c060"></i>성문</span>
-        <span class="legend-npc"><i style="background:#ffe9a8;border-radius:50%"></i>NPC</span>
-        <span class="legend-relic"><i style="background:#b07ad8"></i>유물</span>
+      <div class="help-row"><span class="help-keys">🖱 클릭</span><span class="help-desc">바닥을 누르면 그 자리까지 걸어갑니다. 가는 길에 장애물이 있으면 돌아서 갑니다.</span></div>
+      <div class="help-row"><span class="help-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span class="help-desc">키보드로 직접 걷기 (방향키도 같습니다)</span></div>
+      <div class="help-row"><span class="help-keys"><kbd>E</kbd></span><span class="help-desc">NPC에게 말 걸기 · 조사하기</span></div>
+      <div class="help-row"><span class="help-keys"><kbd>M</kbd></span><span class="help-desc">지도 — 대륙 지도와 지금 지역 지도</span></div>
+      <div class="help-row"><span class="help-keys"><kbd>S</kbd></span><span class="help-desc">기술 · 오러 검기 창 (짧게 톡 누를 때)</span></div>
+      <div class="help-row"><span class="help-keys"><kbd>I</kbd></span><span class="help-desc">아이템 창</span></div>
+      <div class="help-row"><span class="help-keys"><kbd>C</kbd></span><span class="help-desc">내정보 — 레벨 · 경험치 · 오러</span></div>
+      <div class="help-row"><span class="help-keys"><kbd>O</kbd></span><span class="help-desc">설정 — 배경음 · 효과음 · 타격 이펙트</span></div>
+      <div class="help-row"><span class="help-keys"><kbd>Q</kbd></span><span class="help-desc">퀘스트 창 접기 / 펴기</span></div>
+      <div class="help-row"><span class="help-keys"><kbd>Esc</kbd></span><span class="help-desc">열린 창 닫기</span></div>
+      <div class="help-row"><span class="help-keys">📱 모바일</span><span class="help-desc">화면을 끌면 그 자리에 조이스틱이 생깁니다. 살짝 탭하면 그 자리로 이동합니다.</span></div>
+      <div class="help-row"><span class="help-keys">💬 채팅</span><span class="help-desc">아래 입력창에 쓰고 Enter — 같은 지역의 친구에게 보입니다.</span></div>
+      <div class="sheet-note">
+        성문 앞에서는 <b>이동</b>을 눌러야 다음 지역으로 넘어갑니다.<br>
+        몬스터 구름에 닿으면 전투가 시작되고, <b>때리기 · 마법 · 도망가기</b> 중에 고릅니다.
       </div>
-      <div class="sheet-note" id="map-note"></div>
     </div>
   </div>
 </div>

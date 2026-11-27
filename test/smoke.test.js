@@ -3211,6 +3211,73 @@ async function newCharacter(acc, name, gender) {
         cr.close();
       }
 
+      /* ══════════ 2026-11-27 — 소드리아 타이틀 시작 화면 ══════════
+       * 일러스트를 화면 가득 깔고 왼쪽에 실제로 눌리는 메뉴를 얹었습니다.
+       * 그림에 그려져 있던 정적 메뉴는 assets/title-bg-clean.jpg에서 지웠고,
+       * 설정·조작 안내 창은 #hud 밖으로 빼서 타이틀에서도 열립니다. */
+      {
+        const htmlT = await (await fetch(BASE + '/index.html')).text();
+        const mainT = await (await fetch(BASE + '/main.js')).text();
+
+        assert.ok(/<title>소드리아 · 검술 아카데미 온라인<\/title>/.test(htmlT),
+          '탭 제목이 "소드리아 · 검술 아카데미 온라인"이 아닙니다');
+
+        for (const id of ['title-new', 'title-load', 'title-settings', 'title-help',
+          'title-back', 'title-card', 'title-load-badge', 'title-account']) {
+          assert.ok(new RegExp('id="' + id + '"').test(htmlT), '타이틀 화면에 ' + id + '가 없습니다');
+        }
+        const menu = htmlT.slice(htmlT.indexOf('class="title-menu"'), htmlT.indexOf('<div class="auth-veil"'));
+        for (const label of ['새 게임', '불러오기', '설정', '조작 안내']) {
+          assert.ok(menu.includes(label), '타이틀 메뉴에 "' + label + '" 버튼이 없습니다');
+        }
+        assert.ok(!menu.includes('게임 종료'), '타이틀 메뉴에 데스크톱용 "게임 종료"가 남아 있습니다');
+        assert.ok(htmlT.includes('assets/title-bg-clean.jpg'), '타이틀 배경 그림 경로가 없습니다');
+
+        /* 설정·조작 안내 창은 #hud 밖 — 타이틀에서도 열려야 합니다 */
+        const hudStart = htmlT.indexOf('<div id="hud"');
+        const hudEnd = htmlT.indexOf('<div id="map-modal"');
+        const hudBlock = htmlT.slice(hudStart, hudEnd);
+        assert.ok(hudStart > 0 && hudEnd > hudStart, '#hud 구간을 찾지 못했습니다');
+        assert.ok(!hudBlock.includes('id="sheet-settings"'),
+          '설정 창이 #hud 안에 있어 타이틀에서 열 수 없습니다');
+        assert.ok(!hudBlock.includes('id="sheet-help"'),
+          '조작 안내 창이 #hud 안에 있어 타이틀에서 열 수 없습니다');
+        for (const text of ['바닥을 누르면', 'W', 'Esc', '조이스틱']) {
+          assert.ok(htmlT.includes(text), '조작 안내 창에 "' + text + '" 안내가 없습니다');
+        }
+
+        /* main.js — 타이틀 흐름 (새 게임/불러오기/설정/조작 안내, 세션이 살아 있으면 이어하기) */
+        for (const fn of ['function titleSession()', 'function openAuthCard(', 'function closeAuthCard(',
+          'function showTitleHome(', 'function syncTitle(']) {
+          assert.ok(mainT.includes(fn), 'main.js에 ' + fn + '가 없습니다');
+        }
+        for (const id of ['el.titleNew', 'el.titleLoad', 'el.titleSettings', 'el.titleHelp', 'el.titleBack']) {
+          assert.ok(mainT.includes(id + '.addEventListener'), id + ' 버튼이 연결되지 않았습니다');
+        }
+        const boot = mainT.slice(mainT.indexOf('async function bootstrapAuth()'),
+          mainT.indexOf('/* ──────────────── 전투 커맨드 정의'));
+        assert.ok(boot.includes('showTitleHome()'), '세션 확인 뒤 타이틀로 돌아가지 않습니다');
+        assert.ok(!boot.includes('autoEnter: true'),
+          '세션이 살아 있으면 예전처럼 바로 마을로 들어가 버립니다(타이틀에서 머물러야 함)');
+
+        /* 그림 파일 — 두 장 모두 실제로 내려오는지 */
+        for (const file of ['assets/title-bg.jpg', 'assets/title-bg-clean.jpg']) {
+          const res = await fetch(BASE + '/' + file);
+          const buf = Buffer.from(await res.arrayBuffer());
+          assert.strictEqual(res.status, 200, file + ' → ' + res.status);
+          assert.ok(buf.length > 100000, file + ' 크기가 너무 작습니다: ' + buf.length);
+          assert.strictEqual(buf[0], 0xff, file + '이 JPEG가 아닙니다');
+        }
+
+        /* e2e — 타이틀 화면 실제 브라우저 검사 */
+        const e2eTitle = fs.readFileSync(path.join(__dirname, 'e2e-title.py'), 'utf8');
+        assert.ok(e2eTitle.includes('#title-load') && e2eTitle.includes('#title-back'),
+          '타이틀 화면 e2e 테스트가 없습니다');
+
+        ok('⑪ 타이틀 시작 화면 — 일러스트 배경 · 실제 버튼 4개 · 타이틀로 돌아오기',
+          'title-bg-clean.jpg · 새 게임/불러오기/설정/조작 안내 · 이어하기 배지');
+      }
+
 
     c4.close();
     c3.close();

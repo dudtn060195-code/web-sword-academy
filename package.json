@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node test/smoke.test.js",
-    "test:e2e": "python3 test/e2e-keyboard.py && python3 test/e2e-click-marker.py"
+    "test:e2e": "python3 test/e2e-keyboard.py && python3 test/e2e-click-marker.py && python3 test/e2e-title.py"
   },
   "engines": {
     "node": ">=18"

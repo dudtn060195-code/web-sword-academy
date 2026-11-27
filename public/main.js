@@ -53,6 +53,21 @@
 
   const el = {
     start: document.getElementById('start'),
+    /* 2026-11-27 — 타이틀 화면: 일러스트 위 실제 메뉴 */
+    titleNew: document.getElementById('title-new'),
+    titleLoad: document.getElementById('title-load'),
+    titleLoadBadge: document.getElementById('title-load-badge'),
+    titleSettings: document.getElementById('title-settings'),
+    titleHelp: document.getElementById('title-help'),
+    titleBack: document.getElementById('title-back'),
+    titleCard: document.getElementById('title-card'),
+    titleCardKicker: document.getElementById('title-card-kicker'),
+    titleCardName: document.getElementById('title-card-name'),
+    titleCardSub: document.getElementById('title-card-sub'),
+    titleAccount: document.getElementById('title-account'),
+    authVeil: document.getElementById('auth-veil'),
+    sheetHelp: document.getElementById('sheet-help'),
+    sheetSettingsActions: document.getElementById('sheet-settings-actions'),
     loginForm: document.getElementById('login-form'),
     signupForm: document.getElementById('signup-form'),
     loginId: document.getElementById('login-id'),
@@ -321,7 +336,79 @@
     }
   }
 
-  /* ── 화면 전환 ── */
+  /* ── 화면 전환 ──
+   * 2026-11-27 — 시작 화면(#start)이 '타이틀 메뉴'가 되었습니다.
+   *   login  = 타이틀 위에 로그인·회원가입 카드를 띄웁니다.
+   *   select = 캐릭터 선택, create = 캐릭터 만들기 */
+
+  const titleState = { pane: 'login' };
+
+  /** 지금 로그인되어 있는가 (타이틀 '불러오기'가 이어하기가 되는 기준) */
+  function titleSession() {
+    return !!(auth.token && auth.account);
+  }
+
+  /** 타이틀 왼쪽 메뉴의 안내 문구 · '이어하기' 배지 */
+  function syncTitle() {
+    const on = titleSession();
+    if (el.titleAccount) {
+      const who = on ? (auth.account.displayName || auth.account.username) : '';
+      el.titleAccount.textContent = on
+        ? who + ' 님으로 로그인되어 있습니다 · 불러오기로 이어서'
+        : '아직 로그인하지 않았습니다 · 새 게임으로 시작해 보세요';
+    }
+    if (el.titleLoadBadge) el.titleLoadBadge.classList.toggle('hidden', !on);
+  }
+
+  /** 로그인·회원가입 카드를 타이틀 위에 올립니다. */
+  function openAuthCard(pane) {
+    titleState.pane = pane === 'signup' ? 'signup' : 'login';
+    if (el.charSelect) el.charSelect.classList.add('hidden');
+    if (el.charCreate) el.charCreate.classList.add('hidden');
+    if (el.hud) el.hud.classList.add('hidden');
+    if (el.start) {
+      el.start.classList.remove('hidden', 'gone');
+      el.start.style.display = '';
+      el.start.classList.add('auth-open');
+    }
+    const signup = titleState.pane === 'signup';
+    if (el.titleCardKicker) el.titleCardKicker.textContent = signup ? '새 게임 · 계정 만들기' : '불러오기 · 로그인';
+    if (el.titleCardName) el.titleCardName.textContent = signup ? '새 모험을 시작할까요?' : '모험을 이어갈까요?';
+    if (el.titleCardSub) {
+      el.titleCardSub.textContent = signup
+        ? '아이디와 비밀번호를 정하면 계정이 만들어지고, 곧바로 캐릭터를 만들 수 있습니다.'
+        : '아이디로 로그인하면 내 캐릭터를 골라 마을로 들어갑니다.';
+    }
+    authError('');
+    switchAuthTab(titleState.pane);
+  }
+
+  /** 카드를 닫고 타이틀 메뉴로 돌아갑니다. */
+  function closeAuthCard() {
+    if (el.start) el.start.classList.remove('auth-open');
+    authError('');
+    if (el.loginPw) el.loginPw.value = '';
+    if (el.signupPw) el.signupPw.value = '';
+    if (el.signupPw2) el.signupPw2.value = '';
+    if (el.start && document.activeElement && el.start.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+  }
+
+  /** 타이틀 메뉴로 (로그아웃 · 세션 만료 등에서 돌아옵니다) */
+  function showTitleHome() {
+    if (el.charSelect) el.charSelect.classList.add('hidden');
+    if (el.charCreate) el.charCreate.classList.add('hidden');
+    if (el.hud) el.hud.classList.add('hidden');
+    if (el.start) {
+      el.start.classList.remove('hidden', 'gone');
+      el.start.style.display = '';
+    }
+    closeSheets(true);
+    closeAuthCard();
+    switchAuthTab('login');
+    syncTitle();
+  }
 
   function showScreen(name) {
     const map = { login: el.start, select: el.charSelect, create: el.charCreate };
@@ -333,6 +420,7 @@
       if (on && key === 'login') {
         node.classList.remove('gone');
         node.style.display = '';
+        openAuthCard(titleState.pane);
       }
     }
     if (el.hud) el.hud.classList.add('hidden');
@@ -359,11 +447,14 @@
 
   function switchAuthTab(which) {
     const signup = which === 'signup';
+    titleState.pane = signup ? 'signup' : 'login';
     if (el.loginForm) el.loginForm.classList.toggle('hidden', signup);
     if (el.signupForm) el.signupForm.classList.toggle('hidden', !signup);
     authError('');
     const target = signup ? el.signupId : el.loginId;
-    if (target && isFinePointer()) target.focus({ preventScroll: true });
+    // 카드가 열려 있을 때만 커서를 넣습니다(타이틀 메뉴에서 돌아올 때는 넣지 않음)
+    const open = !!(el.start && el.start.classList.contains('auth-open'));
+    if (target && open && isFinePointer()) target.focus({ preventScroll: true });
   }
 
   /* ── 로그인 · 회원가입 ── */
@@ -741,7 +832,7 @@
     auth.characters = [];
     deleteArmed.clear();
     if (el.loginPw) el.loginPw.value = '';
-    showScreen('login');
+    showTitleHome();
     ui.setStatus('로그아웃됨', 'ok');
   }
 
@@ -750,7 +841,7 @@
   async function bootstrapAuth() {
     const stored = readStoredSession();
     if (!stored || !stored.token) {
-      showScreen('login');
+      showTitleHome();
       return;
     }
     ui.setStatus('로그인 확인 중…', 'warn');
@@ -760,11 +851,17 @@
       auth.token = null;
       auth.account = null;
       auth.characters = [];
-      showScreen('login');
-      authError(r.status === 0 ? r.data.message : '로그인이 만료되었습니다. 다시 로그인해 주세요.');
+      showTitleHome();
       return;
     }
-    applyAuth({ token: stored.token, account: r.data.account, characters: r.data.characters }, { autoEnter: true });
+    /* 2026-11-27 — 세션이 살아 있으면 예전처럼 바로 마을로 들어가지 않고
+     * 타이틀에 남습니다. '불러오기'가 '이어하기'가 되어 캐릭터 선택으로 갑니다. */
+    auth.token = stored.token;
+    auth.account = r.data.account;
+    auth.characters = r.data.characters || [];
+    writeStoredSession({ token: auth.token, account: auth.account });
+    showTitleHome();
+    ui.setStatus('로그인됨', 'ok');
   }
 
   /* ──────────────── 전투 커맨드 정의 (원형 메뉴) ────────────────
@@ -1480,7 +1577,7 @@
 
   /* ─────────────────── 메뉴 창(내정보·기술·아이템·설정) ─────────────────── */
 
-  const SHEET_NAMES = ['info', 'skill', 'item', 'settings', 'map'];
+  const SHEET_NAMES = ['info', 'skill', 'item', 'settings', 'map', 'help'];
 
   function sheetByName(name) {
     return {
@@ -1488,7 +1585,8 @@
       skill: el.sheetSkill,
       item: el.sheetItem,
       settings: el.sheetSettings,
-      map: el.mapModal
+      map: el.mapModal,
+      help: el.sheetHelp
     }[name] || null;
   }
 
@@ -1770,9 +1868,13 @@
     if (el.setStatus) el.setStatus.textContent = (el.status && el.status.textContent) || '—';
     if (el.setChar) {
       const def = net.element ? ELEMENTS[net.element] : null;
-      el.setChar.textContent = (net.nickname || '—') + ' · Lv.' + (net.level || 1) + ' · ' + (def ? def.aura : '오러 없음');
+      el.setChar.textContent = net.joined
+        ? (net.nickname || '—') + ' · Lv.' + (net.level || 1) + ' · ' + (def ? def.aura : '오러 없음')
+        : '아직 게임에 들어가지 않았습니다';
     }
     if (el.setMap) el.setMap.textContent = regionNameOf(net.mapId);
+    // 타이틀에서 열었을 때는 '캐릭터 바꾸기·로그아웃'을 감춥니다(아직 게임에 들어가지 않았음)
+    if (el.sheetSettingsActions) el.sheetSettingsActions.classList.toggle('hidden', !net.joined);
     syncAudioToggles();
   }
 
@@ -3282,6 +3384,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (net.sheetOpen) { closeSheets(); return; }
+      if (el.start && el.start.classList.contains('auth-open')) { closeAuthCard(); return; }
       if (net.jobOpen) { closeJobPanel(); return; }
       if (el.npcDialog && !el.npcDialog.classList.contains('hidden')) { closeDialog(); return; }
       if (el.relicPanel && !el.relicPanel.classList.contains('hidden')) { closeRelicPanel(false); return; }
@@ -5695,6 +5798,48 @@
   }
   if (el.toSignup) el.toSignup.addEventListener('click', () => switchAuthTab('signup'));
   if (el.toLogin) el.toLogin.addEventListener('click', () => switchAuthTab('login'));
+
+  /* ── 타이틀 메뉴 (2026-11-27) ──
+   * 일러스트 위의 실제 버튼에서 화면으로 이어집니다.
+   *   새 게임  — 로그인 전: 계정 만들기 / 로그인 후: 캐릭터 만들기
+   *   불러오기 — 로그인 전: 로그인    / 로그인 후: 캐릭터 선택(이어하기)
+   *   설정 · 조작 안내 — 게임 안에서 쓰는 창을 그대로 */
+  if (el.titleNew) {
+    el.titleNew.addEventListener('click', () => {
+      if (titleSession()) {
+        showScreen('select');
+        renderCharacterSelect();
+        selectMessage('');
+        openCreate();
+        return;
+      }
+      openAuthCard('signup');
+    });
+  }
+  if (el.titleLoad) {
+    el.titleLoad.addEventListener('click', () => {
+      if (!titleSession()) {
+        openAuthCard('login');
+        return;
+      }
+      showScreen('select');
+      renderCharacterSelect();
+      selectMessage('');
+      syncTitle();
+      refreshCharacters().then((r) => {
+        renderCharacterSelect();
+        syncTitle();
+        if (!r.ok && r.status === 401) {
+          showScreen('login');
+          authError('로그인이 만료되었습니다. 다시 로그인해 주세요.');
+        }
+      });
+    });
+  }
+  if (el.titleSettings) el.titleSettings.addEventListener('click', () => openSheet('settings'));
+  if (el.titleHelp) el.titleHelp.addEventListener('click', () => openSheet('help'));
+  if (el.titleBack) el.titleBack.addEventListener('click', () => closeAuthCard());
+  if (el.authVeil) el.authVeil.addEventListener('click', () => closeAuthCard());
 
   /* ── 캐릭터 선택 ── */
   if (el.charAdd) el.charAdd.addEventListener('click', openCreate);
