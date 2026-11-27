@@ -1,0 +1,5297 @@
+'use strict';
+
+/* ------------------------------------------------------------------
+ * 검술 아카데미 온라인 — 2단계: 전투 화면 뼈대
+ * 필드(초보자의 마을) 위에 몬스터 구름이 떠다니고, 닿으면 전투 화면으로 전환됩니다.
+ * 전투 판정(데미지·HP·게이지)은 전부 서버가 정하고, 여기서는 그리기만 합니다.
+ * ------------------------------------------------------------------ */
+
+(function () {
+  const B = BATTLE;
+  const DEFAULT_MAP = DEFAULT_REGION_KEY;
+  const mapIds = (typeof MAP_IDS !== 'undefined' && MAP_IDS) ? MAP_IDS : Object.keys(REGIONS);
+
+  /* ───────── Step 8b — 사운드 ─────────
+   * audio.js가 만든 window.SAudio를 씁니다. AudioContext가 없거나 막힌
+   * 환경(headless 브라우저 등)에서는 조용한 빈 객체로 대신해, 게임이
+   * 소리 때문에 멈추지 않게 합니다.
+   */
+  const AU = window.SAudio || {
+    get: () => true, set: () => {}, toggle: () => false,
+    sfx: () => false, bgm: () => null, unlock: () => false,
+    supported: () => false, status: () => ({ bgm: true, sfx: true, fx: true, ctx: 'none' })
+  };
+
+  /** 타격 이펙트(피십 플래시·화면 흔들림)가 켜져 있나 */
+  const fxOn = () => !!AU.get('fx');
+  /** 효과음 한 방 — 실패해도 게임에 영향이 없습니다. */
+  const sfx = (name, arg) => { try { AU.sfx(name, arg); } catch (_) { /* 무시 */ } };
+  /** BGM 전환 — 'field' | 'battle' | null */
+  const bgm = (kind) => { try { AU.bgm(kind); } catch (_) { /* 무시 */ } };
+
+  /** 지역 이름 뒤에 붙는 조사 '로' / '으로' (마을로 · 평원으로) */
+  function withRo(word) {
+    const w = String(word || '');
+    if (!w) return w;
+    const c = w.charCodeAt(w.length - 1);
+    if (c < 0xac00 || c > 0xd7a3) return w + '로';
+    const jong = (c - 0xac00) % 28;
+    return w + (jong === 0 || jong === 8 ? '로' : '으로');
+  }
+
+  /** 지역 이름 (HUD·로그) */
+  function regionNameOf(mapId) {
+    const r = REGIONS[mapId] || REGIONS[DEFAULT_MAP];
+    return r.name;
+  }
+
+  const el = {
+    start: document.getElementById('start'),
+    loginForm: document.getElementById('login-form'),
+    signupForm: document.getElementById('signup-form'),
+    loginId: document.getElementById('login-id'),
+    loginPw: document.getElementById('login-pw'),
+    signupId: document.getElementById('signup-id'),
+    signupPw: document.getElementById('signup-pw'),
+    signupPw2: document.getElementById('signup-pw2'),
+    loginBtn: document.getElementById('login-btn'),
+    signupBtn: document.getElementById('signup-btn'),
+    toSignup: document.getElementById('to-signup'),
+    toLogin: document.getElementById('to-login'),
+    err: document.getElementById('err'),
+
+    charSelect: document.getElementById('char-select'),
+    charGrid: document.getElementById('char-grid'),
+    charEmpty: document.getElementById('char-empty'),
+    charAdd: document.getElementById('char-add'),
+    charLimit: document.getElementById('char-limit'),
+    charMsg: document.getElementById('char-msg'),
+    csAccount: document.getElementById('cs-account'),
+    csCount: document.getElementById('cs-count'),
+    csMax: document.getElementById('cs-max'),
+    logoutBtn: document.getElementById('logout-btn'),
+
+    charCreate: document.getElementById('char-create'),
+    charCancel: document.getElementById('char-cancel'),
+    charName: document.getElementById('char-name'),
+    charCreateBtn: document.getElementById('char-create-btn'),
+    charCreateMsg: document.getElementById('char-create-msg'),
+    genderFemale: document.getElementById('gender-female'),
+    genderMale: document.getElementById('gender-male'),
+    previewFemale: document.getElementById('preview-female'),
+    previewMale: document.getElementById('preview-male'),
+
+    hud: document.getElementById('hud'),
+    hudCharacters: document.getElementById('hud-characters'),
+    hudLogout: document.getElementById('hud-logout'),
+    count: document.getElementById('count'),
+    status: document.getElementById('status'),
+    /* Step 8 — 왼쪽 아래 원형 캐릭터 HUD + 하단 메뉴 바 */
+    lv: document.getElementById('lv'),
+    hpNum: document.getElementById('hp-num'),
+    mpNum: document.getElementById('mp-num'),
+    expNum: document.getElementById('exp-num'),
+    hudName: document.getElementById('hud-name'),
+    hudPortrait: document.getElementById('hud-portrait'),
+    hudRing: document.getElementById('hud-ring'),
+    bottomBar: document.getElementById('bottom-bar'),
+    menuInfo: document.getElementById('menu-info'),
+    menuSkill: document.getElementById('menu-skill'),
+    menuItem: document.getElementById('menu-item'),
+    menuSettings: document.getElementById('menu-settings'),
+    /* Step 8b — 설정 창의 도트 토글 스위치 */
+    tglBgm: document.getElementById('tgl-bgm'),
+    tglSfx: document.getElementById('tgl-sfx'),
+    tglFx: document.getElementById('tgl-fx'),
+    /* Step 8 — 오른쪽 위 맵이름 · 미니맵 · 퀘스트/서브퀘 */
+    sidePanel: document.getElementById('side-panel'),
+    minimap: document.getElementById('minimap'),
+    minimapOpen: document.getElementById('minimap-open'),
+    storyToggle: document.getElementById('story-toggle'),
+    storyBody: document.getElementById('story-body'),
+    shProg: document.getElementById('sh-prog'),
+    qhTitle: document.getElementById('qh-title'),
+    /* Step 8 — 메뉴 창 · 지도 팝업 */
+    sheetInfo: document.getElementById('sheet-info'),
+    sheetInfoBody: document.getElementById('sheet-info-body'),
+    sheetSkill: document.getElementById('sheet-skill'),
+    sheetSkillBody: document.getElementById('sheet-skill-body'),
+    sheetItem: document.getElementById('sheet-item'),
+    sheetItemBody: document.getElementById('sheet-item-body'),
+    sheetSettings: document.getElementById('sheet-settings'),
+    setStatus: document.getElementById('set-status'),
+    setChar: document.getElementById('set-char'),
+    setMap: document.getElementById('set-map'),
+    mapModal: document.getElementById('map-modal'),
+    mapCanvas: document.getElementById('map-canvas'),
+    mapRoute: document.getElementById('map-route'),
+    mapNote: document.getElementById('map-note'),
+    /* Step 9 — 대륙 지도(지도 팝업 위쪽) */
+    worldMapCanvas: document.getElementById('world-map-canvas'),
+    mapRegionName: document.getElementById('map-region-name'),
+    /* Step 8 — NPC 대화창 초상화 */
+    ndPortrait: document.getElementById('nd-portrait'),
+    ndPortraitBox: document.getElementById('nd-portrait-box'),
+    rpPortrait: document.getElementById('rp-portrait'),
+    rpPortraitBox: document.getElementById('rp-portrait-box'),
+    portalPrompt: document.getElementById('portal-prompt'),
+    portalLabel: document.getElementById('portal-label'),
+    portalGo: document.getElementById('portal-go'),
+    log: document.getElementById('log'),
+    chatForm: document.getElementById('chat-form'),
+    chatInput: document.getElementById('chat-input'),
+    region: document.getElementById('region-name'),
+    continent: document.getElementById('continent-name'),
+
+    battleUi: document.getElementById('battle-ui'),
+    battlePanel: document.getElementById('battle-panel'),
+    banner: document.getElementById('battle-banner'),
+    msg: document.getElementById('battle-msg'),
+    ring: document.getElementById('battle-ring'),
+    ringGuide: document.getElementById('ring-guide'),
+    cmds: document.getElementById('battle-cmds'),
+    meName: document.getElementById('bp-me-name'),
+    meEl: document.getElementById('bp-me-el'),
+    meHp: document.getElementById('bp-me-hp'),
+    meHpNum: document.getElementById('bp-me-hpnum'),
+    meGauge: document.getElementById('bp-me-gauge'),
+    monName: document.getElementById('bp-mon-name'),
+    monEl: document.getElementById('bp-mon-el'),
+    monHp: document.getElementById('bp-mon-hp'),
+    monHpNum: document.getElementById('bp-mon-hpnum'),
+    monGauge: document.getElementById('bp-mon-gauge'),
+
+    npcPrompt: document.getElementById('npc-prompt'),
+    npcTalk: document.getElementById('npc-talk'),
+    jobPanel: document.getElementById('job-panel'),
+    jobGrid: document.getElementById('job-grid'),
+    jobStatus: document.getElementById('job-status'),
+    jobClose: document.getElementById('job-close'),
+
+    /* Step 6 — 퀘스트 HUD · NPC 대화창 · 알림 */
+    topbar: document.getElementById('topbar'),
+    questHud: document.getElementById('quest-hud'),
+    questToggle: document.getElementById('quest-toggle'),
+    questCount: document.getElementById('quest-count'),
+    questList: document.getElementById('quest-list'),
+    npcDialog: document.getElementById('npc-dialog'),
+    ndName: document.getElementById('nd-name'),
+    ndText: document.getElementById('nd-text'),
+    ndQuests: document.getElementById('nd-quests'),
+    ndPage: document.getElementById('nd-page'),
+    ndNext: document.getElementById('nd-next'),
+    ndJob: document.getElementById('nd-job'),
+    ndClose: document.getElementById('nd-close'),
+    toastWrap: document.getElementById('toast-wrap'),
+
+    /* Step 7 — 스토리 장면 HUD · 혼잣말 · 유물(벽화) 조사 */
+    storyHud: document.getElementById('story-hud'),
+    shStep: document.getElementById('sh-step'),
+    shTitle: document.getElementById('sh-title'),
+    shGoal: document.getElementById('sh-goal'),
+    shFill: document.getElementById('sh-fill'),
+    shWhere: document.getElementById('sh-where'),
+    mono: document.getElementById('mono'),
+    relicPanel: document.getElementById('relic-panel'),
+    rpName: document.getElementById('rp-name'),
+    rpText: document.getElementById('rp-text'),
+    rpPage: document.getElementById('rp-page'),
+    rpNext: document.getElementById('rp-next'),
+    rpClose: document.getElementById('rp-close'),
+    relicPrompt: document.getElementById('relic-prompt'),
+    relicInspect: document.getElementById('relic-inspect')
+  };
+
+  if (el.region) el.region.textContent = regionNameOf(DEFAULT_MAP);
+  if (el.continent) el.continent.textContent = CONTINENT.name;
+
+  /* 2026-11-27 — 맵에 NPC를 두지 않는 동안(영무 님 요청) NPC를 가리키는 안내 문구를 바꿔 씁니다.
+   * NPC를 다시 넣으면(config.js NPC_SPAWN = true) 예전 문구 그대로 돌아옵니다. */
+  function noNpcs() {
+    return (typeof npcSpawnEnabled === 'function') && !npcSpawnEnabled();
+  }
+  function noRelics() {
+    return (typeof relicSpawnEnabled === 'function') && !relicSpawnEnabled();
+  }
+  // 지도 팝업 범례에서 지금 맵에 없는 것(NPC·유물)은 빼고 보여 줍니다.
+  document.querySelectorAll('.legend-npc').forEach((n) => { if (noNpcs()) n.style.display = 'none'; });
+  document.querySelectorAll('.legend-relic').forEach((n) => { if (noRelics()) n.style.display = 'none'; });
+
+  /* ──────────────── 계정 · 캐릭터 (Step 4.5) ────────────────
+   * 진짜 저장소는 서버(lib/store)이고, 브라우저에는 로그인 토큰과
+   * '마지막으로 고른 캐릭터 id'만 남겨 다음 접속에서 자동 로그인·자동 입장합니다.
+   * 비밀번호는 브라우저에 저장하지 않습니다.
+   * ────────────────────────────────────────────────────── */
+
+  const MAX_CHARS = (typeof ACCOUNT !== 'undefined' && ACCOUNT.maxCharacters) || 3;
+  const SESSION_KEY = 'sword-academy:session';
+
+  const auth = {
+    token: null,
+    account: null,
+    characters: [],
+    busy: false
+  };
+
+  function readStoredSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || typeof data.token !== 'string' || !data.token) return null;
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeStoredSession(patch) {
+    const data = Object.assign({}, readStoredSession() || {}, patch || {});
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+    } catch (_) { /* 저장 못 해도 게임은 계속됩니다 */ }
+  }
+
+  function clearStoredSession() {
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch (_) { /* ignore */ }
+  }
+
+  /** 서버 HTTP API 호출 (응답은 항상 { ok, status, data }) */
+  async function api(pathName, opts) {
+    const o = opts || {};
+    const headers = { 'Content-Type': 'application/json' };
+    const token = Object.prototype.hasOwnProperty.call(o, 'token') ? o.token : auth.token;
+    if (token) headers.Authorization = 'Bearer ' + token;
+    let res;
+    try {
+      res = await fetch(pathName, {
+        method: o.method || 'GET',
+        headers,
+        body: o.body ? JSON.stringify(o.body) : undefined
+      });
+    } catch (_) {
+      return { ok: false, status: 0, data: { message: '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.' } };
+    }
+    let data = {};
+    try {
+      data = await res.json();
+    } catch (_) {
+      data = {};
+    }
+    return { ok: res.ok && data && data.ok !== false, status: res.status, data: data || {} };
+  }
+
+  function recordText(stats) {
+    if (!stats) return '';
+    const wins = Number(stats.wins) || 0;
+    const falls = Number(stats.falls) || 0;
+    if (!wins && !falls) return '';
+    return wins + '승' + (falls ? ' ' + falls + '패' : '');
+  }
+
+  function genderLabel(gender) {
+    return gender === 'female' ? '여자' : '남자';
+  }
+
+  function auraText(element) {
+    const def = element ? ELEMENTS[element] : null;
+    return def ? def.aura : '오러 없음';
+  }
+
+  /** 이름 → 팔레트 (게임 안 캐릭터와 카드 미리보기가 같은 색을 쓰게) */
+  function charPalette(name) {
+    return hashStr(String(name || '')) % CHAR_PALETTES.length;
+  }
+
+  function isFinePointer() {
+    try {
+      return !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /* ── 화면 전환 ── */
+
+  function showScreen(name) {
+    const map = { login: el.start, select: el.charSelect, create: el.charCreate };
+    for (const key of Object.keys(map)) {
+      const node = map[key];
+      if (!node) continue;
+      const on = key === name;
+      node.classList.toggle('hidden', !on);
+      if (on && key === 'login') {
+        node.classList.remove('gone');
+        node.style.display = '';
+      }
+    }
+    if (el.hud) el.hud.classList.add('hidden');
+    if (name === 'login') authError('');
+  }
+
+  function authError(msg) {
+    if (!el.err) return;
+    el.err.textContent = msg || '';
+    el.err.classList.toggle('show', !!msg);
+  }
+
+  function setAuthBusy(on) {
+    auth.busy = !!on;
+    if (el.loginBtn) {
+      el.loginBtn.disabled = !!on;
+      el.loginBtn.textContent = on ? '확인 중…' : '로그인';
+    }
+    if (el.signupBtn) {
+      el.signupBtn.disabled = !!on;
+      el.signupBtn.textContent = on ? '만드는 중…' : '계정 만들기';
+    }
+  }
+
+  function switchAuthTab(which) {
+    const signup = which === 'signup';
+    if (el.loginForm) el.loginForm.classList.toggle('hidden', signup);
+    if (el.signupForm) el.signupForm.classList.toggle('hidden', !signup);
+    authError('');
+    const target = signup ? el.signupId : el.loginId;
+    if (target && isFinePointer()) target.focus({ preventScroll: true });
+  }
+
+  /* ── 로그인 · 회원가입 ── */
+
+  function applyAuth(data, opts) {
+    if (data.token) auth.token = data.token;
+    if (data.account) auth.account = data.account;
+    if (Array.isArray(data.characters)) auth.characters = data.characters;
+    const stored = readStoredSession() || {};
+    writeStoredSession({
+      token: auth.token,
+      account: auth.account,
+      lastCharacterId: stored.lastCharacterId || null
+    });
+    if (opts && opts.autoEnter) {
+      const last = stored.lastCharacterId
+        ? auth.characters.find((c) => c.id === stored.lastCharacterId)
+        : null;
+      if (last) {
+        showScreen('select');
+        selectMessage(last.name + ' 로 이어서 들어갑니다…');
+        joinCharacter(last.id);
+        return;
+      }
+    }
+    showScreen('select');
+    renderCharacterSelect();
+    selectMessage('');
+  }
+
+  async function doLogin() {
+    if (auth.busy) return;
+    const username = (el.loginId && el.loginId.value || '').trim().toLowerCase();
+    const password = (el.loginPw && el.loginPw.value) || '';
+    if (!username || !password) {
+      authError('아이디와 비밀번호를 입력해 주세요.');
+      return;
+    }
+    setAuthBusy(true);
+    authError('');
+    const r = await api('/api/login', { method: 'POST', token: null, body: { username, password } });
+    setAuthBusy(false);
+    if (!r.ok) {
+      authError(r.data.message || '로그인하지 못했습니다.');
+      return;
+    }
+    if (el.loginPw) el.loginPw.value = '';
+    ui.setStatus('로그인됨', 'ok');
+    applyAuth(r.data, { autoEnter: false });
+  }
+
+  async function doSignup() {
+    if (auth.busy) return;
+    const username = (el.signupId && el.signupId.value || '').trim().toLowerCase();
+    const pw = (el.signupPw && el.signupPw.value) || '';
+    const pw2 = (el.signupPw2 && el.signupPw2.value) || '';
+    const minId = (typeof ACCOUNT !== 'undefined' && ACCOUNT.usernameMin) || 4;
+    const minPw = (typeof ACCOUNT !== 'undefined' && ACCOUNT.minPassword) || 6;
+
+    if (!/^[a-z0-9]{4,12}$/.test(username)) {
+      authError('아이디는 영문·숫자 4~12자로 정해 주세요.');
+      return;
+    }
+    if (username.length < minId) {
+      authError('아이디는 ' + minId + '자 이상이어야 합니다.');
+      return;
+    }
+    if (pw.length < minPw) {
+      authError('비밀번호는 ' + minPw + '자 이상으로 정해 주세요.');
+      return;
+    }
+    if (pw !== pw2) {
+      authError('비밀번호 확인이 맞지 않습니다.');
+      return;
+    }
+
+    setAuthBusy(true);
+    authError('');
+    const r = await api('/api/signup', { method: 'POST', token: null, body: { username, password: pw } });
+    setAuthBusy(false);
+    if (!r.ok) {
+      authError(r.data.message || '계정을 만들지 못했습니다.');
+      return;
+    }
+    if (el.signupPw) el.signupPw.value = '';
+    if (el.signupPw2) el.signupPw2.value = '';
+    ui.setStatus('계정을 만들었습니다', 'ok');
+    applyAuth(r.data, { autoEnter: false });
+  }
+
+  /* ── 캐릭터 선택 ── */
+
+  function selectMessage(text, bad) {
+    if (!el.charMsg) return;
+    el.charMsg.textContent = text || '';
+    el.charMsg.classList.toggle('bad', !!bad);
+  }
+
+  function createMessage(text, bad) {
+    if (!el.charCreateMsg) return;
+    el.charCreateMsg.textContent = text || '';
+    el.charCreateMsg.classList.toggle('bad', !!bad);
+  }
+
+  const deleteArmed = new Map();      // 캐릭터 id -> 타이머 (두 번 눌러 삭제)
+
+  function characterCard(ch) {
+    const card = document.createElement('div');
+    card.className = 'cs-card';
+    card.dataset.id = ch.id;
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', ch.name + ' Lv.' + (ch.level || 1) + ' (' + genderLabel(ch.gender) + ') 로 입장');
+
+    const badge = document.createElement('span');
+    badge.className = 'cs-gender';
+    badge.textContent = genderLabel(ch.gender);
+
+    const img = document.createElement('img');
+    img.className = 'cs-sprite';
+    img.alt = '';
+    img.draggable = false;
+    img.src = heroSpriteDataUrl(ch.gender, charPalette(ch.name));
+
+    const name = document.createElement('span');
+    name.className = 'cs-name';
+    name.textContent = ch.name;
+
+    const meta = document.createElement('span');
+    meta.className = 'cs-meta';
+    const rec = recordText(ch.stats);
+    meta.textContent = 'Lv.' + (ch.level || 1) + ' · ' + auraText(ch.element) + ' · ' + (rec || '전적 없음');
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'cs-del';
+    del.textContent = '삭제';
+    del.setAttribute('aria-label', ch.name + ' 삭제');
+    del.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteCharacter(ch.id, del);
+    });
+
+    card.appendChild(badge);
+    card.appendChild(del);
+    card.appendChild(img);
+    card.appendChild(name);
+    card.appendChild(meta);
+
+    card.addEventListener('click', () => joinCharacter(ch.id));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        joinCharacter(ch.id);
+      }
+    });
+
+    return card;
+  }
+
+  function renderCharacterSelect() {
+    const chars = auth.characters || [];
+    if (el.charGrid) {
+      el.charGrid.textContent = '';
+      for (const ch of chars) el.charGrid.appendChild(characterCard(ch));
+    }
+    if (el.csAccount) {
+      el.csAccount.textContent = auth.account ? (auth.account.displayName || auth.account.username) : '—';
+    }
+    if (el.csCount) el.csCount.textContent = String(chars.length);
+    if (el.csMax) el.csMax.textContent = String(MAX_CHARS);
+    if (el.charEmpty) el.charEmpty.classList.toggle('hidden', chars.length > 0);
+
+    const full = chars.length >= MAX_CHARS;
+    if (el.charAdd) {
+      el.charAdd.disabled = full;
+      el.charAdd.textContent = full ? '캐릭터 ' + MAX_CHARS + '개 가득 참' : '＋ 새 캐릭터 만들기';
+    }
+    if (el.charLimit) el.charLimit.classList.toggle('hidden', !full);
+  }
+
+  async function refreshCharacters() {
+    const r = await api('/api/me');
+    if (r.ok) {
+      auth.account = r.data.account || auth.account;
+      auth.characters = r.data.characters || [];
+    }
+    return r;
+  }
+
+  async function deleteCharacter(id, button) {
+    if (auth.busy) return;
+    if (!deleteArmed.has(id)) {
+      deleteArmed.set(id, window.setTimeout(() => {
+        deleteArmed.delete(id);
+        if (button) {
+          button.classList.remove('armed');
+          button.textContent = '삭제';
+        }
+      }, 4000));
+      if (button) {
+        button.classList.add('armed');
+        button.textContent = '한 번 더';
+      }
+      selectMessage('한 번 더 누르면 이 캐릭터를 지웁니다.');
+      return;
+    }
+
+    window.clearTimeout(deleteArmed.get(id));
+    deleteArmed.delete(id);
+    if (button) {
+      button.disabled = true;
+      button.textContent = '지우는 중…';
+    }
+    const r = await api('/api/characters/' + encodeURIComponent(id), { method: 'DELETE' });
+    if (button) button.disabled = false;
+    if (!r.ok) {
+      if (button) button.textContent = '삭제';
+      selectMessage(r.data.message || '캐릭터를 지우지 못했습니다.', true);
+      return;
+    }
+    auth.characters = r.data.characters || [];
+    const stored = readStoredSession() || {};
+    if (stored.lastCharacterId === id) writeStoredSession({ lastCharacterId: null });
+    selectMessage('캐릭터를 지웠습니다.');
+    renderCharacterSelect();
+  }
+
+  /* ── 캐릭터 생성 ── */
+
+  const createState = { gender: 'female' };
+
+  function renderGenderPreviews() {
+    const name = ((el.charName && el.charName.value) || '').trim();
+    // 이름을 넣기 전에는 기본 팔레트(갈색 머리·푸른 옷)로 보여 줍니다.
+    const palIdx = name ? charPalette(name) : 0;
+    if (el.previewFemale) el.previewFemale.src = heroSpriteDataUrl('female', palIdx);
+    if (el.previewMale) el.previewMale.src = heroSpriteDataUrl('male', palIdx);
+  }
+
+  function selectGender(gender) {
+    createState.gender = gender === 'male' ? 'male' : 'female';
+    for (const card of [el.genderFemale, el.genderMale]) {
+      if (!card) continue;
+      const on = card.dataset.gender === createState.gender;
+      card.classList.toggle('selected', on);
+      card.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  function openCreate() {
+    if ((auth.characters || []).length >= MAX_CHARS) {
+      selectMessage('캐릭터는 ' + MAX_CHARS + '개까지 만들 수 있습니다. 새로 만들려면 하나를 지워 주세요.', true);
+      return;
+    }
+    if (el.charName) el.charName.value = '';
+    createMessage('');
+    selectGender('female');
+    renderGenderPreviews();
+    showScreen('create');
+    if (el.charName && isFinePointer()) el.charName.focus({ preventScroll: true });
+  }
+
+  async function createCharacter() {
+    if (auth.busy) return;
+    const rawName = ((el.charName && el.charName.value) || '').trim().replace(/\s+/g, ' ');
+    const len = Array.from(rawName).length;
+    const minName = (typeof ACCOUNT !== 'undefined' && ACCOUNT.minName) || 2;
+    const maxName = (typeof ACCOUNT !== 'undefined' && ACCOUNT.maxName) || 8;
+    if (len < minName || len > maxName) {
+      createMessage('캐릭터 이름은 ' + minName + '~' + maxName + '자로 정해 주세요.', true);
+      return;
+    }
+
+    auth.busy = true;
+    if (el.charCreateBtn) {
+      el.charCreateBtn.disabled = true;
+      el.charCreateBtn.textContent = '만드는 중…';
+    }
+    createMessage('캐릭터를 만드는 중…');
+    const r = await api('/api/characters', {
+      method: 'POST',
+      body: { name: rawName, gender: createState.gender }
+    });
+    auth.busy = false;
+    if (el.charCreateBtn) {
+      el.charCreateBtn.disabled = false;
+      el.charCreateBtn.textContent = '만들고 마을로';
+    }
+    if (!r.ok) {
+      createMessage(r.data.message || '캐릭터를 만들지 못했습니다.', true);
+      if (r.data.error === 'character-limit') {
+        await refreshCharacters();
+        renderCharacterSelect();
+      }
+      return;
+    }
+    auth.characters = r.data.characters || [];
+    const created = r.data.character;
+    createMessage(created.name + ' 로 마을에 들어갑니다…');
+    joinCharacter(created.id);
+  }
+
+  /* ── 입장 · 나가기 ── */
+
+  function joinCharacter(characterId, opts) {
+    const ch = (auth.characters || []).find((c) => c.id === characterId);
+    if (!ch) {
+      selectMessage('캐릭터를 찾을 수 없습니다. 목록을 새로 고쳐 주세요.', true);
+      return;
+    }
+    if (!auth.token) {
+      showScreen('login');
+      authError('로그인이 필요합니다.');
+      return;
+    }
+    net.pending = { characterId, resume: !!(opts && opts.resume) };
+    writeStoredSession({ token: auth.token, account: auth.account, lastCharacterId: characterId });
+    selectMessage(ch.name + ' 로 들어가는 중…');
+    if (net.socket && net.socket.connected) {
+      sendJoin();
+    } else {
+      ui.setStatus('서버 연결 중…', 'warn');
+      if (net.socket) net.socket.connect();
+    }
+  }
+
+  function sendJoin() {
+    if (!net.socket || !net.socket.connected || !auth.token || !net.pending) return;
+    net.socket.emit('join', {
+      token: auth.token,
+      characterId: net.pending.characterId,
+      resume: !!net.pending.resume
+    });
+  }
+
+  async function leaveToSelect(message) {
+    net.pending = null;
+    net.resumeAttempt = false;
+    net.joined = false;
+    closeSheets(true);
+    closeDialog();
+    if (battleUI.active) battleUI.abort();
+    if (net.scene) net.scene.setLocked(true);
+    if (net.socket && net.socket.connected) net.socket.disconnect();
+    el.hud.classList.add('hidden');
+    showScreen('select');
+    renderCharacterSelect();
+    selectMessage(message || '');
+    await refreshCharacters();
+    renderCharacterSelect();
+  }
+
+  async function doLogout() {
+    const token = auth.token;
+    if (token) {
+      try {
+        await api('/api/logout', { method: 'POST', token });
+      } catch (_) { /* 서버가 닿지 않아도 브라우저 쪽은 정리합니다 */ }
+    }
+    net.pending = null;
+    net.joined = false;
+    net.resumeAttempt = false;
+    net.nickname = '';
+    net.characterId = null;
+    net.quests = null;
+    closeSheets(true);
+    closeDialog();
+    if (el.questList) el.questList.textContent = '';
+    if (battleUI.active) battleUI.abort();
+    if (net.socket) net.socket.disconnect();
+    clearStoredSession();
+    auth.token = null;
+    auth.account = null;
+    auth.characters = [];
+    deleteArmed.clear();
+    if (el.loginPw) el.loginPw.value = '';
+    showScreen('login');
+    ui.setStatus('로그아웃됨', 'ok');
+  }
+
+  /* ── 자동 로그인 ── */
+
+  async function bootstrapAuth() {
+    const stored = readStoredSession();
+    if (!stored || !stored.token) {
+      showScreen('login');
+      return;
+    }
+    ui.setStatus('로그인 확인 중…', 'warn');
+    const r = await api('/api/me', { token: stored.token });
+    if (!r.ok) {
+      clearStoredSession();
+      auth.token = null;
+      auth.account = null;
+      auth.characters = [];
+      showScreen('login');
+      authError(r.status === 0 ? r.data.message : '로그인이 만료되었습니다. 다시 로그인해 주세요.');
+      return;
+    }
+    applyAuth({ token: stored.token, account: r.data.account, characters: r.data.characters }, { autoEnter: true });
+  }
+
+  /* ──────────────── 전투 커맨드 정의 (원형 메뉴) ────────────────
+   * 배열 순서대로 캐릭터 위쪽 반원에 왼쪽 → 오른쪽으로 배치됩니다.
+   * 나중에 아이템·대기를 넣을 때는 이 배열에 항목만 추가하면
+   * 각도가 자동으로 다시 나뉘어 자리를 잡습니다.
+   * ──────────────────────────────────────────────────────────── */
+
+  const COMMANDS = [
+    { kind: 'attack', label: '때리기', note: '8~12 피해', icon: '⚔' },
+    { kind: 'magic', label: '마법', note: '검기 없음', icon: '✦' },
+    { kind: 'flee', label: '도망가기', note: '100%', icon: '↩' }
+  ];
+
+  const cmdBtns = [];
+  const cmdRefs = [];
+  const activeSkill = { element: null, name: '', cd: 0 };
+
+  /**
+   * Step 8b — 버튼 테두리를 따라 차오르는 원형 프로그레스 링.
+   * SVG 원 하나에 pathLength=100을 주고 dashoffset으로 채움을 조절합니다.
+   * (검기 버튼은 쿨다운 회복, 다른 버튼은 '지금 누를 수 있나'를 보여 줍니다)
+   */
+  function makeCmdRing() {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'bcmd-ring');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('aria-hidden', 'true');
+    const track = document.createElementNS(NS, 'circle');
+    track.setAttribute('class', 'ring-track');
+    track.setAttribute('cx', '50');
+    track.setAttribute('cy', '50');
+    track.setAttribute('r', '44');
+    const fill = document.createElementNS(NS, 'circle');
+    fill.setAttribute('class', 'ring-fill');
+    fill.setAttribute('cx', '50');
+    fill.setAttribute('cy', '50');
+    fill.setAttribute('r', '44');
+    fill.setAttribute('pathLength', '100');
+    svg.appendChild(track);
+    svg.appendChild(fill);
+    return { svg, fill };
+  }
+
+  /** 링 하나를 0~1로 채웁니다. */
+  function setRing(i, pct) {
+    const r = cmdRefs[i];
+    if (!r || !r.ringFill) return;
+    const p = Math.max(0, Math.min(1, Number(pct) || 0));
+    r.ringFill.style.strokeDashoffset = String(100 - Math.round(p * 100));
+    r.btn.dataset.charge = p >= 0.999 ? 'full' : (p > 0.001 ? 'part' : 'empty');
+  }
+
+  /**
+   * 내 턴이면 세 버튼의 링을 다시 칠합니다.
+   * 검기 링 = (쿨다운 최대 − 남은 턴) / 최대 → 다 차면 바로 쓸 수 있음.
+   */
+  function syncCmdRings() {
+    const ready = !!battleUI.ready;
+    const cdMax = Math.max(1, (typeof SKILL !== 'undefined' && SKILL.cooldownTurns) || 2);
+    setRing(0, ready ? 1 : 0);
+    let magic = 0;
+    if (ready) {
+      if (!activeSkill.element) magic = 1;
+      else magic = activeSkill.cd > 0 ? (cdMax - Math.min(cdMax, activeSkill.cd)) / cdMax : 1;
+    }
+    setRing(1, magic);
+    setRing(2, ready ? 1 : 0);
+  }
+
+  function buildCommands() {
+    const frag = document.createDocumentFragment();
+    for (const cmd of COMMANDS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'bcmd';
+      b.dataset.kind = cmd.kind;
+      b.disabled = true;
+      b.dataset.charge = 'empty';
+      b.title = cmd.label + ' · ' + cmd.note;
+
+      const ico = document.createElement('span');
+      ico.className = 'bcmd-ico';
+      ico.textContent = cmd.icon;
+
+      const label = document.createElement('span');
+      label.className = 'bcmd-label';
+      label.textContent = cmd.label;
+
+      const note = document.createElement('span');
+      note.className = 'bcmd-note';
+      note.textContent = cmd.note;
+
+      const ring = makeCmdRing();
+      b.appendChild(ring.svg);
+
+      b.appendChild(ico);
+      b.appendChild(label);
+      b.appendChild(note);
+      b.addEventListener('click', () => sendAction(cmd.kind));
+      frag.appendChild(b);
+      cmdBtns.push(b);
+      cmdRefs.push({ btn: b, ico, label, note, ringFill: ring.fill });
+    }
+    el.cmds.appendChild(frag);
+  }
+
+  buildCommands();
+
+  /**
+   * 원형 메뉴의 아이콘 — 오러 검기는 한자 대신 glyphs.js의 상형문자 이미지를 씁니다.
+   * (Step 8 — 전투 버튼과 기술 창이 같은 그림을 쓰도록 통일)
+   */
+  function setSkillIcon(icoNode, element) {
+    if (!icoNode) return;
+    const def = element ? ELEMENTS[element] : null;
+    if (!def) {
+      icoNode.textContent = '✦';
+      return;
+    }
+    const img = document.createElement('img');
+    img.className = 'bcmd-rune';
+    img.alt = '';
+    img.draggable = false;
+    img.src = runeDataUrl(element, def, 3);
+    icoNode.textContent = '';
+    icoNode.appendChild(img);
+  }
+
+  /*
+   * 원형 메뉴의 '마법' 자리 — 전직 전에는 안내만, 전직 후에는 그 오러 검기.
+   * 이름·아이콘·색·쿨다운 표시를 서버가 보내 준 값에 맞춥니다.
+   */
+  function setMagicCommand(element, cd) {
+    const r = cmdRefs[1];
+    if (!r) return;
+    const def = element ? ELEMENTS[element] : null;
+    const cdN = Math.max(0, Number(cd) || 0);
+    const sig = (def ? element : '-') + ':' + cdN;
+    if (sig === activeSkill.sig) return;
+    activeSkill.sig = sig;
+    activeSkill.element = def ? element : null;
+    activeSkill.cd = cdN;
+
+    if (def) {
+      const s = def.skill;
+      activeSkill.name = s.name;
+      r.btn.dataset.element = element;
+      r.btn.dataset.cd = activeSkill.cd > 0 ? 'on' : 'off';
+      r.ico.textContent = '';
+      setSkillIcon(r.ico, element);
+      r.label.textContent = s.name;
+      r.label.classList.toggle('long', s.name.length >= 5);
+      r.note.textContent = activeSkill.cd > 0 ? '쿨 ' + activeSkill.cd + '턴' : s.note;
+      r.btn.title = s.name + ' · ' + s.damage[0] + '~' + s.damage[1] + ' 피해 · ' + def.effectText;
+    } else {
+      activeSkill.name = '';
+      delete r.btn.dataset.element;
+      delete r.btn.dataset.cd;
+      r.ico.textContent = '✦';
+      r.label.textContent = '마법';
+      r.label.classList.remove('long');
+      r.note.textContent = '검기 없음';
+      r.btn.title = noNpcs()
+        ? '마법 · 검기 없음'
+        : '마법 · 검기 없음 (광장의 전직 교관에게 오러를 배우세요)';
+    }
+    if (battleUI.ready) battleUI.applyMagicDisabled();
+    syncCmdRings();
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+   * Step 8 — 도트 UI: 원형 캐릭터 HUD · 하단 메뉴 · 미니맵 · 메뉴 창
+   *  · 왼쪽 아래 : 초상화 + HP(빨강)·MP(파랑)·EXP(보라) 3겹 호 게이지 + 닉네임/메뉴
+   *  · 오른쪽 위 : 맵이름 + 실시간 미니맵 + 퀘스트(장면)/서브퀘 2줄
+   * 판정·저장은 그대로 서버가 하고, 여기서는 받은 값을 그립니다.
+   * ══════════════════════════════════════════════════════════════ */
+
+  /**
+   * 원형 HUD의 세 겹 호 게이지.
+   * 바깥 보라 = 경험치 · 가운데 파랑 = 마나 · 안쪽 빨강 = 체력
+   * (112px 기준 좌표로 그리고, 화면 크기에 맞춰 k배로 늘립니다)
+   */
+  function drawHudRing() {
+    const cv = el.hudRing;
+    if (!cv) return;
+    const css = cv.clientWidth || 112;
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    const side = Math.max(48, Math.round(css * dpr));
+    if (cv.width !== side || cv.height !== side) {
+      cv.width = side;
+      cv.height = side;
+    }
+    const g = cv.getContext('2d');
+    if (!g) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, side, side);
+
+    const c = side / 2;
+    const k = side / 112;
+    const maxHp = Math.max(1, net.maxHp || B.playerHp);
+    const maxExp = Math.max(1, net.maxExp || 20);
+    const maxMp = Math.max(1, net.maxMp || 50);
+    const clamp01 = (v) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
+
+    const rings = [
+      { r: 52.5, w: 3.5, v: clamp01((Number(net.exp) || 0) / maxExp), on: '#a06ae8', off: '#3d2b58' },
+      { r: 45.5, w: 4, v: clamp01((Number(net.mp) || 0) / maxMp), on: '#4a90e2', off: '#213a52' },
+      { r: 38, w: 5.5, v: clamp01((Number(net.hp) || 0) / maxHp), on: '#e05545', off: '#4c221e' }
+    ];
+    const start = -Math.PI / 2;
+
+    for (const ring of rings) {
+      const R = ring.r * k;
+      // 파인 홈(바깥 검은 테) — 도트 테두리 느낌
+      g.lineCap = 'butt';
+      g.lineWidth = Math.max(2, (ring.w + 1.5) * k);
+      g.strokeStyle = '#050806';
+      g.beginPath();
+      g.arc(c, c, R, 0, Math.PI * 2);
+      g.stroke();
+      // 빈 부분도 자기 색의 어두운 홈으로 보여 줍니다 (빨강·파랑·보라가 늘 읽히게)
+      g.lineWidth = Math.max(1.5, ring.w * k);
+      g.strokeStyle = ring.off;
+      g.beginPath();
+      g.arc(c, c, R, 0, Math.PI * 2);
+      g.stroke();
+      if (ring.v <= 0.0001) continue;
+      // 채워진 부분 — 12시에서 시계방향
+      g.strokeStyle = ring.on;
+      g.beginPath();
+      g.arc(c, c, R, start, start + Math.PI * 2 * ring.v);
+      g.stroke();
+    }
+  }
+
+  /** 이름 · 레벨 · 초상화 (캐릭터를 바꾸거나 입장할 때) */
+  function updateHudIdentity() {
+    if (el.hudName) el.hudName.textContent = net.nickname || '—';
+    if (el.lv) el.lv.textContent = String(net.level || 1);
+    if (el.hudPortrait) {
+      const gender = net.gender === 'female' ? 'female' : 'male';
+      el.hudPortrait.src = heroSpriteDataUrl(gender, charPalette(net.nickname || '나'));
+    }
+  }
+
+  /** 하단 밴드(캐릭터 HUD·채팅) 높이를 재서 --bottom-offset을 갱신합니다. */
+  function layoutHud() {
+    const bar = el.bottomBar;
+    let h = 0;
+    if (bar && !el.hud.classList.contains('hidden')) {
+      h = Math.round(bar.getBoundingClientRect().height);
+    }
+    const offset = Math.max(72, h + 18);
+    document.documentElement.style.setProperty('--bottom-offset', offset + 'px');
+  }
+
+  /* ─────────────────────── 실시간 미니맵 · 지도 ─────────────────────── */
+
+  const MINI_COLORS = {
+    0: '#31502f',   // 풀
+    1: '#7c6a44',   // 길
+    2: '#6e6a58',   // 돌바닥·광장
+    3: '#2b5a80',   // 물
+    4: '#5a3a26',   // 건물
+    5: '#16280f',   // 나무
+    6: '#4a4a44'    // 바위
+  };
+
+  /* Step 9 — 세계 동선은 config.js의 CONTINENT_ROUTE 하나를 봅니다(지역이 늘어도 자동). */
+  const WORLD_ROUTE = (typeof CONTINENT_ROUTE !== 'undefined' ? CONTINENT_ROUTE : Object.keys(REGIONS))
+    .filter((key) => REGIONS[key])
+    .map((key) => ({ key, name: REGIONS[key].name }));
+
+  const miniWorlds = new Map();
+  const miniTerrain = new Map();   // Step 11 — 미니맵 지형 그림 캐시(지역·크기마다 한 장)
+
+  /** 미니맵·지도용 타일 지도 (지역마다 한 번만 만듭니다) */
+  function miniWorldFor(mapId) {
+    const key = REGIONS[mapId] ? mapId : DEFAULT_MAP;
+    if (miniWorlds.has(key)) return miniWorlds.get(key);
+    const world = buildWorld(REGIONS[key]);
+    miniWorlds.set(key, world);
+    return world;
+  }
+
+  /** '#rrggbb' 를 밝기만 살짝 옮긴 색 (미니맵 격자 결) */
+  function shadeHex(hex, delta) {
+    const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, v + delta)));
+    return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  /** 색(0xRRGGBB)에 밝기 배수를 곱한 색 — 바위 그림에 결을 주는 데 씁니다. */
+  function shadeMul(color, k) {
+    const r = Math.max(0, Math.min(255, Math.round(((color >> 16) & 255) * k)));
+    const g = Math.max(0, Math.min(255, Math.round(((color >> 8) & 255) * k)));
+    const b = Math.max(0, Math.min(255, Math.round((color & 255) * k)));
+    return (r << 16) | (g << 8) | b;
+  }
+
+  /**
+   * 타일 지도를 위에서 본 미니맵으로 그립니다.
+   * 지형(풀·길·돌바닥·물·건물·나무·바위) + 성문 + NPC + 유물 + 몬스터 + 내 캐릭터.
+   * 지도 팝업에서는 opts.labels로 이름을 붙입니다.
+   */
+  function drawMapCanvas(canvas, world, opts) {
+    if (!canvas || !world) return;
+    const o = opts || {};
+    const cssW = canvas.clientWidth || Number(canvas.dataset.cssw) || 160;
+    const cssH = canvas.clientHeight || Number(canvas.dataset.cssh) || 130;
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    const W = Math.max(32, Math.round(cssW * dpr));
+    const H = Math.max(32, Math.round(cssH * dpr));
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    g.imageSmoothingEnabled = false;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+
+    const pad = 3 * dpr;
+    const s = Math.min((W - pad * 2) / world.W, (H - pad * 2) / world.H);
+    const ox = (W - world.W * s) / 2;
+    const oy = (H - world.H * s) / 2;
+    const cell = Math.max(1, Math.ceil(s));
+
+    /* Step 11 — 지형(수천 칸 사각형)은 한 번만 그려 두고, 260ms마다 도는 미니맵은
+     * 그 그림을 복사한 뒤 점(성문·구름·내 캐릭터)만 다시 찍습니다.
+     * 94×84 마을(7,900칸)에서도 미니맵 갱신이 가볍습니다. */
+    const cacheKey = world.region.key + '|' + W + 'x' + H;
+    let terrain = miniTerrain.get(cacheKey);
+    if (!terrain) {
+      const off = document.createElement('canvas');
+      off.width = W;
+      off.height = H;
+      const og = off.getContext('2d');
+      og.imageSmoothingEnabled = false;
+      // Step 9 — 지역 분위기에 맞춘 미니맵 색 (없으면 기본)
+      const COL = (world.region.world && world.region.world.mini) || MINI_COLORS;
+      og.fillStyle = '#060c09';
+      og.fillRect(0, 0, W, H);
+      for (let y = 0; y < world.H; y++) {
+        for (let x = 0; x < world.W; x++) {
+          const t = world.grid[y * world.W + x];
+          og.fillStyle = COL[t] || COL[0];
+          if (t === 0 && ((x + y) & 1)) og.fillStyle = shadeHex(COL[0], -14);
+          og.fillRect(Math.round(ox + x * s), Math.round(oy + y * s), cell, cell);
+        }
+      }
+      // 지도 테두리
+      og.strokeStyle = '#4e3f1e';
+      og.lineWidth = Math.max(1, dpr);
+      og.strokeRect(Math.round(ox) + 0.5, Math.round(oy) + 0.5, Math.round(world.W * s) - 1, Math.round(world.H * s) - 1);
+      terrain = off;
+      miniTerrain.set(cacheKey, off);
+    }
+    g.drawImage(terrain, 0, 0);
+
+    const at = (tx, ty) => ({ x: ox + tx * s, y: oy + ty * s });
+    const dot = (p, size, fill, stroke) => {
+      const z = Math.max(2, Math.round(size * dpr));
+      g.fillStyle = fill;
+      g.fillRect(Math.round(p.x - z / 2), Math.round(p.y - z / 2), z, z);
+      if (stroke) {
+        g.strokeStyle = stroke;
+        g.lineWidth = Math.max(1, dpr);
+        g.strokeRect(Math.round(p.x - z / 2) + 0.5, Math.round(p.y - z / 2) + 0.5, z - 1, z - 1);
+      }
+    };
+
+    // 성문
+    const cfg = world.cfg || {};
+    const gates = Array.isArray(cfg.gates) ? cfg.gates : (cfg.gate ? [cfg.gate] : []);
+    for (const gate of gates) dot(at(gate.x, gate.y), 3.4, '#e8c060', '#241a08');
+
+    // 유물
+    const relics = (typeof relicsForMap === 'function') ? relicsForMap(world.region.key) : [];
+    for (const relic of relics) dot(at(relic.x, relic.y), 2.6, '#b07ad8', '#241a08');
+
+    // NPC
+    const npcs = (typeof npcsForMap === 'function') ? npcsForMap(world.region.key) : [];
+    for (const npc of npcs) dot(at(npc.x, npc.y), 2.8, '#ffe9a8', '#241a08');
+
+    // 몬스터 구름 (지금 지역만)
+    if (o.clouds && net.scene && net.scene.clouds && net.mapId === world.region.key) {
+      for (const v of net.scene.clouds.values()) {
+        if (!v.alive) continue;
+        dot(at(v.x, v.y), 2.8, v.isProp ? '#c9a24a' : '#e0705a', '#241a08');
+      }
+    }
+
+    if (o.labels) {
+      const fs = Math.max(9, Math.round(9 * dpr));
+      g.font = fs + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+      g.textBaseline = 'middle';
+      const placed = [];
+      const label = (text, p, color, align) => {
+        const tw = g.measureText(text).width;
+        let x = p.x + (6 * dpr);
+        if (align === 'right') x = p.x - tw - (6 * dpr);
+        x = Math.max(2, Math.min(W - tw - 2, x));
+        const lh = fs * 1.3;
+        let y = p.y;
+        // 다른 이름과 겹치면 아래로 한 칸씩 밀어서 읽히게 합니다
+        for (let i = 0; i < 8; i++) {
+          const box = { x: x - 2 * dpr, y: y - lh / 2, w: tw + 4 * dpr, h: lh };
+          const hit = placed.some((r) => !(box.x > r.x + r.w || box.x + box.w < r.x || box.y > r.y + r.h || box.y + box.h < r.y));
+          if (!hit) break;
+          y = y + lh * (i % 2 === 0 ? 1 : -1) * (i + 1) * 0.55;
+        }
+        y = Math.max(fs, Math.min(H - fs, y));
+        placed.push({ x: x - 2 * dpr, y: y - lh / 2, w: tw + 4 * dpr, h: lh });
+        g.fillStyle = 'rgba(4, 8, 6, 0.78)';
+        g.fillRect(x - 2 * dpr, y - fs * 0.62, tw + 4 * dpr, fs * 1.24);
+        g.fillStyle = color;
+        g.fillText(text, x, y);
+      };
+      for (const gate of gates) label(gate.label || '성문', at(gate.x, gate.y), '#ffe9a8', gate.x > world.W * 0.6 ? 'right' : 'left');
+      for (const npc of npcs) label(npc.name, at(npc.x, npc.y), '#e8e2c4', npc.x > world.W * 0.65 ? 'right' : 'left');
+      for (const relic of relics) label(relic.name || '유물', at(relic.x, relic.y), '#d6b6f0', relic.x > world.W * 0.65 ? 'right' : 'left');
+    }
+
+    // 내 캐릭터 — 밝은 점 + 방향 표시 (이름표를 이긴 자리에 마지막으로)
+    const me = net.scene && net.scene.me;
+    if (o.me && me && net.mapId === world.region.key) {
+      const p = at(me.x, me.y);
+      const z = Math.max(3, Math.round(3.6 * dpr));
+      g.fillStyle = '#bff3d2';
+      g.fillRect(Math.round(p.x - z / 2), Math.round(p.y - z / 2), z, z);
+      g.strokeStyle = '#08120c';
+      g.lineWidth = Math.max(1, dpr);
+      g.strokeRect(Math.round(p.x - z / 2) - 0.5, Math.round(p.y - z / 2) - 0.5, z + 1, z + 1);
+    }
+  }
+
+  /** 실시간 미니맵 (오른쪽 위) */
+  function drawMinimap() {
+    if (!el.minimap || !net.joined) return;
+    const world = miniWorldFor(net.mapId);
+    if (!world) return;
+    drawMapCanvas(el.minimap, world, { me: true, clouds: true });
+  }
+
+  /** ── Step 9 — 전체 대륙 지도(지도 팝업 위쪽) ──
+   * config.js의 CONTINENT_NODES 자리에 지역 번호를 찍고, 포털로 이어진 지역끼리 선을 긋습니다.
+   * 지금 지역은 금색으로 채워 표시합니다. (지역이 늘어도 설정만 고치면 따라옵니다) */
+  const CONTINENT_TINT = {
+    village: '#3f6a34', plains: '#6d7a3a', academy: '#5b5a4e', forest: '#264a2c',
+    swamp: '#2c4438', canyon: '#5c4a34', frost_peak: '#8fa6b8', frozen_ruins: '#6a7c92'
+  };
+
+  function drawContinentCanvas() {
+    const canvas = el.worldMapCanvas;
+    if (!canvas || typeof CONTINENT_NODES === 'undefined') return;
+    const cssW = canvas.clientWidth || 360;
+    const cssH = canvas.clientHeight || 150;
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    const W = Math.max(80, Math.round(cssW * dpr));
+    const H = Math.max(48, Math.round(cssH * dpr));
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    const g = canvas.getContext('2d');
+    if (!g) return;
+    g.imageSmoothingEnabled = false;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#0a1612';
+    g.fillRect(0, 0, W, H);
+
+    // 대륙 결 — 대강의 땅빛 덩어리
+    g.fillStyle = 'rgba(52, 86, 58, 0.42)';
+    g.beginPath();
+    g.moveTo(W * 0.02, H * 0.52);
+    g.lineTo(W * 0.22, H * 0.2);
+    g.lineTo(W * 0.46, H * 0.26);
+    g.lineTo(W * 0.62, H * 0.16);
+    g.lineTo(W * 0.94, H * 0.24);
+    g.lineTo(W * 0.98, H * 0.66);
+    g.lineTo(W * 0.7, H * 0.86);
+    g.lineTo(W * 0.34, H * 0.88);
+    g.lineTo(W * 0.04, H * 0.74);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(120, 150, 110, 0.28)';
+    g.lineWidth = Math.max(1, dpr);
+    g.stroke();
+
+    const node = (key) => {
+      const n = CONTINENT_NODES[key] || { x: 0.5, y: 0.5 };
+      return { x: Math.round(n.x * W), y: Math.round(n.y * H) };
+    };
+
+    // 길 — 포털로 이어진 지역끼리 (한 번만)
+    const drawn = new Set();
+    for (const key of Object.keys(CONTINENT_NODES)) {
+      const region = REGIONS[key];
+      if (!region) continue;
+      for (const pt of (region.portals || [])) {
+        if (!CONTINENT_NODES[pt.to]) continue;
+        const pair = [key, pt.to].sort().join('|');
+        if (drawn.has(pair)) continue;
+        drawn.add(pair);
+        const a = node(key);
+        const b = node(pt.to);
+        g.strokeStyle = 'rgba(201, 162, 74, 0.55)';
+        g.lineWidth = Math.max(1.4, 1.6 * dpr);
+        g.setLineDash([Math.max(2, 3 * dpr), Math.max(2, 3 * dpr)]);
+        g.beginPath();
+        g.moveTo(a.x, a.y);
+        g.lineTo(b.x, b.y);
+        g.stroke();
+        g.setLineDash([]);
+      }
+    }
+
+    const px = Math.max(4, Math.round(4 * dpr));
+    CONTINENT_ROUTE.forEach((key, i) => {
+      if (!REGIONS[key] || !CONTINENT_NODES[key]) return;
+      const p = node(key);
+      const now = key === net.mapId;
+      const size = now ? px * 2 : px * 1.5;
+      g.fillStyle = now ? '#ffe6a0' : '#c9a24a';
+      g.fillRect(Math.round(p.x - size / 2), Math.round(p.y - size / 2), Math.round(size), Math.round(size));
+      g.strokeStyle = now ? '#fff8e0' : '#241a08';
+      g.lineWidth = Math.max(1, dpr);
+      g.strokeRect(Math.round(p.x - size / 2) + 0.5, Math.round(p.y - size / 2) + 0.5, Math.round(size) - 1, Math.round(size) - 1);
+      // 번호
+      g.font = 'bold ' + Math.max(8, Math.round(9 * dpr)) + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = now ? '#ffe6a0' : '#9a8d70';
+      g.fillText(String(i + 1), p.x, p.y + Math.round(11 * dpr));
+      if (now) {
+        g.strokeStyle = 'rgba(255, 230, 160, 0.9)';
+        g.lineWidth = Math.max(1, dpr);
+        g.strokeRect(Math.round(p.x - size), Math.round(p.y - size), Math.round(size * 2), Math.round(size * 2));
+      }
+    });
+
+    g.textAlign = 'left';
+    g.fillStyle = 'rgba(147, 160, 143, 0.9)';
+    g.font = Math.max(8, Math.round(9 * dpr)) + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+    g.fillText(CONTINENT.name + ' 대륙', Math.round(6 * dpr), Math.round(12 * dpr));
+  }
+
+  /** 지도 팝업 — 대륙 지도 + 지금 지역 지도 + 세계 동선 */
+  function renderMapModal() {
+    const world = miniWorldFor(net.mapId);
+    if (el.mapCanvas && world) drawMapCanvas(el.mapCanvas, world, { me: true, clouds: true, labels: true });
+    drawContinentCanvas();
+    if (el.mapRegionName) {
+      const region = REGIONS[net.mapId] || REGIONS[DEFAULT_MAP];
+      el.mapRegionName.textContent = region.name;
+    }
+    if (el.mapRoute) {
+      el.mapRoute.textContent = '';
+      WORLD_ROUTE.forEach((step, i) => {
+        if (i) {
+          const arrow = document.createElement('span');
+          arrow.className = 'route-arrow';
+          arrow.textContent = '→';
+          el.mapRoute.appendChild(arrow);
+        }
+        const s = document.createElement('span');
+        s.className = 'route-step' + (step.key === net.mapId ? ' now' : '');
+        s.textContent = step.name;
+        el.mapRoute.appendChild(s);
+      });
+    }
+    if (el.mapNote) {
+      const region = REGIONS[net.mapId] || REGIONS[DEFAULT_MAP];
+      const npcs = (typeof npcsForMap === 'function') ? npcsForMap(net.mapId) : [];
+      const relics = (typeof relicsForMap === 'function') ? relicsForMap(net.mapId) : [];
+      const rec = Array.isArray(region.recommend) ? ' · 권장 ★Lv.' + region.recommend[0] + '~' + region.recommend[1] : '';
+      // 2026-11-27 — 맵에 NPC·유물이 없을 때는 그 자리를 비워 두고 안내만 남깁니다.
+      el.mapNote.textContent = region.name + ' · ' + (world ? world.W + '×' + world.H : '?') + ' 타일' + rec +
+        (npcs.length ? ' · NPC ' + npcs.length + '명 (' + npcs.map((n) => n.name).join(', ') + ')' : '') +
+        (relics.length ? ' · 유물 ' + relics.map((r) => r.name).join(', ') : '') +
+        ' · 밝은 점이 나, 금색이 성문' + (relics.length ? ', 보라가 유물' : '');
+    }
+  }
+
+  /* ─────────────────────── NPC 도트 초상화 ─────────────────────── */
+
+  const NPC_TEXTURES = {
+    instructor: 'npc-instructor',
+    chief: 'npc-chief',
+    guard: 'npc-guard',
+    admission: 'npc-admission',
+    ranger: 'npc-ranger',
+    // Step 9 — 2막 조우 (마왕의 부하 · 마왕)
+    envoy: 'npc-envoy',
+    warlord: 'npc-warlord'
+  };
+
+  function textureSource(key) {
+    const game = window.__game;
+    if (!game || !game.textures || !game.textures.exists(key)) return null;
+    try {
+      return game.textures.get(key).getSourceImage() || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** 그림 키 → 실제 텍스처 키 (Step 8c — 시트 그림이 있으면 'art-*'를 씀) */
+  function npcTextureFor(look) {
+    const name = NPC_TEXTURES[look] ? look : 'instructor';
+    const game = window.__game;
+    const art = 'art-npc_' + name;
+    if (game && game.textures && game.textures.exists(art)) return art;
+    return NPC_TEXTURES[name];
+  }
+
+  /** NPC 그림을 초상화 칸(64×104)에 비율을 지켜 그린 데이터 URL */
+  function npcPortraitDataUrl(look) {
+    const src = textureSource(npcTextureFor(look));
+    if (!src) return null;
+    const cv = document.createElement('canvas');
+    cv.width = 64;
+    cv.height = 104;
+    const g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const sw = src.width || 16;
+    const sh = src.height || 26;
+    const k = Math.min(cv.width / sw, cv.height / sh);
+    const dw = Math.round(sw * k);
+    const dh = Math.round(sh * k);
+    g.drawImage(src, Math.round((cv.width - dw) / 2), cv.height - dh, dw, dh);
+    return cv.toDataURL('image/png');
+  }
+
+  /** 유물 그림의 일부를 잘라 초상화로 (Step 9 — 유물마다 그림이 다름) */
+  function relicPortraitDataUrl(look) {
+    const isArmor = look === 'armor';
+    const opt = isArmor ? ['relic-armor'] : ['art-relic_stele', 'relic-mural'];
+    let src = null;
+    for (const key of opt) {
+      src = textureSource(key);
+      if (src) break;
+    }
+    if (!src) return null;
+    const cv = document.createElement('canvas');
+    cv.width = 64;
+    cv.height = 74;
+    const g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const sw = src.width || 192;
+    const sh = src.height || 144;
+    const k = Math.min(cv.width / sw, cv.height / sh);
+    const dw = Math.round(sw * k);
+    const dh = Math.round(sh * k);
+    g.drawImage(src, Math.round((cv.width - dw) / 2), Math.round((cv.height - dh) / 2), dw, dh);
+    return cv.toDataURL('image/png');
+  }
+
+  function setDialogPortrait(box, img, url) {
+    if (!box || !img) return;
+    if (url) {
+      img.src = url;
+      box.classList.remove('empty');
+    } else {
+      box.classList.add('empty');
+      img.removeAttribute('src');
+    }
+  }
+
+  /* ─────────────────── 메뉴 창(내정보·기술·아이템·설정) ─────────────────── */
+
+  const SHEET_NAMES = ['info', 'skill', 'item', 'settings', 'map'];
+
+  function sheetByName(name) {
+    return {
+      info: el.sheetInfo,
+      skill: el.sheetSkill,
+      item: el.sheetItem,
+      settings: el.sheetSettings,
+      map: el.mapModal
+    }[name] || null;
+  }
+
+  /** 대화·전직·조사 창이 열려 있으면 필드 이동을 잠급니다. */
+  function fieldShouldLock() {
+    return !!(net.jobOpen || net.sheetOpen ||
+      (el.npcDialog && !el.npcDialog.classList.contains('hidden')) ||
+      (el.relicPanel && !el.relicPanel.classList.contains('hidden')));
+  }
+
+  function syncFieldLock() {
+    if (net.scene && !net.inBattle) net.scene.setLocked(fieldShouldLock());
+  }
+
+  function closeSheets(keepLock) {
+    for (const name of SHEET_NAMES) {
+      const node = sheetByName(name);
+      if (node) node.classList.remove('show');
+    }
+    for (const btn of [el.menuInfo, el.menuSkill, el.menuItem, el.menuSettings]) {
+      if (btn) btn.classList.remove('on');
+    }
+    net.sheetOpen = null;
+    if (!keepLock) syncFieldLock();
+  }
+
+  function openSheet(name) {
+    const node = sheetByName(name);
+    if (!node) return;
+    closeSheets(true);
+    net.sheetOpen = name;
+    if (name === 'info') renderInfoSheet();
+    else if (name === 'skill') renderSkillSheet();
+    else if (name === 'item') renderItemSheet();
+    else if (name === 'settings') renderSettingsSheet();
+    else if (name === 'map') renderMapModal();
+    node.classList.add('show');
+    const btn = { info: el.menuInfo, skill: el.menuSkill, item: el.menuItem, settings: el.menuSettings }[name];
+    if (btn) btn.classList.add('on');
+    syncFieldLock();
+  }
+
+  function toggleSheet(name) {
+    if (net.sheetOpen === name) closeSheets();
+    else openSheet(name);
+  }
+
+  function sheetRow(label, value) {
+    const row = document.createElement('div');
+    row.className = 'sheet-row';
+    const l = document.createElement('span');
+    l.className = 'sl';
+    l.textContent = label;
+    const v = document.createElement('span');
+    v.className = 'sv';
+    if (value instanceof Node) v.appendChild(value);
+    else v.textContent = (value === null || value === undefined || value === '') ? '—' : String(value);
+    row.appendChild(l);
+    row.appendChild(v);
+    return row;
+  }
+
+  function sheetBar(label, value, max, kind) {
+    const wrap = document.createElement('span');
+    wrap.className = 'bar-pair';
+    const bar = document.createElement('span');
+    bar.className = 'bar-mini ' + kind;
+    const fill = document.createElement('i');
+    const m = Math.max(1, Math.round(Number(max) || 1));
+    const v = Math.max(0, Math.min(m, Math.round(Number(value) || 0)));
+    fill.style.width = Math.round((v / m) * 100) + '%';
+    bar.appendChild(fill);
+    const num = document.createElement('span');
+    num.textContent = v + ' / ' + m;
+    wrap.appendChild(bar);
+    wrap.appendChild(num);
+    return sheetRow(label, wrap);
+  }
+
+  /** 상형문자 이미지 노드 */
+  function runeImg(element, cls) {
+    const img = document.createElement('img');
+    img.className = cls || 'skill-rune';
+    img.alt = '';
+    img.draggable = false;
+    img.src = runeDataUrl(element, ELEMENTS[element], 5);
+    return img;
+  }
+
+  function renderInfoSheet() {
+    const body = el.sheetInfoBody;
+    if (!body) return;
+    body.textContent = '';
+    const st = levelStats(net.level || 1);
+    const def = net.element ? ELEMENTS[net.element] : null;
+    const s = net.stats || {};
+
+    body.appendChild(sheetRow('이름', net.nickname || '—'));
+    body.appendChild(sheetRow('성별', net.gender === 'female' ? '여자' : '남자'));
+
+    if (def) {
+      const wrap = document.createElement('span');
+      wrap.textContent = def.aura + ' ';
+      const chip = document.createElement('span');
+      chip.className = 'el-chip';
+      chip.textContent = def.name;
+      chip.style.setProperty('--el', def.badge);
+      wrap.appendChild(chip);
+      body.appendChild(sheetRow('오러', wrap));
+    } else {
+      body.appendChild(sheetRow('오러', noNpcs() ? '아직 없음 — 기술 창에서 고르세요' : '아직 없음 — 전직 교관에게 배우세요'));
+    }
+
+    body.appendChild(sheetRow('레벨', 'Lv.' + st.level + ' · 최대 HP ' + st.maxHp));
+    body.appendChild(sheetBar('체력 HP', net.hp, net.maxHp, 'hp'));
+    body.appendChild(sheetBar('마나 MP', net.mp, net.maxMp, 'mp'));
+    body.appendChild(sheetBar('경험치 EXP', net.exp, net.maxExp, 'exp'));
+
+    const battles = Number(s.battles) || 0;
+    const wins = Number(s.wins) || 0;
+    const falls = Number(s.falls) || 0;
+    const flees = Number(s.flees) || 0;
+    body.appendChild(sheetRow('전적', (battles || wins || falls)
+      ? battles + '전 ' + wins + '승 ' + falls + '패' + (flees ? ' · ' + flees + '도망' : '')
+      : '아직 전투 기록이 없습니다'));
+
+    const atk = (B.playerDamage[0] + st.atkBonus) + '~' + (B.playerDamage[1] + st.atkBonus);
+    const skillText = def
+      ? def.skill.name + ' ' + (def.skill.damage[0] + st.skillBonus) + '~' + (def.skill.damage[1] + st.skillBonus)
+      : '검기 없음';
+    body.appendChild(sheetRow('공격력', '때리기 ' + atk + ' · ' + skillText));
+
+    const note = document.createElement('div');
+    note.className = 'sheet-note';
+    note.textContent = '수치는 서버가 판정합니다. 마나(MP)는 아직 쓰는 기술이 없어 늘 가득 찬 상태로 보여 줍니다.';
+    body.appendChild(note);
+  }
+
+  function renderSkillSheet() {
+    const body = el.sheetSkillBody;
+    if (!body) return;
+    body.textContent = '';
+    const st = levelStats(net.level || 1);
+    const key = net.element;
+
+    if (key && ELEMENTS[key]) {
+      const def = ELEMENTS[key];
+      const top = document.createElement('div');
+      top.className = 'skill-top';
+      const box = document.createElement('div');
+      box.className = 'skill-rune-box';
+      box.appendChild(runeImg(key, 'skill-rune'));
+      const meta = document.createElement('div');
+      meta.className = 'skill-meta';
+      const nm = document.createElement('div');
+      nm.className = 'skill-name';
+      nm.textContent = def.skill.name;
+      const sub = document.createElement('div');
+      sub.className = 'skill-sub';
+      sub.textContent = def.aura + ' · ' + def.effectText;
+      const dmg = document.createElement('div');
+      dmg.className = 'skill-dmg';
+      dmg.textContent = '피해 ' + (def.skill.damage[0] + st.skillBonus) + '~' + (def.skill.damage[1] + st.skillBonus) +
+        ' · 쿨다운 내 턴 ' + SKILL.cooldownTurns + '번';
+      meta.appendChild(nm);
+      meta.appendChild(sub);
+      meta.appendChild(dmg);
+      top.appendChild(box);
+      top.appendChild(meta);
+      body.appendChild(top);
+
+      const mu = elementMatchup(key);
+      const tags = document.createElement('div');
+      tags.className = 'tag-row';
+      if (mu.good && ELEMENTS[mu.good]) {
+        const t = document.createElement('span');
+        t.className = 'tag good';
+        t.textContent = '유리 ' + ELEMENTS[mu.good].name + ' ×' + SKILL.advantageMultiplier;
+        tags.appendChild(t);
+      }
+      if (mu.weak && ELEMENTS[mu.weak]) {
+        const t = document.createElement('span');
+        t.className = 'tag weak';
+        t.textContent = '불리 ' + ELEMENTS[mu.weak].name + ' ×' + SKILL.weakMultiplier;
+        tags.appendChild(t);
+      }
+      if (tags.children.length) body.appendChild(sheetRow('상성', tags));
+
+      const how = document.createElement('div');
+      how.className = 'sheet-note';
+      how.textContent = '전투에서 행동 게이지가 가득 차면 캐릭터 위 원형 메뉴의 검기 버튼으로 씁니다. 쿨다운 동안에는 때리기로 턴을 넘기세요.';
+      body.appendChild(how);
+    } else {
+      const none = document.createElement('div');
+      none.className = 'sheet-note';
+      none.textContent = noNpcs()
+        ? '아직 오러가 없습니다. 아래 상형문자 중 하나를 골라 오러를 깨우세요.'
+        : '아직 오러가 없습니다. 아래 상형문자 중 하나를 고르거나, 광장의 전직 교관에게 말을 걸어 오러를 고르세요.';
+      body.appendChild(none);
+    }
+
+    const pick = document.createElement('div');
+    pick.className = 'el-list';
+    for (const k of ELEMENT_ORDER) {
+      const d = ELEMENTS[k];
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'el-mini' + (k === key ? ' mine' : '');
+      b.title = d.aura + ' — ' + d.skill.name;
+      b.setAttribute('aria-label', d.aura + ' — ' + d.skill.name);
+      const im = runeImg(k, '');
+      im.style.width = '34px';
+      im.style.height = '34px';
+      const label = document.createElement('span');
+      label.textContent = d.name;
+      b.appendChild(im);
+      b.appendChild(label);
+      b.addEventListener('click', () => {
+        requestElement(k);
+        window.setTimeout(renderSkillSheet, 30);
+      });
+      pick.appendChild(b);
+    }
+    body.appendChild(pick);
+    const cap = document.createElement('div');
+    cap.className = 'sheet-note';
+    cap.textContent = '상형문자를 누르면 그 오러로 바꿉니다. (언제든 변경 가능)';
+    body.appendChild(cap);
+  }
+
+  const STARTER_ITEMS = [
+    { slot: '무기', name: '낡은 검', icon: '⚔' },
+    { slot: '방어', name: '여행자의 옷', icon: '🛡' },
+    { slot: '회복', name: '말린 빵', icon: '🍞' },
+    { slot: '기타', name: '입학 통지', icon: '📜' }
+  ];
+  const ITEM_SLOTS = 24;
+
+  function renderItemSheet() {
+    const body = el.sheetItemBody;
+    if (!body) return;
+    body.textContent = '';
+    const grid = document.createElement('div');
+    grid.className = 'item-grid';
+    for (let i = 0; i < ITEM_SLOTS; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'item-slot';
+      const item = STARTER_ITEMS[i];
+      if (item) {
+        cell.classList.add('filled');
+        cell.title = item.name + ' (' + item.slot + ')';
+        const ico = document.createElement('span');
+        ico.className = 'item-ico';
+        ico.textContent = item.icon;
+        const key = document.createElement('span');
+        key.className = 'slot-key';
+        key.textContent = item.slot;
+        cell.appendChild(ico);
+        cell.appendChild(key);
+      }
+      grid.appendChild(cell);
+    }
+    body.appendChild(grid);
+
+    const note = document.createElement('div');
+    note.className = 'sheet-note';
+    note.textContent = '아이템 칸 ' + ITEM_SLOTS + '개 — 지금은 기본 소지품만 보여 줍니다. 아이템 저장·장비는 다음 단계에서 붙습니다.';
+    body.appendChild(note);
+  }
+
+  function renderSettingsSheet() {
+    if (el.setStatus) el.setStatus.textContent = (el.status && el.status.textContent) || '—';
+    if (el.setChar) {
+      const def = net.element ? ELEMENTS[net.element] : null;
+      el.setChar.textContent = (net.nickname || '—') + ' · Lv.' + (net.level || 1) + ' · ' + (def ? def.aura : '오러 없음');
+    }
+    if (el.setMap) el.setMap.textContent = regionNameOf(net.mapId);
+    syncAudioToggles();
+  }
+
+  /* ── Step 8b — 배경음 · 효과음 · 타격 이펙트 토글 ──
+   * 상태는 audio.js가 localStorage('sword-academy:audio')에 저장합니다.
+   * 화면의 스위치는 그 값을 그대로 비춥니다(aria-checked).
+   */
+  const AUDIO_TOGGLES = [];
+
+  function syncAudioToggles() {
+    if (!AUDIO_TOGGLES.length) {
+      AUDIO_TOGGLES.push([el.tglBgm, 'bgm'], [el.tglSfx, 'sfx'], [el.tglFx, 'fx']);
+    }
+    for (const [node, key] of AUDIO_TOGGLES) {
+      if (!node) continue;
+      const on = !!AU.get(key);
+      node.setAttribute('aria-checked', on ? 'true' : 'false');
+      const st = node.querySelector('.tgl-state');
+      if (st) st.textContent = on ? '켜짐' : '꺼짐';
+    }
+  }
+
+  function bindAudioToggles() {
+    if (!AUDIO_TOGGLES.length) {
+      AUDIO_TOGGLES.push([el.tglBgm, 'bgm'], [el.tglSfx, 'sfx'], [el.tglFx, 'fx']);
+    }
+    for (const [node, key] of AUDIO_TOGGLES) {
+      if (!node) continue;
+      node.addEventListener('click', () => {
+        AU.toggle(key);
+        sfx('toggle');
+        syncAudioToggles();
+      });
+    }
+    syncAudioToggles();
+  }
+
+  bindAudioToggles();
+
+  /* 버튼을 누를 때마다 가벼운 클릭음 (전투 커맨드·토글은 따로 자기 소리를 냅니다) */
+  document.addEventListener('click', (e) => {
+    const t = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!t) return;
+    if (t.closest('#battle-cmds')) return;
+    if (t.id && t.id.indexOf('tgl-') === 0) return;
+    sfx('click');
+  }, true);
+
+  /* ───────────────────────── UI ───────────────────────── */
+
+  const ui = {
+    setError(msg) {
+      if (!el.err) return;
+      el.err.textContent = msg || '';
+      el.err.classList.toggle('show', !!msg);
+    },
+    setStatus(msg, tone) {
+      if (!el.status) return;
+      el.status.textContent = msg;
+      el.status.dataset.tone = tone || '';
+    },
+    enterGame() {
+      /* 로그인·캐릭터 화면을 모두 내리고 게임 HUD를 올립니다. */
+      for (const node of [el.start, el.charSelect, el.charCreate]) {
+        if (!node) continue;
+        node.classList.add('hidden');
+        if (node === el.start) {
+          node.classList.add('gone');
+          node.style.display = 'none';
+        }
+      }
+      el.hud.classList.remove('hidden');
+      layoutQuestHud();
+      drawHudRing();
+      drawMinimap();
+      bgm('field');
+    },
+    log(text, kind) {
+      const line = document.createElement('div');
+      line.className = 'log-line' + (kind ? ' ' + kind : '');
+      line.textContent = text;
+      el.log.appendChild(line);
+      while (el.log.children.length > 6) el.log.removeChild(el.log.firstChild);
+      setTimeout(() => {
+        line.classList.add('fade');
+        setTimeout(() => line.remove(), 900);
+      }, 9000);
+    },
+    setHp(hp, maxHp) {
+      if (!Number.isFinite(hp) || !Number.isFinite(maxHp)) return;
+      const m = Math.max(1, Math.round(maxHp));
+      const h = Math.max(0, Math.min(m, Math.round(hp)));
+      net.hp = h;
+      net.maxHp = m;
+      if (el.hpNum) el.hpNum.textContent = h + '/' + m;
+      drawHudRing();
+    },
+    /** Step 5 · 8 — 레벨 · HP · EXP를 왼쪽 아래 원형 HUD에 반영 */
+    setProfile(p) {
+      if (!p) return;
+      if (Number.isFinite(p.level)) {
+        net.level = p.level;
+        if (el.lv) el.lv.textContent = String(p.level);
+      }
+      if (Number.isFinite(p.maxHp)) net.maxHp = p.maxHp;
+      if (Number.isFinite(p.exp)) net.exp = p.exp;
+      if (Number.isFinite(p.maxExp)) net.maxExp = p.maxExp;
+      if (p.stats) net.stats = p.stats;
+      if (Number.isFinite(p.hp) && Number.isFinite(p.maxHp)) this.setHp(p.hp, p.maxHp);
+      this.setExp(net.exp, net.maxExp);
+    },
+    setExp(exp, maxExp) {
+      const m = Math.max(1, Math.round(Number(maxExp) || 1));
+      const e = Math.max(0, Math.min(m, Math.round(Number(exp) || 0)));
+      net.exp = e;
+      net.maxExp = m;
+      if (el.expNum) el.expNum.textContent = e + '/' + m;
+      drawHudRing();
+    }
+  };
+
+  /* ─────────────────────── 네트워크 ─────────────────────── */
+
+  const net = {
+    socket: null,
+    id: null,
+    nickname: '',
+    gender: 'male',
+    characterId: null,
+    accountId: null,
+    element: null,
+    mapId: DEFAULT_MAP,
+    level: 1,
+    exp: 0,
+    maxExp: 20,
+    maxHp: B.playerHp,
+    joined: false,
+    pending: null,              // { characterId, resume } — 입장 대기
+    pendingMap: null,           // 전투 화면이 끝난 뒤 적용할 지역 이동
+    resumeAttempt: false,
+    scene: null,
+    battleScene: null,
+    inBattle: false,
+    clouds: null,
+    pendingWelcome: null,        // Step 8c — 씬이 서기 전에 도착한 welcome
+    cooldowns: {},
+    firstJoinDone: false,
+    jobOpen: false,
+    quests: null,               // Step 6 — 서버가 보낸 퀘스트 장부
+    story: null,                // Step 7 — 서버가 보낸 스토리 장면 장부
+    dialogOpen: false,
+    hp: B.playerHp,             // Step 8 — 원형 HUD 게이지용 현재 값
+    mp: 50,                     // 아직 마나를 쓰는 기술은 없어 늘 가득 찬 상태입니다
+    maxMp: 50,
+    stats: null,                // 전적 (서버가 보내 준 값)
+    sheetOpen: null             // 열려 있는 메뉴 창
+  };
+
+  /* ── Step 5 — 지역 씬 갈아타기 ──
+   * 서버가 보내 준 welcome/map:changed에는 그 지역 사람·구름·내 좌표가 모두 들어 있습니다.
+   * 지금 그리고 있는 지역과 다르면 지금 씬을 멈추고 새 지역 씬을 시작합니다. */
+
+  function sceneFor(mapId) {
+    const r = REGIONS[mapId] || REGIONS[DEFAULT_MAP];
+    return r.sceneKey;
+  }
+
+  function applyWelcome(d) {
+    const mapId = d.mapId || DEFAULT_MAP;
+    net.mapId = mapId;
+    const key = sceneFor(mapId);
+    const cur = net.scene;
+    if (cur && cur.scene.key !== key) {
+      cur.scene.start(key, { welcome: d });
+      return;
+    }
+    if (cur) {
+      net.pendingWelcome = null;
+      cur.onWelcome(d);
+      cur.applyCloudStates(d.clouds);
+      return;
+    }
+    if (window.__game) {
+      // Step 8c — 시트 PNG를 preload하는 동안에는 아직 씬의 create()가 돌기 전이라
+      // net.scene이 비어 있습니다. 그때 온 welcome은 잠시 들고 있다가,
+      // 기본 지역 씬이 create()에서 확인해 제 지역이면 그대로 적용하고
+      // 다른 지역이면 그 씬으로 넘깁니다(씬을 두 번 start하지 않습니다).
+      net.pendingWelcome = d;
+      if (!net.scene && window.__sceneReady) {
+        const curKey = window.__regionSceneKey;
+        if (curKey && curKey !== key && window.__game.scene.isActive(curKey)) {
+          window.__game.scene.getScene(curKey).scene.start(key, { welcome: d });
+        }
+      }
+    }
+  }
+
+  function applyMapChanged(d) {
+    net.pendingMap = null;
+    net.inBattle = false;
+    net.mapId = d.mapId || DEFAULT_MAP;
+    ui.setProfile(d.you || {});
+    closeDialog();
+
+    if (battleUI.active) {
+      battleUI.active = false;
+      battleUI.closeRing();
+      el.battleUi.classList.remove('show');
+      el.hud.classList.remove('in-battle');
+      battleUI.hideBanner();
+    }
+    const game = window.__game;
+    if (game && game.scene.isActive('battle')) game.scene.stop('battle');
+
+    const key = sceneFor(d.mapId);
+    const cur = net.scene;
+    if (cur) cur.scene.start(key, { welcome: d });
+    else if (game) game.scene.start(key, { welcome: d });
+
+    const name = regionNameOf(d.mapId);
+    const FLAVOR = {
+      plains: ' 성문 밖은 몬스터가 더 세다. 조심해서 사냥하자.',
+      academy: noNpcs() ? ' 광장 북쪽 계단 위가 교무관이다.' : ' 광장 북쪽 계단 위가 교무관이다. 교관이 첫 수업을 기다린다.',
+      forest: ' 숲 안쪽에 폐허가 있다. 야생 몬스터가 돌아다니니 조심하자.',
+      swamp: ' 안개가 짙다. 물웅덩이를 피해 늪길을 따라가자.',
+      canyon: noNpcs() ? ' 바위 벽 사이로 길이 난다.' : ' 바위 벽 사이로 길이 난다. 협곡 깊숙한 곳에 누군가 서 있다.',
+      frost_peak: ' 숨이 하얗게 언다. 눈보라를 피해 능선을 넘자.',
+      frozen_ruins: ' 얼어붙은 제단이 있는 폐허다. 아직 아무것도 알지 못한다.'
+    };
+    const flavor = FLAVOR[d.mapId] || '';
+    ui.log(withRo(name) + ' 이동했습니다.' + flavor, 'system');
+    sfx('portal');
+    bgm('field');
+    if (d.quests) applyQuests(d.quests);
+    updateHudIdentity();
+    layoutHud();
+    drawMinimap();
+  }
+
+  // 서버 시계와의 차이 (구름 위치·재진입 쿨다운을 같은 시각 기준으로 계산)
+  const clock = { offset: 0 };
+
+  function serverNow() {
+    return Date.now() + clock.offset;
+  }
+
+  function syncClock(serverNowValue) {
+    if (Number.isFinite(serverNowValue)) clock.offset = serverNowValue - Date.now();
+  }
+
+  function initSocket() {
+    const socket = io({
+      reconnection: true,
+      reconnectionDelay: 500,
+      reconnectionDelayMax: 4000,
+      timeout: 10000,
+      // 새로고침으로 페이지를 떠날 때 남아 있던 polling 요청이 서버에서 400을 받지 않게
+      // 미리 연결을 닫습니다 (콘솔 오류 방지).
+      closeOnBeforeunload: true
+    });
+    net.socket = socket;
+
+    socket.on('connect', () => {
+      ui.setStatus('서버 연결됨', 'ok');
+      if (net.pending && auth.token) {
+        // 끊겼다가 자동으로 다시 붙은 경우에만 '이전 세션 넘겨받기'를 붙입니다.
+        if (net.resumeAttempt) net.pending.resume = true;
+        sendJoin();
+      }
+    });
+
+    socket.on('disconnect', () => {
+      if (net.joined) net.resumeAttempt = true;   // 자동 재접속에서는 내 세션을 이어받습니다
+      net.joined = false;
+      ui.setStatus('연결 끊김 · 다시 연결 중', 'warn');
+      // 전투 중에 끊기면 서버도 그 전투를 버리므로 화면을 필드로 되돌립니다.
+      if (battleUI.active) battleUI.abort();
+      if (net.scene) net.scene.setLocked(true);
+    });
+
+    /* 같은 캐릭터로 다른 곳에서 이어받은 경우 — 이 창은 더 이상 쓰지 않습니다. */
+    socket.on('session:replaced', () => {
+      net.pending = null;
+      net.resumeAttempt = false;
+      if (battleUI.active) battleUI.abort();
+      closeSheets(true);
+      if (net.scene) net.scene.setLocked(true);
+      el.hud.classList.add('hidden');
+      ui.setStatus('다른 곳에서 같은 캐릭터로 접속함', 'warn');
+      showScreen('select');
+      renderCharacterSelect();
+      selectMessage('다른 곳에서 같은 캐릭터로 접속해 이 창의 접속이 끝났습니다. 다른 캐릭터를 고르세요.', true);
+      refreshCharacters().then(() => renderCharacterSelect());
+    });
+
+    socket.on('connect_error', () => {
+      ui.setStatus('서버에 연결할 수 없습니다', 'warn');
+      if (auth.token) selectMessage('서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.', true);
+      else authError('서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    });
+
+    socket.on('joinError', (d) => {
+      net.joined = false;
+      net.resumeAttempt = false;
+      net.pending = null;
+      const reason = d && d.reason;
+
+      if (reason === 'auth') {
+        clearStoredSession();
+        auth.token = null;
+        auth.account = null;
+        auth.characters = [];
+        if (battleUI.active) battleUI.abort();
+        el.hud.classList.add('hidden');
+        showScreen('login');
+        authError((d && d.message) || '다시 로그인해 주세요.');
+        return;
+      }
+
+      if (battleUI.active) battleUI.abort();
+      closeSheets(true);
+      if (net.scene) net.scene.setLocked(true);
+      el.hud.classList.add('hidden');
+      showScreen('select');
+      renderCharacterSelect();
+      selectMessage((d && d.message) || '입장하지 못했습니다. 다른 캐릭터를 골라 주세요.', true);
+      if (reason === 'bad-character') refreshCharacters().then(() => renderCharacterSelect());
+    });
+
+    socket.on('welcome', (d) => {
+      const you = d.you || {};
+      net.id = d.id;
+      net.joined = true;
+      net.pending = null;
+      net.resumeAttempt = false;
+      net.inBattle = false;
+      net.nickname = d.nickname || you.name || '';
+      net.gender = d.gender || you.gender || 'male';
+      net.characterId = you.characterId || (d.character && d.character.id) || null;
+      net.accountId = d.account ? d.account.id : null;
+      net.element = you.element || null;
+      net.mapId = d.mapId || DEFAULT_MAP;
+      net.stats = you.stats || null;
+      net.mp = net.maxMp;                    // Step 8 — 마나는 아직 소모처가 없습니다
+      if (d.account) auth.account = d.account;
+      if (battleUI.active) battleUI.abort();
+      syncClock(d.serverNow);
+      ui.setProfile(you);
+      updateHudIdentity();
+      layoutHud();
+      setMagicCommand(net.element, 0);
+      applyWelcome(d);
+      ui.enterGame();
+      ui.setStatus('접속 중', 'ok');
+      applyQuests(d.quests);
+      drawMinimap();
+
+      /* Step 4.5 — 로그인 토큰과 마지막 캐릭터만 브라우저에 남깁니다. */
+      writeStoredSession({
+        token: auth.token,
+        account: d.account || auth.account,
+        lastCharacterId: net.characterId
+      });
+
+      if (you.restored) {
+        const auraName = net.element && ELEMENTS[net.element] ? ELEMENTS[net.element].aura : '오러 없음';
+        const rec = recordText(you.stats);
+        ui.log('저장된 캐릭터를 불러왔습니다: Lv.' + (you.level || 1) + ' ' + auraName + (rec ? ' · ' + rec : ''), 'system');
+        ui.log('마지막 위치에서 이어서 시작합니다. ' + regionNameOf(net.mapId) + '로 돌아왔습니다.', 'system');
+      } else {
+        ui.log(net.nickname + ' 님이 ' + regionNameOf(net.mapId) + '에 도착했습니다. ' +
+          (noNpcs() ? '안개 구름에 닿으면 전투가 시작됩니다.' : '광장의 전직 교관에게 오러를 배우고, 안개 구름에 닿으면 전투가 시작됩니다.'), 'system');
+      }
+      net.firstJoinDone = true;
+    });
+
+    socket.on('job:selected', (d) => {
+      if (!d) return;
+      net.element = d.element;
+      setMagicCommand(d.element, 0);
+      if (net.scene) net.scene.setMyElement(d.element);
+      renderJobCards();
+      if (el.jobStatus) {
+        const def = ELEMENTS[d.element];
+        el.jobStatus.classList.remove('bad');
+        el.jobStatus.textContent = d.firstTime
+          ? def.aura + '가 검에 깃들었습니다. 전투의 ‘마법’이 ' + def.skill.name + '로 바뀝니다.'
+          : def.aura + '로 바꿨습니다. (' + def.skill.name + ')';
+      }
+      ui.log((d.firstTime ? '1차 전직: ' : '오러 변경: ') + ELEMENTS[d.element].aura +
+        ' · ' + ELEMENTS[d.element].skill.name, 'system');
+    });
+
+    socket.on('job:error', (d) => {
+      if (!d || !el.jobStatus) return;
+      el.jobStatus.classList.add('bad');
+      el.jobStatus.textContent = d.reason === 'in-battle'
+        ? '전투 중에는 전직할 수 없습니다. 전투를 마치고 다시 말을 걸어 주세요.'
+        : '오러를 고르지 못했습니다. 다시 시도해 주세요.';
+    });
+
+    socket.on('playerElement', (d) => {
+      if (!d) return;
+      if (net.scene) net.scene.setPlayerElement(d.id, d.element);
+      if (d.id === net.id) return;
+      if (d.element && ELEMENTS[d.element]) {
+        ui.log(d.nickname + ' 님이 ' + ELEMENTS[d.element].aura + '를 골랐습니다.', 'system');
+      }
+    });
+
+    socket.on('playerJoined', (p) => {
+      if (net.scene) net.scene.addRemote(p);
+      ui.log(p.nickname + ' 님이 들어왔습니다.', 'system');
+    });
+
+    socket.on('playerMoved', (d) => {
+      if (net.scene) net.scene.moveRemote(d);
+    });
+
+    socket.on('playerLeft', (d) => {
+      if (net.scene) net.scene.removeRemote(d.id);
+      ui.log((d.nickname || '누군가') + ' 님이 나갔습니다.', 'system');
+    });
+
+    socket.on('playerState', (d) => {
+      if (!d) return;
+      if (net.scene) net.scene.setPlayerInBattle(d.id, !!d.inBattle);
+    });
+
+    socket.on('hp', (d) => {
+      if (d) ui.setHp(d.hp, d.maxHp);
+    });
+
+    /* ══════════ Step 6 — NPC 대화 · 퀘스트 (서버가 판정, 여기서는 표시) ══════════ */
+
+    socket.on('npc:dialog', (d) => {
+      if (!d) return;
+      if (d.questLog) applyQuests(d.questLog);
+      showDialog(d);
+    });
+
+    socket.on('npc:error', (d) => {
+      if (!d) return;
+      if (d.reason === 'too-far') {
+        ui.log('NPC에게 더 가까이 가서 말을 걸어 보자.', 'system');
+        closeDialog();
+      } else if (d.reason === 'in-battle') {
+        ui.log('전투 중에는 말을 걸 수 없다.', 'system');
+      } else if (d.reason === 'unknown-npc') {
+        closeDialog();
+      }
+    });
+
+    socket.on('quests', (q) => applyQuests(q));
+
+    /* ══════════ Step 7 — 유물(벽화) 조사 ══════════ */
+
+    socket.on('relic:inspected', (d) => {
+      if (!d) return;
+      if (d.quests) applyQuests(d.quests);
+      openRelicPanel(d);
+    });
+
+    socket.on('relic:error', (d) => {
+      if (!d) return;
+      if (d.reason === 'too-far') {
+        ui.log('유물에 더 가까이 가서 조사해 보자.', 'system');
+        closeRelicPanel(false);
+      } else if (d.reason === 'in-battle') {
+        ui.log('전투 중에는 유물을 살펼 수 없다.', 'system');
+      }
+    });
+
+    socket.on('quest:progress', (d) => {
+      if (!d) return;
+      applyQuests(d.quests);
+      for (const c of (d.changed || [])) {
+        ui.log('퀘스트 진행 — ' + c.title + ' ' + c.progress + '/' + c.count + (c.ready ? ' · 완료 가능!' : ''), 'system');
+        if (c.ready) {
+          const row = (net.quests && net.quests.active || []).find((x) => x.id === c.id);
+          const who = row && row.npcName ? row.npcName + '에게' : 'NPC에게';
+          showToast('퀘스트 완료 가능 — ' + c.title, 'ok');
+          ui.log(who + ' 돌아가 보고하자.', 'system');
+        }
+      }
+      /* Step 7 — 스토리 장면 진행 (같은 사건이 장면 목표도 채울 수 있습니다) */
+      for (const c of (d.storyChanged || [])) {
+        ui.log('장면 ' + c.num + ' 진행 — ' + c.title + ' ' + c.progress + '/' + c.count +
+          (c.ready ? ' · 완료 가능!' : ''), 'system');
+        if (c.ready) showToast('장면 완료 가능 — ' + c.title, 'ok');
+      }
+    });
+
+    socket.on('quest:accepted', (d) => {
+      if (!d) return;
+      if (d.quests) applyQuests(d.quests);
+      if (d.story) {
+        if (d.dialog) showDialog(d.dialog);
+        ui.log('장면 ' + d.num + ' 시작 — ' + d.title + ' · ' + (d.scene || '') + ' / ' + (d.goalText || ''), 'system');
+        showToast('장면 ' + d.num + ' — ' + d.title);
+        return;
+      }
+      if (d.dialog) showDialog(d.dialog);
+      ui.log('퀘스트 수락 — ' + d.title + ' · ' + (d.goalText || '') +
+        (d.count > 1 ? ' ' + d.count + '번' : '') + ' (보상 EXP ' + d.rewardExp + ')', 'system');
+      showToast('퀘스트 수락 — ' + d.title);
+    });
+
+    socket.on('quest:completed', (d) => {
+      if (!d) return;
+      if (d.quests) applyQuests(d.quests);
+      if (d.dialog) showDialog(d.dialog);
+      ui.setProfile({ level: d.level, exp: d.exp, maxExp: d.maxExp, hp: d.hp, maxHp: d.maxHp });
+
+      if (d.story) {
+        ui.log('장면 ' + d.num + ' 마침 — ' + d.title + ' · 보상 경험치 +' + d.rewardExp +
+          ' (EXP ' + d.exp + '/' + d.maxExp + ')', 'system');
+        showToast('장면 ' + d.num + ' 마침 — ' + d.title, 'ok');
+        if (d.levelUp) {
+          ui.log('레벨 업! Lv.' + d.levelUp.to + ' · 최대 HP ' + d.maxHp + ' · HP가 가득 찼다.', 'system');
+          showToast('LEVEL UP! Lv.' + d.levelUp.to, 'levelup');
+        }
+        const next = d.storyLog && d.storyLog.current;
+        if (next) {
+          ui.log('다음 장면 ' + next.num + ' — ' + next.scene + ' · ' + next.goalText +
+            (next.where ? ' (' + next.where + ')' : ''), 'system');
+        } else if (d.storyLog && d.storyLog.allDone) {
+          ui.log('1막의 장면을 모두 마쳤다. (장면 1 · 3 · 4 · 5)', 'system');
+          showToast('1막 완료', 'levelup');
+        }
+        return;
+      }
+
+      ui.log('퀘스트 완료 — ' + d.title + ' · 보상 경험치 +' + d.rewardExp + ' (EXP ' + d.exp + '/' + d.maxExp + ')', 'system');
+      showToast('퀘스트 완료 — ' + d.title + ' · EXP +' + d.rewardExp, 'ok');
+      if (d.levelUp) {
+        ui.log('레벨 업! Lv.' + d.levelUp.to + ' · 최대 HP ' + d.maxHp + ' · HP가 가득 찼다.', 'system');
+        showToast('LEVEL UP! Lv.' + d.levelUp.to, 'levelup');
+      }
+    });
+
+    socket.on('quest:error', (d) => {
+      if (!d) return;
+      const reason = d.reason;
+      if (reason === 'not-done') {
+        ui.log('아직 목표를 다 채우지 못했다. (' + (d.progress || 0) + '/' + (d.count || 0) + ')', 'system');
+      } else if (reason === 'not-active') {
+        ui.log('받지 않은 퀘스트다. 먼저 수락해야 한다.', 'system');
+      } else if (reason === 'already-active') {
+        ui.log('이미 받은 퀘스트다.', 'system');
+      } else if (reason === 'already-done') {
+        ui.log('이미 완료한 퀘스트다.', 'system');
+      } else if (reason === 'locked') {
+        ui.log(d.story ? '앞 장면을 먼저 마쳐야 이 장면을 시작할 수 있다.' : '앞의 퀘스트를 먼저 끝내야 받을 수 있다.', 'system');
+      } else if (reason === 'too-far') {
+        ui.log('NPC에게 더 가까이 가서 말을 걸어 보자.', 'system');
+        closeDialog();
+      } else if (reason === 'in-battle') {
+        ui.log('전투 중에는 퀘스트를 다룰 수 없다.', 'system');
+      } else {
+        ui.log('퀘스트를 처리하지 못했다. 다시 시도해 주자.', 'system');
+      }
+      // 버튼이 잠긴 채로 남지 않게 대화창을 최신 상태로 다시 그립니다.
+      if (dialog.open && dialog.npcId) talkToNpc(dialog.npcId);
+    });
+
+    socket.on('chat', (m) => {
+      if (m.id === net.id) return; // 내 메시지는 이미 보임
+      ui.log(m.nickname + ': ' + m.text, 'chat');
+    });
+
+    socket.on('clouds', (d) => {
+      if (!d) return;
+      syncClock(d.serverNow);
+      if (net.scene) net.scene.applyCloudStates(d.clouds);
+    });
+
+    /* ── Step 5 — 성문으로 지역 이동 ── */
+
+    socket.on('map:changed', (d) => {
+      if (!d || !d.mapId)
+        return;
+      syncClock(d.serverNow);
+      // 전투 결과(쓰러짐) 화면을 먼저 보여 준 뒤 마을로 넘어갑니다.
+      if (battleUI.active) { net.pendingMap = d; return; }
+      applyMapChanged(d);
+    });
+
+    socket.on('map:error', (d) => {
+      if (!d) return;
+      if (d.reason === 'too-far') {
+        ui.log('성문에 더 가까이 가야 저쪽으로 넘어갈 수 있다.', 'system');
+        return;
+      }
+      if (d.reason === 'cooldown') {
+        // 성문 위에 서 있으면 잠시 뒤 저절로 다시 시도합니다.
+        const sc = net.scene;
+        if (sc) window.setTimeout(() => { sc.portalArmed = {}; }, 350);
+      }
+    });
+
+    /* ── 전투 ── */
+
+    socket.on('battle:started', (d) => {
+      syncClock(d.serverNow);
+      net.inBattle = true;
+      if (d.you) ui.setProfile(d.you);
+      closeJobPanel();
+      closeDialog();
+      battleUI.start(d);
+      if (net.scene) net.scene.enterBattle(d);
+    });
+
+    socket.on('battle:state', (s) => {
+      battleUI.state(s);
+    });
+
+    socket.on('battle:event', (ev) => {
+      if (!ev) return;
+      battleUI.event(ev);
+    });
+
+    socket.on('battle:ended', (d) => {
+      net.inBattle = false;
+      if (d && d.cloudId) net.cooldowns[d.cloudId] = serverNow() + (d.cooldownMs || 0);
+      if (d) ui.setProfile({ hp: d.hp, maxHp: d.maxHp, level: d.level, exp: d.exp, maxExp: d.maxExp });
+      battleUI.finish(d);
+      const scene = net.scene;
+      window.setTimeout(() => {
+        // 쓰러져 마을로 돌아가는 경우에는 서버가 map:changed를 먼저 보냈습니다.
+        // 결과 화면을 1.5초 보여 준 뒤 그 지역으로 갈아탑니다.
+        const pending = net.pendingMap;
+        if (pending) {
+          battleUI.hide();
+          applyMapChanged(pending);
+        } else {
+          if (scene) scene.exitBattle();
+          battleUI.hide();
+        }
+        if (d) {
+          const name = d.monsterName || '몬스터';
+          const rec = recordText(d.stats);
+          const recText = rec ? ' · 통산 ' + rec : '';
+          const expText = d.expGain ? ' 경험치 +' + d.expGain + '.' : '';
+          if (d.result === 'victory') {
+            ui.log(name + ' 구름을 흩어냈다.' + expText + ' (HP ' + Math.round(d.hp) + '/' + Math.round(d.maxHp) + ')' + recText, 'system');
+          } else if (d.result === 'flee') ui.log(name + '에게서 도망쳤다.' + recText, 'system');
+          else if (d.result === 'fallen') ui.log(name + '에게 쓰러졌다. HP 절반으로 초보자의 마을로 돌아간다. (HP ' + Math.round(d.hp) + '/' + Math.round(d.maxHp) + ')' + recText, 'system');
+
+          if (d.levelUp) {
+            ui.log('레벨 업! Lv.' + d.levelUp.to + ' · 최대 HP ' + d.maxHp + ' · HP가 가득 찾다.', 'system');
+          }
+
+          /* Step 6 — 이 승리로 퀘스트 진행도가 올랐다면 알려 줍니다. */
+          const qp = d.questProgress || [];
+          for (const q of qp) {
+            ui.log('퀘스트 진행 — ' + q.title + ' ' + q.progress + '/' + q.count + (q.ready ? ' · 완료 가능!' : ''), 'system');
+          }
+          if (qp.some((q) => q.ready)) showToast('퀘스트 완료 가능 — NPC에게 보고하자', 'ok');
+
+          /* Step 7 — 이 승리로 장면 목표가 채워졌다면 알려 줍니다. */
+          for (const q of (d.storyProgress || [])) {
+            ui.log('장면 ' + q.num + ' 진행 — ' + q.title + ' ' + q.progress + '/' + q.count +
+              (q.ready ? ' · 완료 가능!' : ''), 'system');
+            if (q.ready) showToast('장면 완료 가능 — ' + q.title, 'ok');
+          }
+        }
+      }, 1500);
+    });
+
+    socket.on('battle:error', (d) => {
+      if (!d) return;
+      if (d.reason === 'cooldown' && d.until) {
+        net.cooldowns[d.cloudId] = d.until;
+        battleUI.flashCooldown();
+      } else if (d.reason === 'skill-cooldown') {
+        battleUI.message('검기가 아직 준비되지 않았다. (쿨 ' + (d.cd || 0) + '턴)');
+        battleUI.flashSkillCooldown();
+      }
+    });
+
+    socket.on('serverFull', () => {
+      authError('접속 인원이 가득 찼습니다. 잠시 후 다시 시도해 주세요.');
+    });
+  }
+
+  /* ─────────────────────── 전투 UI (DOM) ─────────────────────── */
+
+  const battleUI = {
+    active: false,
+    ready: false,
+    monsterMaxHp: 1,
+    meMaxHp: B.playerHp,
+    cooldownFlashAt: 0,
+    ring: { cx: 0, cy: 0, radius: 0 },
+
+    start(d) {
+      this.active = true;
+      this.ready = false;
+      bgm('battle');
+      sfx('select');
+      this.launchYou = (d && d.you) || null;
+      this.monsterMaxHp = d.monsterMaxHp || B.monsterHp;
+      el.battleUi.classList.add('show');
+      el.hud.classList.add('in-battle');
+      el.meName.textContent = 'Lv.' + ((d.you && d.you.level) || net.level || 1) + ' ' +
+        ((d.you && d.you.name) || net.nickname);
+      el.monName.textContent = d.monsterName || '몬스터';
+
+      const myEl = (d.you && d.you.element) || net.element;
+      setElementChip(el.meEl, myEl);
+      setElementChip(el.monEl, d.monsterElement);
+      const sk = d.skill || null;
+      setMagicCommand(myEl, 0);
+      if (sk) {
+        const note = cmdRefs[1] && cmdRefs[1].note;
+        if (note) note.textContent = sk.note || '검기';
+      }
+
+      const monElName = d.monsterElement && ELEMENTS[d.monsterElement]
+        ? ' (' + ELEMENTS[d.monsterElement].name + ')' : '';
+      el.msg.textContent = (d.monsterName || '몬스터') + monElName + '이(가) 앞을 가로막았다.';
+      this.hideBanner();
+      this.closeRing();
+      if (d.state) this.state(d.state);
+      else {
+        el.meHp.style.width = '100%';
+        el.monHp.style.width = '100%';
+        el.meGauge.style.width = '0%';
+        el.monGauge.style.width = '0%';
+      }
+    },
+
+    state(s) {
+      if (!s || !this.active) return;
+      const meMax = Math.max(1, s.maxHp);
+      const monMax = Math.max(1, s.monsterMaxHp || this.monsterMaxHp);
+      this.monsterMaxHp = monMax;
+      this.meMaxHp = meMax;
+      this.setBar(el.meHp, el.meHpNum, s.hp, meMax);
+      this.setBar(el.monHp, el.monHpNum, s.monsterHp, monMax);
+      el.meGauge.style.width = clampPct(s.playerGauge) + '%';
+      el.monGauge.style.width = clampPct(s.monsterGauge) + '%';
+      el.meGauge.classList.toggle('full', s.playerGauge >= 1);
+      el.monGauge.classList.toggle('full', s.monsterGauge >= 1);
+
+      // Step 3 — 내 오러·검기 이름·쿨다운과 몬스터 속성
+      setMagicCommand(s.element, s.skill ? s.skill.cd : 0);
+      if (s.monsterElement) setElementChip(el.monEl, s.monsterElement);
+
+      const scene = net.battleScene;
+      if (scene) {
+        scene.setHp(s.hp, s.maxHp, s.monsterHp, monMax);
+        scene.setStatus(s.monsterStatus, s.playerStatus);
+      }
+      this.setReady(!!s.ready);
+    },
+
+    setBar(fill, num, value, max) {
+      const v = Math.max(0, Number(value) || 0);
+      fill.style.width = clampPct(v / max) + '%';
+      num.textContent = Math.max(0, Math.round(v)) + ' / ' + Math.round(max);
+    },
+
+    /** 게이지가 차면 캐릭터 주변에 원형 메뉴를 열고, 쓰면 즉시 닫힙니다. */
+    setReady(ready) {
+      if (this.ready === ready) return;
+      if (!ready) {
+        this.closeRing();
+        return;
+      }
+      this.ready = true;
+      for (const b of cmdBtns) b.disabled = false;
+      this.applyMagicDisabled();
+      el.cmds.classList.add('ready');
+      el.ring.classList.add('show');
+      el.ring.setAttribute('aria-hidden', 'false');
+      this.layoutRing();
+      syncCmdRings();
+    },
+
+    /** 검기 쿨다운 중에는 '마법' 버튼을 눌러도 소용없게 미리 막습니다. */
+    applyMagicDisabled() {
+      const magic = cmdRefs[1] && cmdRefs[1].btn;
+      if (!magic) return;
+      magic.disabled = !!activeSkill.element && activeSkill.cd > 0;
+    },
+
+    closeRing() {
+      this.ready = false;
+      for (const b of cmdBtns) b.disabled = true;
+      el.cmds.classList.remove('ready');
+      el.ring.classList.remove('show');
+      el.ring.setAttribute('aria-hidden', 'true');
+      syncCmdRings();
+    },
+
+    /**
+     * 원형 메뉴 배치 — 전투 씬의 내 캐릭터 화면 좌표를 중심으로
+     * 캐릭터를 가리지 않는 위쪽 반원에 커맨드를 나눠 놓습니다.
+     * 화면이 작으면 반경과 간격을 줄여 화면 밖·하단 바와 겹치지 않게 합니다.
+     */
+    layoutRing() {
+      const f = net.battleScene && net.battleScene.ringFrame ? net.battleScene.ringFrame() : null;
+      if (!f || !cmdBtns.length) return;
+
+      const n = cmdBtns.length;
+      const gap = 10;                       // 버튼 사이 최소 여백
+      const pad = 8;                        // 화면 가장자리 여백
+      const minD = 58;                      // 터치 최소 지름
+
+      // 커맨드가 늘어나면 펼치는 각도도 넓혀 서로 겹치지 않게 합니다.
+      const spanDeg = n <= 3 ? 150 : 178;
+      const stepRad = n > 1 ? (spanDeg / (n - 1)) * Math.PI / 180 : 0;
+      const halfRad = (spanDeg / 2) * Math.PI / 180;
+
+      const cx = f.x;
+      const cy = f.feetY - f.h * 0.62;     // 캐릭터 몸통 위쪽을 중심으로
+      const base = Math.max(f.h * 1.55, Math.min(f.vw, f.vh) * 0.21);
+      const sideRoom = Math.min(cx, f.vw - cx) - pad;
+
+      // 기본 지름(CSS)에서 시작해, 서로 겹치면 터치 최소치(58px)까지 줄여 봅니다.
+      let d = parseFloat(getComputedStyle(el.cmds).getPropertyValue('--cmd-d')) || 66;
+      let r = d / 2;
+      let radius = 0;
+      for (;;) {
+        r = d / 2;
+        radius = Math.min(base, cy - pad - r, (sideRoom - r) / Math.sin(halfRad));
+        const chord = n > 1 ? 2 * radius * Math.sin(stepRad / 2) : Infinity;
+        if (d <= minD || chord >= d + gap) break;
+        d = Math.max(minD, d - 4);
+      }
+      radius = Math.max(radius, r + 16);
+
+      el.ringGuide.style.width = (radius * 2) + 'px';
+      el.ringGuide.style.height = (radius * 2) + 'px';
+      el.ringGuide.style.left = cx + 'px';
+      el.ringGuide.style.top = cy + 'px';
+
+      for (let i = 0; i < n; i++) {
+        const a = -halfRad + stepRad * i;        // 0 = 바로 위, + = 오른쪽
+        const bx = cx + Math.sin(a) * radius;
+        const by = cy - Math.cos(a) * radius;
+        const b = cmdBtns[i];
+        b.style.width = d + 'px';
+        b.style.height = d + 'px';
+        b.style.left = bx.toFixed(1) + 'px';
+        b.style.top = by.toFixed(1) + 'px';
+      }
+
+      this.ring = { cx, cy, radius, d };
+    },
+
+    /** 화면 크기·회전이 바뀌면 열려 있는 원형 메뉴를 다시 배치합니다. */
+    relayout() {
+      if (this.ready) this.layoutRing();
+    },
+
+    message(text) {
+      if (text) el.msg.textContent = text;
+    },
+
+    event(ev) {
+      if (!this.active) return;
+      const scene = net.battleScene;
+      if (ev.type === 'playerHit') {
+        if (scene) scene.hitMonster(ev.damage);
+        sfx('hit');
+        this.message('때리기! ' + ev.damage + '의 피해를 입혔다.');
+        if (Number.isFinite(ev.monsterHp)) this.setBar(el.monHp, el.monHpNum, ev.monsterHp, this.monsterMaxHp);
+        if (Number.isFinite(ev.skillCd)) setMagicCommand(net.element, ev.skillCd);
+      } else if (ev.type === 'skillHit') {
+        const def = ELEMENTS[ev.element];
+        if (scene) scene.skillHit(ev);
+        sfx('skill', ev.element);
+        if (Number.isFinite(ev.monsterHp)) this.setBar(el.monHp, el.monHpNum, ev.monsterHp, this.monsterMaxHp);
+        setMagicCommand(ev.element, ev.skillCd || 0);
+
+        let msg = (ev.skillName || (def && def.skill.name) || '검기') + '! ' + ev.damage + '의 피해';
+        if (ev.relation === 'good') msg += ' · 효과가 좋다!';
+        else if (ev.relation === 'weak') msg += ' · 효과가 별로…';
+        if (ev.status === 'burn') msg += ' · 화상!';
+        else if (ev.status === 'slow') msg += ' · 둔화!';
+        else if (ev.status === 'guard') msg += ' · 방어 태세!';
+        else if (ev.status === 'haste') msg += ' · 신속!';
+        this.message(msg);
+      } else if (ev.type === 'statusTick') {
+        if (scene) scene.statusTick(ev);
+        sfx('hit');
+        this.message('화상 피해! 몬스터가 ' + ev.damage + '의 피해를 더 입었다.');
+        if (Number.isFinite(ev.monsterHp)) this.setBar(el.monHp, el.monHpNum, ev.monsterHp, this.monsterMaxHp);
+      } else if (ev.type === 'monsterHit') {
+        if (scene) scene.hitPlayer(ev.damage, ev.guarded);
+        sfx('hurt');
+        this.message('몬스터의 공격! ' + ev.damage + '의 피해를 입었다.' + (ev.guarded ? ' (방어 태세로 40% 막음)' : ''));
+        this.setBar(el.meHp, el.meHpNum, ev.hp, this.meMaxHp);
+      } else if (ev.type === 'notice') {
+        this.message(ev.text);
+      }
+    },
+
+    showBanner(text, tone) {
+      el.banner.textContent = text;
+      el.banner.dataset.tone = tone || '';
+      el.banner.classList.add('show');
+    },
+
+    hideBanner() {
+      el.banner.classList.remove('show');
+    },
+
+    finish(d) {
+      if (!this.active) return;
+      this.closeRing();
+      if (!d) return;
+      const scene = net.battleScene;
+      // 전투가 끝난 뒤의 내 HP · 최대 HP · 레벨을 패널에도 맞춥니다.
+      if (Number.isFinite(d.maxHp)) this.meMaxHp = d.maxHp;
+      if (Number.isFinite(d.hp) && Number.isFinite(d.maxHp)) {
+        this.setBar(el.meHp, el.meHpNum, d.hp, d.maxHp);
+      }
+      if (Number.isFinite(d.level)) {
+        el.meName.textContent = 'Lv.' + d.level + ' ' +
+          ((this.launchYou && this.launchYou.name) || net.nickname);
+      }
+      if (d.result === 'victory') {
+        const expText = d.expGain ? ' 경험치 +' + d.expGain + '.' : '';
+        this.message('승리! 몬스터 구름이 흩어졌다.' + expText);
+        this.showBanner(d.levelUp ? 'LEVEL UP!' : '승리!', d.levelUp ? 'levelup' : 'win');
+        sfx(d.levelUp ? 'levelup' : 'win');
+        if (scene) scene.monsterDefeated();
+        if (d.levelUp && scene) {
+          scene.floatText(scene.scale.width / 2, scene.scale.height * 0.30,
+            'Lv.' + d.levelUp.to + ' 달성!', '#ffe9a8');
+        }
+      } else if (d.result === 'flee') {
+        this.message('도망쳤다. 필드로 돌아간다.');
+        this.showBanner('도망쳤다', 'flee');
+        sfx('flee');
+      } else if (d.result === 'fallen') {
+        this.message('쓰러졌다… HP ' + Math.round(d.hp) + '으로 초보자의 마을에 돌아간다.');
+        this.showBanner('쓰러졌다', 'lose');
+        sfx('fall');
+        if (scene) scene.playerFallen();
+      }
+    },
+
+    flashCooldown() {
+      const now = Date.now();
+      if (now - this.cooldownFlashAt < 1200) return;
+      this.cooldownFlashAt = now;
+      ui.log('아직 몬스터 구름이 흩어지지 않았다. 잠시 뒤에 다시.', 'system');
+    },
+
+    flashSkillCooldown() {
+      const magic = cmdRefs[1] && cmdRefs[1].btn;
+      if (!magic) return;
+      magic.style.transform = 'translate(-50%, -50%) scale(0.92)';
+      setTimeout(() => { magic.style.transform = ''; }, 140);
+    },
+
+    hide() {
+      this.active = false;
+      this.closeRing();
+      el.battleUi.classList.remove('show');
+      el.hud.classList.remove('in-battle');
+      this.hideBanner();
+      bgm('field');
+    },
+
+    // 전투 도중 연결이 끊기거나 다시 접속했을 때: 서버에는 전투가 없으므로 바로 정리
+    abort() {
+      if (!this.active) return;
+      this.active = false;
+      this.closeRing();
+      el.battleUi.classList.remove('show');
+      el.hud.classList.remove('in-battle');
+      this.hideBanner();
+      bgm('field');
+      const scene = net.scene;
+      if (scene && scene.inBattle) scene.exitBattle();
+      net.inBattle = false;
+    }
+  };
+
+  function clampPct(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(100, Math.round(n * 100)));
+  }
+
+  /** 전투 패널 이름 옆 오러 뱃지 */
+  function setElementChip(node, element) {
+    if (!node) return;
+    const def = element ? ELEMENTS[element] : null;
+    if (!def) {
+      node.textContent = '';
+      node.title = '';
+      node.style.removeProperty('--el');
+      return;
+    }
+    node.textContent = def.name;
+    node.title = def.aura;
+    node.style.setProperty('--el', def.badge);
+  }
+
+  /* ─────────────────────── 전직 화면 ─────────────────────── */
+
+  /** '#rrggbb' → rgba(...) (카드의 오러 빛·테두리에 씁니다) */
+  function rgba(hex, alpha) {
+    const h = String(hex || '').replace('#', '');
+    if (h.length !== 6) return 'rgba(255,255,255,' + alpha + ')';
+    const n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + alpha + ')';
+  }
+
+  /**
+   * 전직 화면 — 글자 없이 상형문자만.
+   * 불·물·대지·바람 네 문양을 크게 놓고, 이름은 호버/포커스/선택 때만 작게 보입니다.
+   */
+  function buildJobCards() {
+    if (!el.jobGrid) return;
+    const frag = document.createDocumentFragment();
+    for (const key of ELEMENT_ORDER) {
+      const def = ELEMENTS[key];
+
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'jp-el';
+      b.dataset.element = key;
+      b.style.setProperty('--el', def.color);
+      b.style.setProperty('--el-line', rgba(def.color, 0.55));
+      b.style.setProperty('--el-glow', rgba(def.color, 0.22));
+      b.setAttribute('aria-label', def.aura + ' — ' + def.skill.name);
+      b.setAttribute('aria-pressed', 'false');
+      b.title = def.aura + ' · ' + def.skill.name;
+
+      const img = document.createElement('img');
+      img.className = 'jp-rune';
+      img.src = runeDataUrl(key, def, 4);
+      img.alt = '';
+      img.draggable = false;
+
+      const tag = document.createElement('span');
+      tag.className = 'jp-tag';
+      tag.textContent = def.aura;
+
+      b.appendChild(img);
+      b.appendChild(tag);
+      b.addEventListener('click', () => requestElement(key));
+      frag.appendChild(b);
+    }
+    el.jobGrid.textContent = '';
+    el.jobGrid.appendChild(frag);
+  }
+
+  function renderJobCards() {
+    if (!el.jobGrid) return;
+    const mine = net.element;
+    for (const b of el.jobGrid.querySelectorAll('.jp-el')) {
+      const on = b.dataset.element === mine;
+      b.classList.toggle('is-mine', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  function requestElement(key) {
+    if (!ELEMENTS[key]) return;
+    if (!net.socket || !net.socket.connected || !net.joined) {
+      if (el.jobStatus) {
+        el.jobStatus.classList.add('bad');
+        el.jobStatus.textContent = '서버에 연결되어 있지 않습니다.';
+      }
+      return;
+    }
+    if (net.inBattle) {
+      if (el.jobStatus) {
+        el.jobStatus.classList.add('bad');
+        el.jobStatus.textContent = '전투 중에는 전직할 수 없습니다.';
+      }
+      return;
+    }
+    if (el.jobStatus) {
+      el.jobStatus.classList.remove('bad');
+      el.jobStatus.textContent = ELEMENTS[key].aura + '가 깃드는 중...';
+    }
+    net.socket.emit('job:select', { element: key });
+  }
+
+  function openJobPanel() {
+    if (!el.jobPanel) return;
+    net.jobOpen = true;
+    net.jobOpenedAt = Date.now();
+    el.jobPanel.classList.remove('hidden');
+    el.npcPrompt.classList.add('hidden');
+    if (el.jobStatus) {
+      el.jobStatus.classList.remove('bad');
+      el.jobStatus.textContent = net.element
+        ? '지금은 ' + ELEMENTS[net.element].aura + '입니다. 다른 오러로 바꿀 수 있습니다.'
+        : '아직 전직하지 않았습니다. 네 오러 중 하나를 고르세요.';
+    }
+    renderJobCards();
+    if (net.scene) net.scene.setLocked(true);
+  }
+
+  function closeJobPanel() {
+    net.jobOpen = false;
+    if (el.jobPanel) el.jobPanel.classList.add('hidden');
+    if (net.scene && !net.inBattle) net.scene.setLocked(false);
+  }
+
+  buildJobCards();
+
+  if (el.jobClose) el.jobClose.addEventListener('click', closeJobPanel);
+  if (el.jobPanel) {
+    el.jobPanel.addEventListener('click', (e) => {
+      if (e.target !== el.jobPanel) return;
+      // 교관을 누른 그 탭의 click 이벤트가 배경까지 닿아 바로 닫히는 것을 막습니다.
+      if (Date.now() - (net.jobOpenedAt || 0) < 400) return;
+      closeJobPanel();
+    });
+  }
+  if (el.npcTalk) {
+    el.npcTalk.addEventListener('click', () => {
+      const near = net.scene && net.scene.nearNpc;
+      if (near) talkToNpc(near.def.id);
+      else openJobPanel();          // 안전장치 — 가까운 NPC를 모를 때는 전직 화면
+    });
+  }
+  if (el.portalGo) {
+    el.portalGo.addEventListener('click', () => {
+      const sc = net.scene;
+      if (!sc || !sc.portalNear) return;
+      sc.enterPortal(sc.portalNear);
+    });
+  }
+
+  /* ════════════ Step 6 — NPC 대화 · 퀘스트 HUD ════════════ */
+
+  const QUEST_MARK = { ready: '?', accept: '!', progress: '?' };
+  const QUEST_OPEN_KEY = 'sword-academy:quest-open';
+
+  /** 대화창 상태 (서버가 준 페이지·퀘스트 항목을 그대로 그립니다) */
+  const dialog = { open: false, npcId: null, pages: [], page: 0, data: null };
+
+  function readQuestOpen() {
+    try {
+      const raw = localStorage.getItem(QUEST_OPEN_KEY);
+      if (raw === '1') return true;
+      if (raw === '0') return false;
+    } catch (_) { /* ignore */ }
+    return window.innerWidth >= 600 && window.innerHeight > 470;   // 좁은 화면·낮은 가로 화면은 접은 채로 시작
+  }
+
+  function writeQuestOpen(on) {
+    try {
+      localStorage.setItem(QUEST_OPEN_KEY, on ? '1' : '0');
+    } catch (_) { /* ignore */ }
+  }
+
+  function setQuestHudOpen(on) {
+    if (!el.questHud) return;
+    el.questHud.classList.toggle('open', !!on);
+    if (el.questToggle) el.questToggle.setAttribute('aria-expanded', on ? 'true' : 'false');
+    layoutQuestHud();
+  }
+
+  /** 퀘스트·스토리 패널은 이제 오른쪽 위 사이드 패널 안에 있으므로, 하단 밴드 높이만 다시 잽니다. */
+  function layoutQuestHud() {
+    layoutHud();
+  }
+
+  /** 퀘스트 한 줄 (HUD) */
+  function questRow(q) {
+    const row = document.createElement('div');
+    row.className = 'qh-item' + (q.ready ? ' ready' : '');
+
+    const top = document.createElement('div');
+    top.className = 'qh-top';
+    const name = document.createElement('span');
+    name.className = 'qh-name';
+    name.textContent = q.title;
+    const prog = document.createElement('span');
+    prog.className = 'qh-prog';
+    prog.textContent = q.progress + '/' + q.count;
+    top.appendChild(name);
+    top.appendChild(prog);
+
+    const bar = document.createElement('div');
+    bar.className = 'qh-bar';
+    const fill = document.createElement('i');
+    fill.style.width = Math.round((q.progress / Math.max(1, q.count)) * 100) + '%';
+    bar.appendChild(fill);
+
+    const goal = document.createElement('span');
+    goal.className = 'qh-goal';
+    goal.textContent = q.goalText + ' · ' + q.npcName + '에게';
+
+    row.appendChild(top);
+    row.appendChild(bar);
+    row.appendChild(goal);
+
+    if (q.ready) {
+      const ready = document.createElement('span');
+      ready.className = 'qh-ready';
+      ready.textContent = '완료 가능 — ' + q.npcName + '에게';
+      row.appendChild(ready);
+    }
+    return row;
+  }
+
+  /** 퀘스트 HUD 그리기 (서버 상태 기준) */
+  function renderQuestHud() {
+    if (!el.questList) return;
+    const q = net.quests || { active: [], done: [], counts: { active: 0, ready: 0, done: 0 }, total: 0 };
+    const active = Array.isArray(q.active) ? q.active : [];
+    const done = Array.isArray(q.done) ? q.done : [];
+    const readyCount = active.filter((x) => x.ready).length;
+
+    el.questList.textContent = '';
+    if (!active.length) {
+      const empty = document.createElement('div');
+      empty.className = 'qh-empty';
+      // 2026-11-27 — 맵에 NPC가 없는 동안에는 '말을 걸어 보세요' 안내를 띄우지 않습니다.
+      const npcOff = (typeof npcSpawnEnabled === 'function') && !npcSpawnEnabled();
+      empty.textContent = npcOff
+        ? (done.length ? '진행 중인 퀘스트가 없습니다.' : '아직 받은 퀘스트가 없습니다.')
+        : (done.length
+          ? '진행 중인 퀘스트가 없습니다. 마을 사람에게 말을 걸어 보세요.'
+          : '아직 받은 퀘스트가 없습니다. 마을 사람에게 말을 걸어 보세요.');
+      el.questList.appendChild(empty);
+    } else {
+      for (const row of active) el.questList.appendChild(questRow(row));
+    }
+    if (done.length) {
+      const line = document.createElement('div');
+      line.className = 'qh-done';
+      line.textContent = '완료 ' + done.length + '/' + (q.total || done.length) + ' — ' + done.map((d) => d.title).join(' · ');
+      el.questList.appendChild(line);
+    }
+
+    if (el.questCount) {
+      el.questCount.textContent = String(active.length);
+      el.questCount.classList.toggle('ready', readyCount > 0);
+      el.questCount.title = readyCount ? readyCount + '개 완료 가능' : '진행 중 ' + active.length + '개';
+    }
+    if (el.qhTitle) {
+      const first = active[0];
+      el.qhTitle.textContent = first
+        ? first.title + (active.length > 1 ? ' 외 ' + (active.length - 1) : '')
+        : (noNpcs() ? '퀘스트' : (done.length ? '마을 퀘스트 모두 완료' : '마을 퀘스트'));
+    }
+  }
+
+  /** 서버가 보낸 퀘스트 장부를 받아 HUD와 NPC 머리 위 표시를 갱신합니다. */
+  function applyQuests(payload) {
+    if (!payload || !Array.isArray(payload.active)) return;
+    net.quests = payload;
+    renderQuestHud();
+    if (net.scene && payload.marks) net.scene.setQuestMarks(payload.marks);
+    if (payload.story) {
+      net.story = payload.story;
+      renderStoryHud(payload.story);
+    }
+  }
+
+  /* ── 알림 (퀘스트 수락·완료·레벨업) ── */
+
+  function showToast(text, tone) {
+    if (!el.toastWrap || !text) return;
+    const node = document.createElement('div');
+    node.className = 'toast' + (tone ? ' ' + tone : '');
+    node.textContent = text;
+    el.toastWrap.appendChild(node);
+    while (el.toastWrap.children.length > 3) el.toastWrap.removeChild(el.toastWrap.firstChild);
+    window.setTimeout(() => {
+      node.classList.add('fade');
+      window.setTimeout(() => node.remove(), 600);
+    }, 2600);
+  }
+
+  /* ── NPC 대화창 ── */
+
+  /** NPC에게 말 걸기 — 서버가 거리를 확인하고 대화 내용을 보내 줍니다. */
+  function talkToNpc(npcId) {
+    if (!npcId || net.inBattle) return;
+    if (!net.socket || !net.socket.connected || !net.joined) return;
+    if (net.scene) {
+      net.scene.joy.active = false;
+      net.scene.joy.vx = 0;
+      net.scene.joy.vy = 0;
+    }
+    net.socket.emit('npc:talk', { npcId });
+  }
+
+  function renderDialogPage() {
+    if (!el.ndText) return;
+    const pages = dialog.pages.length ? dialog.pages : ['...'];
+    dialog.page = Math.max(0, Math.min(pages.length - 1, dialog.page));
+    el.ndText.textContent = pages[dialog.page];
+    if (el.ndPage) {
+      el.ndPage.textContent = pages.length > 1 ? (dialog.page + 1) + ' / ' + pages.length : '';
+    }
+    if (el.ndNext) {
+      const more = dialog.page < pages.length - 1;
+      el.ndNext.textContent = more ? '다음 ▸' : '닫기';
+      el.ndNext.dataset.kind = more ? 'next' : 'close';
+    }
+  }
+
+  function makeQuestButton(label, kind, questId) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'nd-btn primary';
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      if (!net.socket || !net.socket.connected || !net.joined) return;
+      b.disabled = true;
+      net.socket.emit(kind === 'accept' ? 'quest:accept' : 'quest:complete', {
+        questId,
+        npcId: dialog.npcId
+      });
+    });
+    return b;
+  }
+
+  /** 대화창의 퀘스트 목록 (수락·진행·완료 버튼) */
+  function renderDialogQuests(rows) {
+    if (!el.ndQuests) return;
+    el.ndQuests.textContent = '';
+    for (const q of (rows || [])) {
+      const box = document.createElement('div');
+      box.className = 'nd-quest' +
+        (q.state === 'ready' ? ' ready' : '') +
+        (q.state === 'done' ? ' done' : '');
+
+      const top = document.createElement('div');
+      top.className = 'nd-q-top';
+      const name = document.createElement('span');
+      name.className = 'nd-q-name';
+      name.textContent = q.title;
+      const state = document.createElement('span');
+      state.className = 'nd-q-state';
+      if (q.state === 'active') state.textContent = '진행 ' + q.progress + '/' + q.count;
+      else if (q.state === 'ready') state.textContent = '완료 가능';
+      else if (q.state === 'done') state.textContent = '완료함';
+      else if (q.state === 'locked') state.textContent = '선행 필요';
+      else state.textContent = '보상 EXP ' + q.rewardExp;
+      top.appendChild(name);
+      top.appendChild(state);
+      box.appendChild(top);
+
+      const goal = document.createElement('div');
+      goal.className = 'nd-q-goal';
+      goal.textContent = (q.state === 'active' && q.progress > 0)
+        ? q.goalText + ' ' + q.progress + '/' + q.count + ' — ' + (q.hint || '')
+        : q.summary;
+      box.appendChild(goal);
+
+      if (q.canAccept || q.canComplete) {
+        const acts = document.createElement('div');
+        acts.className = 'nd-actions';
+        acts.appendChild(q.canComplete
+          ? makeQuestButton('완료하고 보상 받기', 'complete', q.id)
+          : makeQuestButton('수락', 'accept', q.id));
+        box.appendChild(acts);
+      }
+      el.ndQuests.appendChild(box);
+    }
+  }
+
+  function showDialog(d) {
+    if (!d || !el.npcDialog) return;
+    dialog.open = true;
+    dialog.npcId = d.npcId;
+    dialog.pages = Array.isArray(d.pages) && d.pages.length ? d.pages : ['...'];
+    dialog.page = 0;
+    dialog.data = d;
+    dialog.openedAt = Date.now();
+    net.dialogOpen = true;
+
+    el.npcDialog.classList.remove('hidden');
+    if (el.hud) el.hud.classList.add('in-dialog');
+    if (el.ndName) el.ndName.textContent = d.name || 'NPC';
+    // Step 8 — 말하는 NPC의 도트 초상화 (그 사람 그림 그대로)
+    const npcDef = (typeof npcOf === 'function') ? npcOf(net.mapId, d.npcId) : null;
+    setDialogPortrait(el.ndPortraitBox, el.ndPortrait, npcPortraitDataUrl(npcDef && npcDef.look));
+    renderDialogPage();
+    renderDialogQuests(d.quests || []);
+
+    if (el.ndJob) {
+      const show = !!d.openJob;
+      el.ndJob.hidden = !show;
+      el.ndJob.textContent = net.element ? '오러 바꾸기' : '오러 고르기';
+    }
+    if (net.scene) net.scene.setLocked(true);
+    if (el.npcPrompt) el.npcPrompt.classList.add('hidden');
+  }
+
+  function closeDialog() {
+    if (!dialog.open) return;
+    dialog.open = false;
+    dialog.npcId = null;
+    dialog.pages = [];
+    dialog.page = 0;
+    dialog.data = null;
+    net.dialogOpen = false;
+    if (el.npcDialog) el.npcDialog.classList.add('hidden');
+    if (el.hud) el.hud.classList.remove('in-dialog');
+    if (net.scene && !net.inBattle && !net.jobOpen) net.scene.setLocked(false);
+  }
+
+  if (el.ndClose) el.ndClose.addEventListener('click', closeDialog);
+
+  if (el.ndNext) {
+    el.ndNext.addEventListener('click', () => {
+      if (el.ndNext.dataset.kind === 'close') {
+        closeDialog();
+        return;
+      }
+      dialog.page += 1;
+      sfx('dialog');
+      renderDialogPage();
+    });
+  }
+
+  if (el.ndJob) {
+    el.ndJob.addEventListener('click', () => {
+      closeDialog();
+      openJobPanel();
+    });
+  }
+
+  if (el.npcDialog) {
+    el.npcDialog.addEventListener('click', (e) => {
+      if (e.target !== el.npcDialog) return;
+      const openedAt = dialog.openedAt || 0;
+      if (Date.now() - openedAt < 400) return;
+      closeDialog();
+    });
+  }
+
+  if (el.questToggle) {
+    el.questToggle.addEventListener('click', () => {
+      const open = !(el.questHud && el.questHud.classList.contains('open'));
+      setQuestHudOpen(open);
+      writeQuestOpen(open);
+    });
+  }
+
+  setQuestHudOpen(readQuestOpen());
+  renderQuestHud();
+  window.addEventListener('resize', layoutQuestHud);
+
+  /* Step 8 — 오른쪽 위 두 번째 줄(퀘스트 · 장면) 접기·펼치기 */
+  const STORY_OPEN_KEY = 'sword-academy:story-open';
+
+  function readStoryOpen() {
+    try {
+      const raw = localStorage.getItem(STORY_OPEN_KEY);
+      if (raw === '1') return true;
+      if (raw === '0') return false;
+    } catch (_) { /* ignore */ }
+    return window.innerHeight > 470;      // 낮은 가로 화면에서는 접은 채로 시작
+  }
+
+  function setStoryOpen(on) {
+    if (!el.storyHud) return;
+    el.storyHud.classList.toggle('open', !!on);
+    if (el.storyToggle) el.storyToggle.setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+
+  if (el.storyToggle) {
+    el.storyToggle.addEventListener('click', () => {
+      const open = !(el.storyHud && el.storyHud.classList.contains('open'));
+      setStoryOpen(open);
+      try { localStorage.setItem(STORY_OPEN_KEY, open ? '1' : '0'); } catch (_) { /* ignore */ }
+    });
+  }
+  setStoryOpen(readStoryOpen());
+
+  /* Step 8 — 왼쪽 아래 메뉴(내정보·기술·아이템·설정) · 지도 팝업 */
+  if (el.menuInfo) el.menuInfo.addEventListener('click', () => toggleSheet('info'));
+  if (el.menuSkill) el.menuSkill.addEventListener('click', () => toggleSheet('skill'));
+  if (el.menuItem) el.menuItem.addEventListener('click', () => toggleSheet('item'));
+  if (el.menuSettings) el.menuSettings.addEventListener('click', () => toggleSheet('settings'));
+  if (el.minimapOpen) el.minimapOpen.addEventListener('click', () => openSheet('map'));
+
+  for (const sheetName of SHEET_NAMES) {
+    const node = sheetByName(sheetName);
+    if (!node) continue;
+    node.addEventListener('click', (e) => {
+      if (e.target === node) closeSheets();      // 바깥을 누르면 닫기
+    });
+    const closeBtn = node.querySelector('.sheet-close');
+    if (closeBtn) closeBtn.addEventListener('click', () => closeSheets());
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && net.sheetOpen) closeSheets();
+  });
+
+  /* 미니맵·원형 게이지는 화면 크기·회전이 바뀌면 다시 그립니다 */
+  window.addEventListener('resize', () => {
+    layoutHud();
+    drawHudRing();
+    drawMinimap();
+  });
+
+  /* 실시간 미니맵 — 내 위치·몬스터 구름이 조금씩 움직입니다 */
+  window.setInterval(() => {
+    if (net.joined && !el.hud.classList.contains('hidden')) drawMinimap();
+  }, 260);
+
+  /* ════════════ Step 7 — 스토리 장면 HUD · 혼잣말 · 유물 조사 ════════════
+   * 장면 진행은 서버(lib/story-engine.js)가 판정하고, 여기서는 받은 값을 그립니다.
+   * 장면 줄은 퀘스트와 같은 대화창·버튼을 쓰고(quest:accept / quest:complete),
+   * 폐허의 벽화는 유물 조사(relic:inspect)로 따로 다룹니다. */
+
+  function renderStoryHud(story) {
+    if (!el.storyHud) return;
+    const st = story || null;
+    const cur = st && st.current;
+    // 2026-11-27 — 맵에 NPC가 없는 동안에는 '다음 장면 · 촌장에게' 같은 안내를 띄우지 않습니다
+    // (말을 걸 사람이 맵에 없으므로). 장면 정의는 그대로 보관되어 있고, NPC를 다시 넣으면 돌아옵니다.
+    const npcOff = (typeof npcSpawnEnabled === 'function') && !npcSpawnEnabled();
+    if (npcOff) {
+      el.storyHud.classList.remove('ready');
+      if (el.shStep) el.shStep.textContent = '스토리';
+      if (el.shTitle) el.shTitle.textContent = '—';
+      if (el.shGoal) el.shGoal.textContent = '';
+      if (el.shFill) el.shFill.style.width = '0%';
+      if (el.shWhere) el.shWhere.textContent = '';
+      if (el.shProg) el.shProg.textContent = '';
+      return;
+    }
+    el.storyHud.classList.toggle('done', !!(st && st.allDone));
+
+    if (!cur) {
+      if (el.shStep) el.shStep.textContent = '스토리';
+      if (el.shTitle) el.shTitle.textContent = st && st.allDone ? '1막 완료' : '—';
+      if (el.shGoal) el.shGoal.textContent = st && st.allDone ? '장면 1 · 3 · 4 · 5를 모두 마쳤습니다.' : '';
+      if (el.shFill) el.shFill.style.width = st && st.allDone ? '100%' : '0%';
+      if (el.shWhere) el.shWhere.textContent = '';
+      if (el.shProg) el.shProg.textContent = '';
+      return;
+    }
+
+    const ratio = Math.min(1, cur.progress / Math.max(1, cur.count));
+    el.storyHud.classList.toggle('ready', !!cur.ready);
+    if (el.shStep) el.shStep.textContent = '장면 ' + cur.num;
+    if (el.shTitle) el.shTitle.textContent = cur.title;
+    if (el.shGoal) {
+      el.shGoal.textContent = cur.goalText + ' ' + cur.progress + '/' + cur.count +
+        (cur.state === 'available' ? ' · 아직 시작 전' : (cur.ready ? ' · 완료 가능' : ''));
+    }
+    if (el.shFill) el.shFill.style.width = Math.round(ratio * 100) + '%';
+    if (el.shProg) el.shProg.textContent = cur.progress + '/' + cur.count;
+    if (el.shWhere) {
+      const who = cur.npcName ? cur.npcName + '에게' : '';
+      el.shWhere.textContent = cur.ready ? ((cur.npcName || 'NPC') + '에게 보고') : (who ? who + ' · ' + (cur.where || '') : (cur.where || ''));
+    }
+  }
+
+  /* ── 혼잣말 (장면 5 마지막 한 마디) ── */
+
+  let monoTimer = null;
+
+  function showMonologue(text, ms) {
+    if (!el.mono || !text) return;
+    el.mono.textContent = text;
+    el.mono.classList.add('show');
+    if (monoTimer) window.clearTimeout(monoTimer);
+    monoTimer = window.setTimeout(() => {
+      el.mono.classList.remove('show');
+      monoTimer = null;
+    }, ms || 4600);
+  }
+
+  /* ── 유물(폐허의 벽화) 조사 창 ──
+   * 조사한 내용을 한 줄씩 읽고, 창을 닫으면 주인공 혼자의 한 마디가 남습니다. */
+
+  const relicView = { open: false, pages: [], page: 0, monologue: '', name: '', look: null };
+
+  function renderRelicPage() {
+    if (!el.rpText) return;
+    const pages = relicView.pages.length ? relicView.pages : ['...'];
+    relicView.page = Math.max(0, Math.min(pages.length - 1, relicView.page));
+    el.rpText.textContent = pages[relicView.page];
+    if (el.rpPage) el.rpPage.textContent = pages.length > 1 ? (relicView.page + 1) + ' / ' + pages.length : '';
+    if (el.rpNext) {
+      const more = relicView.page < pages.length - 1;
+      el.rpNext.textContent = more ? '다음 ▸' : '닫기';
+      el.rpNext.dataset.kind = more ? 'next' : 'close';
+    }
+  }
+
+  function openRelicPanel(d) {
+    if (!el.relicPanel || !d) return;
+    relicView.open = true;
+    relicView.name = d.name || '유물';
+    relicView.pages = Array.isArray(d.pages) && d.pages.length ? d.pages : ['...'];
+    relicView.page = 0;
+    relicView.monologue = d.monologue || '';
+    relicView.look = d.look || null;
+    relicView.openedAt = Date.now();
+    el.relicPanel.classList.remove('hidden');
+    if (el.rpName) el.rpName.textContent = relicView.name;
+    setDialogPortrait(el.rpPortraitBox, el.rpPortrait, relicPortraitDataUrl(relicView.look));
+    renderRelicPage();
+    if (el.relicPrompt) el.relicPrompt.classList.add('hidden');
+    if (net.scene) net.scene.setLocked(true);
+  }
+
+  function closeRelicPanel(showMono) {
+    if (!relicView.open) return;
+    relicView.open = false;
+    const mono = relicView.monologue;
+    relicView.monologue = '';
+    if (el.relicPanel) el.relicPanel.classList.add('hidden');
+    if (net.scene && !net.inBattle && !net.jobOpen && !dialog.open) net.scene.setLocked(false);
+    if (showMono !== false && mono) {
+      window.setTimeout(() => showMonologue(mono), 220);
+    }
+  }
+
+  function inspectRelic(relicId) {
+    if (!relicId) return;
+    if (!net.socket || !net.socket.connected || !net.joined || net.inBattle) return;
+    if (net.scene) {
+      net.scene.joy.active = false;
+      net.scene.joy.vx = 0;
+      net.scene.joy.vy = 0;
+    }
+    net.socket.emit('relic:inspect', { relicId });
+  }
+
+  if (el.rpNext) {
+    el.rpNext.addEventListener('click', () => {
+      if (el.rpNext.dataset.kind === 'close') {
+        closeRelicPanel(true);
+        return;
+      }
+      relicView.page += 1;
+      renderRelicPage();
+    });
+  }
+  if (el.rpClose) el.rpClose.addEventListener('click', () => closeRelicPanel(true));
+  if (el.relicInspect) {
+    el.relicInspect.addEventListener('click', () => {
+      const near = net.scene && net.scene.nearRelic;
+      if (near) inspectRelic(near.def.id);
+    });
+  }
+
+  /* ─────────────────────── 필드 씬 (지역별) ─────────────────────── */
+
+  const SPEED = 168;        // 화면 기준 이동 속도 (px/초)
+  const SEND_INTERVAL = 0.09;
+
+  /**
+   * 지역 하나를 그리는 Phaser 씬을 만듭니다. (Step 5)
+   * 지역마다 지도·나무·몬스터 구름·성문이 다르므로 씬도 지역별로 하나씩 만들고,
+   * 지역을 옮길 때는 지금 씬을 멈추고 새 지역 씬을 시작합니다.
+   */
+  function createRegionScene(regionKey) {
+    const REGION = REGIONS[regionKey] || REGIONS[DEFAULT_MAP];
+    const WORLD = buildWorld(REGION);
+    const VIEW = WORLD.view;
+
+    return class RegionScene extends Phaser.Scene {
+    constructor() {
+      super(REGION.sceneKey);
+    }
+
+    /* Step 8c — 스프라이트 시트 PNG를 먼저 올립니다 (textures.js가 이 그림을 씁니다) */
+    preload() {
+      if (typeof preloadSheetArt === 'function') preloadSheetArt(this);
+    }
+
+    create(data) {
+      // Step 8c — 씬을 세우는 동안(시트 PNG preload) 도착한 welcome이 다른 지역을 가리키면
+      // 이 씬은 접고 그 지역 씬으로 넘깁니다. (두 씬이 같이 도는 것을 막음)
+      if (net.pendingWelcome && (net.pendingWelcome.mapId || DEFAULT_MAP) !== REGION.key) {
+        const w = net.pendingWelcome;
+        net.pendingWelcome = null;
+        this.scene.start(sceneFor(w.mapId || DEFAULT_MAP), { welcome: w });
+        return;
+      }
+      this.region = REGION;
+      this.world = WORLD;
+      this.view = VIEW;
+      this.remotes = new Map();
+      this.me = null;
+      this.locked = false;
+      this.moving = false;
+      this.animT = 0;
+      this.sendT = 0;
+      this.inBattle = false;
+      this.battleBlockUntil = 0;
+      this.cloudArmed = {};
+      this.cloudAttempt = {};
+      this.cloudState = [];
+      this.cloudTick = 0;
+      this.clouds = new Map();
+      this.lastSent = { x: -1, y: -1, f: 1 };
+      this.joy = { active: false, ox: 0, oy: 0, vx: 0, vy: 0, pointerId: null };
+      this.portalArmed = {};
+      this.portalNear = null;
+
+      const cam = this.cameras.main;
+      cam.setBackgroundColor('#0b1411');
+      cam.setBounds(0, 0, VIEW.pxW, VIEW.pxH);
+
+      const groundKey = bakeGround(this, this.world);
+      // 바닥 텍스처는 절반 해상도로 구웠으므로 2배로 그립니다 (픽셀 느낌은 그대로)
+      this.add.image(0, 0, groundKey).setOrigin(0, 0).setScale(2).setDepth(-10000);
+
+      this.treeKeys = makeTreeTextures(this);
+      this.shadowKey = makeShadowTexture(this);
+
+      this.buildDecor();
+      this.createFestival();
+      this.createGate();
+      this.createNpcs();
+      this.createRelics();
+      this.createClouds();
+      this.createVeil();
+      this.createAmbience();
+      this.createJoystick();
+      this.bindInput();
+      this.applyZoom();
+      // 지역을 옮기면 이 씬은 꺼지므로 resize 리스너도 함께 정리합니다.
+      this.onResize = () => this.applyZoom();
+      this.scale.on('resize', this.onResize);
+      this.events.once('shutdown', () => this.scale.off('resize', this.onResize));
+
+      const c = this.world.plaza
+        ? VIEW.center(this.world.plaza.x, this.world.plaza.y)
+        : VIEW.center(this.region.spawn[0][0], this.region.spawn[0][1]);
+      cam.centerOn(c.x, c.y);
+
+      net.scene = this;
+      window.__regionSceneKey = this.scene.key;
+      if (window.__onSceneReady) window.__onSceneReady();
+
+      // 지역을 옮겨 왔다면 서버가 준 정보로 바로 그립니다. (Step 5)
+      if (data && data.welcome) {
+        net.pendingWelcome = null;
+        this.onWelcome(data.welcome);
+      } else if (net.pendingWelcome && (net.pendingWelcome.mapId || DEFAULT_MAP) === this.region.key) {
+        // Step 8c — preload 중에 도착해 씬이 아직 없던 welcome을 여기서 적용합니다.
+        const w = net.pendingWelcome;
+        net.pendingWelcome = null;
+        this.onWelcome(w);
+      }
+    }
+
+    /* ── 장식 ── */
+    buildDecor() {
+      // Step 9 — 지역 공통 틴트(늪기운·서리빛)는 나무·바위·장식 그림에 함께 곱합니다.
+      const TINT = this.region.world.tint || null;
+      const treeTint = this.region.world.treeTint != null ? this.region.world.treeTint : TINT;
+      const rockTint = this.region.world.rockTint != null ? this.region.world.rockTint : TINT;
+      const propTint = this.region.world.propTint != null ? this.region.world.propTint : TINT;
+      this.decorTints = { treeTint, rockTint, propTint };
+
+      this.world.buildings.forEach((b, i) => {
+        const key = makeBuildingTexture(this, this.world, b, i);
+        const bottom = this.view.corner(b.x + b.w, b.y + b.h);
+        const mid = this.view.center(b.x + b.w / 2, b.y + b.h / 2);
+
+        // 건물이 뜨지 않도록 바닥에 부드러운 그림자
+        this.add.image(mid.x, mid.y, this.shadowKey)
+          .setDisplaySize((b.w + b.h) * this.view.A * 0.95, (b.w + b.h) * this.view.B * 0.95)
+          .setAlpha(0.7)
+          .setDepth(bottom.y - 2);
+
+        const sp = this.add.image(bottom.x, bottom.y, key);
+        sp.setOrigin(b.w / (b.w + b.h), 1);
+        sp.setDepth(bottom.y);
+      });
+
+      for (const t of this.world.trees) {
+        const c = this.view.center(t.x + 0.5, t.y + 0.5);
+        this.add.image(c.x, c.y - 1, this.shadowKey)
+          .setDepth(c.y - 1)
+          .setScale(0.85 * t.s, 0.6 * t.s);
+        const tree = this.add.image(c.x, c.y + 4, this.treeKeys[t.v])
+          .setOrigin(0.5, 1)
+          .setScale(t.s * 0.8)
+          .setDepth(c.y + 4);
+        if (treeTint != null) tree.setTint(treeTint);
+      }
+
+      // Step 5 — 바위 (바람의 평원 지형 · Step 9 협곡의 바위 벽)
+      if (this.world.rocks && this.world.rocks.length) {
+        this.rockKeys = makeRockTextures(this);
+        const rockLook = this.region.world.rockLook;
+        for (const r of this.world.rocks) {
+          const c = this.view.center(r.x + 0.5, r.y + 0.5);
+          const jx = ((r.x * 37 + r.y * 61) % 11) - 5;
+          const jy = ((r.x * 53 + r.y * 17) % 7) - 3;
+          this.add.image(c.x + jx, c.y - 1, this.shadowKey)
+            .setDepth(c.y - 1)
+            .setScale(1.2 * r.s, 0.7 * r.s);
+          const rk = rockLook === 'mossy' ? this.rockKeys[1] : this.rockKeys[r.v];
+          const img = this.add.image(c.x + jx, c.y + 3 + jy, rk)
+            .setOrigin(0.5, 1)
+            .setScale(0.74 * r.s)
+            .setDepth(c.y + 3);
+          if (rockTint != null) {
+            // Step 9 — 바위마다 밝기를 조금씩 달리해 넓은 바위 지대가 반복돼 보이지 않게
+            const k = (r.x * 7 + r.y * 13) & 3;
+            img.setTint(shadeMul(rockTint, [1, 0.9, 0.8, 0.95][k]));
+          }
+        }
+      }
+
+      // Step 10 — 성벽 조각 (초보자의 마을 성곽) — 타일 한 칸씩 세워 이음매 없이 잇습니다
+      this.buildWalls(propTint);
+
+      // Step 9 — 지역 장식(무너진 기둥·돌담·아치·계단·제단) — 시트 유적 그림
+      this.buildProps(propTint);
+    }
+
+    /** Step 10 — 성벽 — world.wallPieces 의 타일마다 성벽 그림 한 장을 세웁니다. */
+    buildWalls(tint) {
+      const pieces = this.world.wallPieces || [];
+      if (!pieces.length) return;
+      const key = makeWallTexture(this);
+      this.wallSprites = [];
+      for (const p of pieces) {
+        const c = this.view.center(p.x + 0.5, p.y + 0.5);
+        const img = this.add.image(c.x, c.y + this.view.B, key)
+          .setOrigin(0.5, 1)
+          .setDepth(c.y + this.view.B);
+        if (tint != null) img.setTint(tint);
+        this.wallSprites.push(img);
+      }
+    }
+
+    /** 지역 장식 props — world.props 에 적힌 자리에 시트 그림을 세웁니다. */
+    buildProps(propTint) {
+      this.props = [];
+      const list = (this.region.world && this.region.world.props) || [];
+      if (!list.length) return;
+      for (const p of list) {
+        if (p.glow) {
+          // 빛무리 — 협곡의 용암 열기 같은 가산 발광 (그림 없이)
+          if (typeof makeGlowTexture === 'function' && !this.textures.exists('fx-glow')) makeGlowTexture(this);
+          const c = this.view.center(p.x, p.y);
+          const glow = this.add.image(c.x, c.y - 6, 'fx-glow')
+            .setDepth(c.y - 3)
+            .setScale((p.s || 1) * 1.8)
+            .setAlpha(p.alpha != null ? p.alpha : 0.4)
+            .setTint(p.color != null ? p.color : 0xff8a4a)
+            .setBlendMode(Phaser.BlendModes.ADD);
+          this.tweens.add({
+            targets: glow,
+            alpha: { from: glow.alpha * 0.6, to: glow.alpha },
+            scale: { from: glow.scale * 0.92, to: glow.scale * 1.06 },
+            duration: 1400 + Math.round(Math.random() * 900),
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut'
+          });
+          this.props.push(glow);
+          continue;
+        }
+        const key = (typeof makePropTexture === 'function')
+          ? makePropTexture(this, p.look)
+          : ((typeof sheetKey === 'function') ? sheetKey(this, p.look) : null);
+        if (!key) continue;
+        const c = this.view.center(p.x, p.y);
+        // Step 11 — p.z: 그림자·깊이 기준을 몇 타일 위/아래로 옮깁니다.
+        // (긴 나무 다리처럼 그림은 아래쪽에 걸치고 앞뒤 깊이는 위쪽 끝에 두어야 하는 소품)
+        const zc = p.z ? this.view.center(p.x, p.y + p.z) : c;
+        if (p.flat) {
+          // Step 10 — 바닥에 까는 그림(밭 이랑·꽃밭): 캐릭터가 그 위를 걸을 수 있게 깊이를 낮춥니다
+          const flat = this.add.image(c.x, c.y, key)
+            .setOrigin(0.5, 0.5)
+            .setScale(p.s || 1)
+            .setDepth(zc.y - 6);
+          if (p.flip) flat.setFlipX(true);
+          if (p.alpha != null) flat.setAlpha(p.alpha);
+          this.props.push(flat);
+          continue;
+        }
+        this.add.image(c.x, c.y - 2, this.shadowKey)
+          .setScale(2.2 * (p.s || 1), 0.8 * (p.s || 1))
+          .setAlpha(0.34)
+          .setDepth(zc.y - 2);
+        const img = this.add.image(c.x, c.y + 2, key)
+          .setOrigin(0.5, 1)
+          .setScale(p.s || 1)
+          .setDepth(zc.y + 2);
+        if (p.flip) img.setFlipX(true);
+        const tint = p.tint != null ? p.tint : propTint;
+        if (tint != null) img.setTint(tint);
+        this.props.push(img);
+      }
+    }
+
+    /* ── Step 7 — 축제 등불 (초보자의 마을 축제날) ──
+     * 광장 테두리에 등불을 매달고 은은하게 깜박이게 합니다. (그림도 코드 픽셀) */
+    createFestival() {
+      if (!this.region.festival) return;
+      const key = makeLanternTexture(this);
+      if (!this.textures.exists('fx-glow')) makeGlowTexture(this);
+      const plaza = this.world.plaza || { x: 20, y: 20, r: 6 };
+      this.lanterns = [];
+      // Step 11 — 넓어진 광장 둘레에 등불을 깃발과 엇갈리게 세웁니다
+      const count = Math.max(10, Math.round(plaza.r * 1.6));
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + 0.22 + Math.PI / count;
+        const r = plaza.r + 0.9;
+        const tx = plaza.x + Math.cos(a) * r;
+        const ty = plaza.y + Math.sin(a) * r * 0.82;
+        const c = this.view.center(tx, ty);
+        const glow = this.add.image(c.x, c.y - 22, 'fx-glow')
+          .setDepth(c.y + 0.4)
+          .setScale(0.78)
+          .setAlpha(0.22)
+          .setBlendMode(Phaser.BlendModes.ADD);
+        const sp = this.add.image(c.x, c.y - 14, key)
+          .setOrigin(0.5, 1)
+          .setScale(1.15)
+          .setDepth(c.y + 0.5);
+        this.lanterns.push({ sp, glow, t: Math.random() * 6.28 });
+        this.tweens.add({
+          targets: [sp, glow],
+          alpha: { from: 0.8, to: 1 },
+          duration: 1000 + Math.round(Math.random() * 900),
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut'
+        });
+      }
+    }
+
+    /* ── 성문 (이 지역과 다른 지역을 잇는 입구) ──
+     * Step 7 — 성문이 둘 이상인 지역(평원·아카데미)은 world.gates 배열을 씁니다. */
+    createGate() {
+      const world = this.region.world || {};
+      const gates = Array.isArray(world.gates) ? world.gates : (world.gate ? [world.gate] : []);
+      if (!gates.length) return;
+      const postKey = makeGatePostTexture(this);
+      this.gatePosts = [];
+      this.gateLabels = [];
+      for (const g of gates) {
+        // Step 10 — 성문 그림(아치·쌍둥이 탑)을 따로 세우는 성문은 기둥을 세우지 않습니다
+        if (!g.noPosts) {
+          const posts = [[g.x, g.y - 1.75], [g.x, g.y + 1.75]];
+          for (const [px, py] of posts) {
+            const c = this.view.center(px, py);
+            this.add.image(c.x, c.y - 1, this.shadowKey)
+              .setScale(0.9, 0.7)
+              .setDepth(c.y - 1);
+            const sp = this.add.image(c.x, c.y + 2, postKey)
+              .setOrigin(0.5, 1)
+              .setScale(0.9)
+              .setDepth(c.y + 2);
+            // 등불이 은은하게 깜빡입니다
+            this.tweens.add({
+              targets: sp, alpha: { from: 0.94, to: 1 }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut'
+            });
+            this.gatePosts.push(sp);
+          }
+        }
+
+        const labelPos = this.view.center(g.x, g.y - 3.9);
+        const label = this.add.text(labelPos.x, labelPos.y, g.label || '', {
+          fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#ffe9a8',
+          backgroundColor: 'rgba(12,18,14,0.78)',
+          padding: { x: 8, y: 4 },
+          stroke: '#241a08',
+          strokeThickness: 2
+        }).setOrigin(0.5, 1).setDepth(500000);
+        this.gateLabels.push(label);
+        this.gateLabel = label;
+      }
+    }
+
+    /* ── Step 7 — 폐허와 유물(벽화) ──
+     * 그림은 textures.js의 코드 픽셀. 가까이 가면 '벽화 조사하기' 버튼이 뜨고,
+     * 조사 내용은 서버(relic:inspect)가 판정합니다. */
+    createRelics() {
+      this.relics = [];
+      this.nearRelic = null;
+      this.nearRelicId = null;
+      const world = this.region.world || {};
+      const ruin = world.ruins;
+      if (ruin) {
+        const wallKey = makeRuinWallTexture(this);
+        const rubbleKey = makeRubbleTexture(this);
+        const spots = [
+          { x: ruin.x - 2.5, y: ruin.y + 1.2, flip: false },
+          { x: ruin.x + 2.6, y: ruin.y + 0.9, flip: true }
+        ];
+        for (const s of spots) {
+          const c = this.view.center(s.x, s.y);
+          this.add.image(c.x, c.y - 2, this.shadowKey)
+            .setScale(3.2, 1.1).setAlpha(0.38).setDepth(c.y - 2);
+          this.add.image(c.x, c.y, wallKey)
+            .setOrigin(0.5, 1).setScale(1.0).setFlipX(s.flip).setDepth(c.y);
+        }
+        const rubble = [[ruin.x - 1.0, ruin.y + 1.9], [ruin.x + 1.6, ruin.y + 2.1], [ruin.x + 3.6, ruin.y + 2.0]];
+        for (const [rx, ry] of rubble) {
+          const c = this.view.center(rx, ry);
+          this.add.image(c.x, c.y, rubbleKey).setOrigin(0.5, 1).setScale(1.0).setDepth(c.y);
+        }
+      }
+
+      const list = (typeof relicsForMap === 'function') ? relicsForMap(this.region.key) : [];
+      for (const r of list) {
+        const c = this.view.center(r.x, r.y);
+        this.add.image(c.x, c.y + 12, this.shadowKey)
+          .setScale(3.2, 0.85).setAlpha(0.34).setDepth(c.y + 11);
+        // Step 9 — 유물마다 그림이 다릅니다(벽화 · 진흙에 잠긴 갑옷)
+        const relicKey = (typeof makeRelicTextureFor === 'function')
+          ? makeRelicTextureFor(this, r.look)
+          : makeMuralTexture(this);
+        const sp = this.add.image(c.x, c.y + 12, relicKey)
+          .setOrigin(0.5, 1)
+          .setScale(r.look === 'armor' ? 1.25 : 1.15)
+          .setDepth(c.y + 12);
+        this.relics.push({ def: r, sp, x: c.x, y: c.y });
+      }
+    }
+
+    /** 가장 가까운 유물이 조사 범위 안이면 화면 아래 버튼을 띄웁니다. */
+    updateRelics() {
+      if (!el.relicPrompt) return;
+      const can = this.relics && this.relics.length && this.me && !this.inBattle &&
+        !this.locked && !net.jobOpen && !net.dialogOpen && !relicView.open;
+      let best = null;
+      let bestD = Infinity;
+      if (can) {
+        for (const r of this.relics) {
+          const d = Math.hypot(this.me.x - r.def.x, this.me.y - r.def.y);
+          if (d < bestD) { bestD = d; best = r; }
+        }
+      }
+      const near = !!best && bestD < best.def.r + 1.1;
+      const id = near && best ? best.def.id : null;
+      if (this.nearRelicId === id && this.relicPromptShown === near) return;
+      this.nearRelicId = id;
+      this.relicPromptShown = near;
+      this.nearRelic = near ? best : null;
+      if (el.relicPrompt) el.relicPrompt.classList.toggle('hidden', !near);
+      if (near && el.relicInspect) {
+        el.relicInspect.textContent = '🔍 ' + (best.def.name || '유물') + ' 조사하기';
+      }
+    }
+
+    /* ── Step 9 — 지역 공기막(보랏빛 밤 · 붉은 열기 · 파스텔 블루 서리) ──
+     * 화면 전체에 옅은 색을 한 겹 덮어 지역 분위기를 통일합니다. (HUD는 DOM이라 영향 없음) */
+    createVeil() {
+      const v = this.region.world && this.region.world.veil;
+      if (!v) return;
+      this.veil = this.add.rectangle(0, 0, this.scale.width, this.scale.height, v.color, v.alpha)
+        .setOrigin(0, 0)
+        .setScrollFactor(0)
+        .setDepth(8950);
+    }
+
+    /* ── 지역 기운 — 바람의 평원(바람) · 늪지(슬몃) · 서리 봉우리(눈) · 협곡(먼지) ── */
+    createAmbience() {
+      const key = this.region.key;
+      if (key === 'plains') {
+        this.windStreaks = [];
+        for (let i = 0; i < 7; i++) {
+          const st = this.add.rectangle(0, 0, 26 + Math.random() * 24, 2, 0xe8f2d8, 0.16)
+            .setDepth(9200)
+            .setBlendMode(Phaser.BlendModes.ADD);
+          this.windStreaks.push({ obj: st, t: Math.random() });
+        }
+        return;
+      }
+      // Step 9 — 설원의 눈, 늪지의 보랏빛 안개, 협곡의 불티, 유적의 서리 반짝임
+      const STYLE = {
+        swamp: { n: 18, w: 30, h: 9, color: 0xb4a8e4, alpha: 0.11, speed: 0.055, drift: 'fog' },
+        frost_peak: { n: 38, w: 2, h: 2, color: 0xeaf4ff, alpha: 0.8, speed: 0.22, drift: 'snow' },
+        canyon: { n: 22, w: 2, h: 2, color: 0xff9a5a, alpha: 0.5, speed: 0.16, drift: 'ember' },
+        frozen_ruins: { n: 26, w: 2, h: 2, color: 0xd8ecff, alpha: 0.6, speed: 0.1, drift: 'snow' }
+      }[key];
+      if (!STYLE) return;
+      this.ambient = [];
+      for (let i = 0; i < STYLE.n; i++) {
+        const obj = this.add.rectangle(0, 0, STYLE.w + Math.random() * STYLE.w, STYLE.h, STYLE.color, STYLE.alpha)
+          .setDepth(9200);
+        if (STYLE.drift === 'snow') obj.setAngle(0);
+        this.ambient.push({ obj, t: Math.random(), tx: Math.random(), sp: 0.6 + Math.random() * 0.8 });
+      }
+      this.ambientStyle = STYLE;
+    }
+
+    updateAmbience(dt) {
+      if (this.windStreaks) {
+        const w = this.scale.width;
+        const h = this.scale.height;
+        for (const s of this.windStreaks) {
+          s.t += dt * 0.12;
+          if (s.t > 1) s.t -= 1;
+          const x = -80 + s.t * (w + 160);
+          const y = h * (0.22 + ((s.t * 0.7 + s.obj.width * 0.01) % 0.6));
+          s.obj.setPosition(x, y);
+          s.obj.setAlpha(0.08 + Math.sin(s.t * Math.PI) * 0.12);
+        }
+      }
+      if (this.ambient && this.ambientStyle) {
+        const w = this.scale.width;
+        const h = this.scale.height;
+        const st = this.ambientStyle;
+        for (const a of this.ambient) {
+          a.t += dt * st.speed * a.sp;
+          if (a.t > 1) { a.t -= 1; a.tx = Math.random(); }
+          if (st.drift === 'fog') {
+            a.obj.setPosition(-120 + a.t * (w + 240), h * (0.18 + a.tx * 0.7));
+            a.obj.setAlpha(st.alpha * (0.5 + Math.sin(a.t * Math.PI) * 0.5));
+          } else if (st.drift === 'snow') {
+            a.obj.setPosition(w * a.tx + Math.sin(a.t * 9 + a.tx * 6) * 14, a.t * h);
+          } else if (st.drift === 'ember') {
+            // 협곡 — 바닥에서 피어오르는 붉은 불티
+            a.obj.setPosition(w * a.tx + Math.sin(a.t * 7 + a.tx * 9) * 18, h - a.t * h * 1.05);
+            a.obj.setAlpha(st.alpha * (1 - a.t * 0.75));
+          } else {
+            a.obj.setPosition(a.t * w, h * (0.15 + a.tx * 0.75));
+          }
+        }
+      }
+    }
+
+    /* ── 마을 NPC (전직 교관 · 촌장 · 성문 경비병) ──
+     * Step 6 — NPC 목록은 config.js의 NPCS에서 지역별로 옵니다.
+     * 그림은 textures.js의 코드 픽셀(makeNpcTexture)이고, 머리 위에는 퀘스트 표시(! · ? · 회색 ?)를 답니다. */
+    createNpcs() {
+      this.npcs = [];
+      this.npcNear = false;
+      this.nearNpc = null;
+      const list = (typeof npcsForMap === 'function') ? npcsForMap(this.region.key) : [];
+      for (const cfg of list) {
+        const s = this.view.center(cfg.x, cfg.y);
+        const key = makeNpcTexture(this, cfg.look);
+
+        const shadow = this.add.image(s.x, s.y - 2, this.shadowKey)
+          .setScale(1.0, 0.8)
+          .setDepth(s.y - 1);
+        const sp = this.add.sprite(s.x, s.y, key)
+          .setOrigin(0.5, 1)
+          .setScale(1)
+          .setDepth(s.y);
+        const label = this.add.text(s.x, s.y - 58, cfg.name, {
+          fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
+          fontSize: '13px',
+          color: '#ffe9a8',
+          stroke: '#241a08',
+          strokeThickness: 4
+        }).setOrigin(0.5, 1).setDepth(s.y + 0.5);
+        const mark = this.add.text(s.x, s.y - 80, '', {
+          fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
+          fontSize: '20px',
+          fontStyle: 'bold',
+          color: '#ffe9a8',
+          stroke: '#241a08',
+          strokeThickness: 5
+        }).setOrigin(0.5, 1).setDepth(s.y + 0.6).setAlpha(0);
+
+        this.npcs.push({
+          def: cfg, sp, shadow, label, mark,
+          x: s.x, y: s.y, tileX: cfg.x, tileY: cfg.y, markKind: null
+        });
+      }
+      // 이전 코드와의 호환 — 교관 한 명은 this.npc로도 잡힐 수 있게
+      this.npc = this.npcs.find((n) => n.def.kind === 'instructor') || this.npcs[0] || null;
+    }
+
+    /**
+     * 퀘스트 표시 — ! 수락 가능 · ? 완료 가능 · 회색 ? 진행 중 (서버가 준 표시 그대로)
+     */
+    setQuestMarks(marks) {
+      if (!this.npcs) return;
+      for (const n of this.npcs) {
+        const kind = (marks && marks[n.def.id]) || null;
+        if (n.markKind === kind) continue;
+        n.markKind = kind;
+        const text = QUEST_MARK[kind] || '';
+        n.mark.setText(text);
+        n.mark.setColor(kind === 'progress' ? '#a8b3a5' : '#ffe9a8');
+        n.mark.setAlpha(text ? (kind === 'progress' ? 0.85 : 1) : 0);
+
+        this.tweens.killTweensOf(n.mark);
+        n.mark.setY(n.y - 80);
+        if (text && kind !== 'progress') {
+          this.tweens.add({
+            targets: n.mark,
+            y: n.y - 86,
+            duration: 950,
+            yoyo: true,
+            repeat: -1,
+            ease: 'Sine.easeInOut'
+          });
+        }
+      }
+    }
+
+    /** 가장 가까운 NPC와 말 걸 수 있는 거리인지 확인해 화면 아래 버튼을 띄웁니다. */
+    updateNpcPrompt() {
+      if (!this.npcs || !this.npcs.length || !this.me) return;
+      let best = null;
+      let bestD = Infinity;
+      for (const n of this.npcs) {
+        const d = Math.hypot(this.me.x - n.tileX, this.me.y - n.tileY);
+        if (d < bestD) { bestD = d; best = n; }
+      }
+      const near = !!best && bestD < B.npcTalkRange && !this.inBattle && !this.locked && !net.jobOpen && !net.dialogOpen;
+      const npcId = near && best ? best.def.id : null;
+      const changed = (this.nearNpcId || null) !== npcId;
+      if (near === this.npcNear && !changed) return;
+
+      this.npcNear = near;
+      this.nearNpcId = npcId;
+      this.nearNpc = near ? best : null;
+      if (el.npcPrompt) el.npcPrompt.classList.toggle('hidden', !near);
+      if (near && el.npcTalk) {
+        const icon = best.def.kind === 'instructor' ? '🗡' : (best.def.kind === 'story' ? '📜' : '💬');
+        el.npcTalk.textContent = icon + ' ' + best.def.name + '에게 말 걸기';
+      }
+    }
+
+    /* ── 몬스터 구름 ── */
+    createClouds() {
+      this.cloudTextures = makeCloudTextures(this);
+      for (const def of MONSTER_CLOUDS) {
+        if ((def.map || DEFAULT_MAP) !== this.region.key) continue;   // Step 5 — 이 지역 구름만
+        const root = this.add.container(0, 0);
+        // Step 7 — 훈련장 허수아비는 구름이 아니라 땅에 서 있는 소품입니다(look: 'dummy').
+        const isProp = def.look === 'dummy';
+        const shadow = this.add.image(0, 6, this.shadowKey)
+          .setScale(isProp ? 1.9 : 1.7, isProp ? 1.0 : 1.0)
+          .setAlpha(isProp ? 0.34 : 0.4);
+        const texKey = isProp
+          ? makeDummyTexture(this)
+          : (this.cloudLookTexture(def.look) || this.cloudTextures[def.element] || this.cloudTextures.earth);
+        const body = this.add.image(0, 0, texKey)
+          .setOrigin(0.5, isProp ? 1 : 0.89)
+          .setScale(isProp ? 1.15 : 1)
+          .setAlpha(1);
+        // Step 9 — 늪기운·서리빛(그림에 곱하는 색)
+        if (def.tint != null) body.setTint(def.tint);
+        root.add([shadow, body]);
+        const v = {
+          def,
+          root,
+          body,
+          shadow,
+          isProp,
+          alive: true,
+          x: def.x,
+          y: def.y,
+          bob: Math.random() * Math.PI * 2
+        };
+        this.clouds.set(def.id, v);
+      }
+    }
+
+    /** 구름 하나의 그림 키 — look(시트 그림 이름)이 있으면 그 그림 */
+    cloudLookTexture(look) {
+      if (!look || look === 'dummy' || typeof makeCloudLookTexture !== 'function') return null;
+      return makeCloudLookTexture(this, look);
+    }
+
+    applyCloudStates(states) {
+      if (!Array.isArray(states)) return;
+      for (const s of states) {
+        const v = this.clouds.get(s.id);
+        if (!v) continue;
+        const wasAlive = v.alive;
+        v.alive = s.alive !== false;
+        v.root.setVisible(v.alive);
+        if (!wasAlive && v.alive) {
+          v.body.setAlpha(0);
+          this.tweens.add({ targets: v.body, alpha: 1, duration: 700 });
+        }
+      }
+      this.refreshCloudState();
+    }
+
+    refreshCloudState() {
+      this.cloudState = Array.from(this.clouds.values()).map((v) => ({
+        id: v.def.id,
+        name: v.def.name,
+        element: v.def.element,
+        x: v.x,
+        y: v.y,
+        r: v.def.r,
+        alive: v.alive
+      }));
+    }
+    updateClouds(dt) {
+      const t = serverNow();
+      for (const v of this.clouds.values()) {
+        const pos = cloudPosAt(v.def, t);
+        v.x = pos.x;
+        v.y = pos.y;
+        v.bob += dt;
+        const s = this.view.center(pos.x, pos.y);
+        const bobY = Math.sin(v.bob * 0.85) * 3.5;
+        if (v.isProp) {
+          // 땅에 박혀 있는 소품은 흔들리지 않습니다.
+          v.shadow.setPosition(s.x, s.y + 1);
+          v.shadow.setDepth(s.y - 1);
+          v.body.setPosition(s.x, s.y + 3);
+          v.body.setDepth(s.y + 3);
+          continue;
+        }
+        v.shadow.setPosition(s.x, s.y + 4);
+        v.shadow.setDepth(8990);
+        v.body.setPosition(s.x, s.y + 2 + bobY * 0.4);
+        v.body.setDepth(9000 + Math.round(s.y));
+        v.body.setAlpha(1);
+      }
+      this.cloudTick = (this.cloudTick + 1) % 6;
+      if (this.cloudTick === 0) this.refreshCloudState();
+    }
+
+    /** 접촉 판정 — 서버가 같은 식으로 위치를 계산해 한 번 더 검증합니다. */
+    checkCloudContact() {
+      if (!this.me || this.inBattle) return;
+      const now = serverNow();
+
+      // 구름에서 충분히 벗어났다가 다시 들어와야 재진입 (전투 직후 반복 방지).
+      // 진입 요청이 서버에서 거절되면 1.5초 뒤 다시 시도합니다.
+      for (const v of this.clouds.values()) {
+        if (this.cloudArmed[v.def.id]) continue;
+        const d = Math.hypot(this.me.x - v.x, this.me.y - v.y);
+        const waited = now - (this.cloudAttempt[v.def.id] || 0);
+        if (d > v.def.r + 1.0 || waited > 1500) this.cloudArmed[v.def.id] = true;
+      }
+
+      if (now < this.battleBlockUntil) return;
+
+      for (const v of this.clouds.values()) {
+        if (!v.alive) continue;
+        if (!this.cloudArmed[v.def.id]) continue;
+        if (now < (net.cooldowns[v.def.id] || 0)) continue;
+        const d = Math.hypot(this.me.x - v.x, this.me.y - v.y);
+        if (d < v.def.r + 0.32) {
+          this.cloudArmed[v.def.id] = false;
+          this.cloudAttempt[v.def.id] = now;
+          this.battleBlockUntil = now + 800;
+          if (net.socket && net.socket.connected && net.joined) {
+            net.socket.emit('battle:start', { cloudId: v.def.id });
+          }
+          return;
+        }
+      }
+    }
+
+    enterBattle(d) {
+      this.inBattle = true;
+      this.setLocked(true);
+      this.joy.active = false;
+      this.joy.vx = 0;
+      this.joy.vy = 0;
+      if (el.npcPrompt) el.npcPrompt.classList.add('hidden');
+      if (el.relicPrompt) el.relicPrompt.classList.add('hidden');
+      this.npcNear = false;
+      this.nearNpc = null;
+      this.nearNpcId = null;
+      closeDialog();
+      this.scene.launch('battle', {
+        monsterName: d.monsterName,
+        monsterElement: d.monsterElement || null,
+        look: d.look || null,
+        element: (d.you && d.you.element) || net.element,
+        variant: d.variant || 0,
+        youName: (d.you && d.you.name) || net.nickname,
+        level: (d.you && d.you.level) || net.level || 1,
+        hp: d.you ? d.you.hp : B.playerHp,
+        maxHp: d.you ? d.you.maxHp : net.maxHp || B.playerHp,
+        monsterMaxHp: d.monsterMaxHp || B.monsterHp
+      });
+      this.scene.pause(this.scene.key);
+    }
+
+    exitBattle() {
+      this.inBattle = false;
+      this.battleBlockUntil = serverNow() + 600;
+      this.scene.stop('battle');
+      this.scene.resume(this.scene.key);
+      this.cameras.main.fadeIn(220, 8, 12, 10);
+      this.setLocked(false);
+      this.lastSent = { x: -1, y: -1, f: 1 };
+      if (this.me) this.cameras.main.startFollow(this.me.sp, true, 0.18, 0.18, 0, 26);
+    }
+
+    /* ── 플레이어 스프라이트 (성별에 맞는 16×24 픽셀 캐릭터) ── */
+    createPlayerVisual(p) {
+      const gender = p.gender === 'female' ? 'female' : 'male';
+      const palIdx = hashStr(p.nickname) % CHAR_PALETTES.length;
+      const tex = makeCharTextures(this, palIdx, gender);
+      const s = this.view.center(p.x, p.y);
+
+      const shadow = this.add.image(s.x, s.y - 2, this.shadowKey)
+        .setScale(1.1, 0.85)
+        .setDepth(s.y - 1);
+
+      const sp = this.add.sprite(s.x, s.y, tex.idle)
+        .setOrigin(0.5, 1)
+        .setScale(1)
+        .setDepth(s.y);
+
+      const label = this.add.text(s.x, s.y - 56, p.nickname, {
+        fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
+        fontSize: '14px',
+        color: '#f6eed6',
+        stroke: '#151109',
+        strokeThickness: 4
+      }).setOrigin(0.5, 1).setDepth(s.y + 0.5);
+
+      if (p.facing < 0) sp.setFlipX(true);
+      this.updateCount();
+
+      const elBadge = this.makeElementBadge(p.element);
+      if (elBadge) elBadge.setPosition(s.x + label.width / 2 + 3, s.y - 56).setDepth(s.y + 0.55);
+
+      return {
+        tex, sp, shadow, label, elBadge,
+        element: p.element || null,
+        sx: s.x, sy: s.y, tx: s.x, ty: s.y, inBattle: false, badge: null
+      };
+    }
+
+    /** 닉네임 옆에 붙는 오러 뱃지 (불=주황 · 물=파랑 · 대지=황토 · 바람=초록) */
+    makeElementBadge(element) {
+      const def = element ? ELEMENTS[element] : null;
+      if (!def) return null;
+      return this.add.text(0, 0, def.name, {
+        fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: def.badge,
+        padding: { x: 5, y: 2 }
+      }).setOrigin(0, 1).setAlpha(0.97);
+    }
+
+    /** 내 오러 / 다른 접속자의 오러를 필드 뱃지에 반영합니다. */
+    setPlayerElement(id, element) {
+      const v = id === net.id ? this.me : this.remotes.get(id);
+      if (!v) return;
+      v.element = element || null;
+      if (v.elBadge) {
+        v.elBadge.destroy();
+        v.elBadge = null;
+      }
+      const badge = this.makeElementBadge(v.element);
+      if (badge) {
+        v.elBadge = badge;
+        this.placeVisual(v, v.sx, v.sy);
+      }
+    }
+
+    setMyElement(element) {
+      this.setPlayerElement(net.id, element);
+    }
+
+    placeVisual(v, x, y) {
+      v.sp.setPosition(x, y);
+      v.shadow.setPosition(x, y - 2);
+      v.label.setPosition(x, y - 56);
+      v.sp.setDepth(y);
+      v.shadow.setDepth(y - 1);
+      v.label.setDepth(y + 0.5);
+      if (v.elBadge) v.elBadge.setPosition(x + v.label.width / 2 + 3, y - 56).setDepth(y + 0.55);
+      if (v.badge) v.badge.setPosition(x - 2, y - 80).setDepth(y + 0.6);
+    }
+
+    setPlayerInBattle(id, flag) {
+      if (id === net.id) {
+        if (this.me) this.me.inBattle = flag;
+        return;
+      }
+      const v = this.remotes.get(id);
+      if (!v) return;
+      if (v.inBattle === flag) return;
+      v.inBattle = flag;
+      if (flag) {
+        if (!v.badge) {
+          v.badge = this.add.text(v.sx - 2, v.sy - 74, '⚔', {
+            fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
+            fontSize: '18px',
+            color: '#ffd98a',
+            stroke: '#241a08',
+            strokeThickness: 4
+          }).setOrigin(0.5, 1).setDepth(v.sy + 0.6);
+          this.tweens.add({ targets: v.badge, scale: { from: 0.6, to: 1 }, duration: 180 });
+        }
+      } else if (v.badge) {
+        v.badge.destroy();
+        v.badge = null;
+      }
+    }
+
+    /* ── 접속/퇴장 ── */
+    onWelcome(d) {
+      this.clearRemotes();
+      if (this.me) {
+        this.me.sp.destroy();
+        this.me.shadow.destroy();
+        this.me.label.destroy();
+        if (this.me.badge) this.me.badge.destroy();
+        if (this.me.elBadge) this.me.elBadge.destroy();
+        this.me = null;
+      }
+
+      this.me = this.createPlayerVisual({
+        id: d.id,
+        nickname: d.nickname || net.nickname,
+        gender: d.gender || (d.you && d.you.gender) || net.gender,
+        element: (d.you && d.you.element) || null,
+        x: d.you.x,
+        y: d.you.y,
+        facing: d.you.facing || 1
+      });
+      this.me.x = d.you.x;
+      this.me.y = d.you.y;
+      this.me.facing = d.you.facing || 1;
+
+      this.cameras.main.startFollow(this.me.sp, true, 0.18, 0.18, 0, 26);
+      this.cameras.main.setRoundPixels(true);
+      this.locked = false;
+      this.lastSent = { x: -1, y: -1, f: 1 };
+      this.cloudArmed = {};
+      this.cloudAttempt = {};
+      this.battleBlockUntil = 0;
+      this.npcNear = false;
+      this.nearNpc = null;
+      this.nearNpcId = null;
+      if (el.npcPrompt) el.npcPrompt.classList.add('hidden');
+      this.nearRelicId = null;
+      this.relicPromptShown = false;
+      this.nearRelic = null;
+      if (el.relicPrompt) el.relicPrompt.classList.add('hidden');
+
+      // 성문 위에 서서 막 들어왔다면, 한 번 벗어나야 다시 넘어가지 않습니다.
+      this.portalArmed = {};
+      this.portalBlockUntil = serverNow() + B.mapEnterCooldownMs;
+      this.portalNear = null;
+      if (el.portalPrompt) el.portalPrompt.classList.add('hidden');
+
+      // 이 지역 NPC의 퀘스트 표시(! · ? · 회색 ?)를 서버가 준 대로 다시 그립니다.
+      if (d.quests) {
+        applyQuests(d.quests);
+      } else if (net.quests && net.quests.marks) {
+        this.setQuestMarks(net.quests.marks);
+      }
+
+      (d.players || []).forEach((p) => this.addRemote(p));
+      this.updateCount();
+    }
+
+    addRemote(p) {
+      if (!p || p.id === net.id) return;
+      if (this.remotes.has(p.id)) this.removeRemote(p.id);
+      const v = this.createPlayerVisual(p);
+      v.id = p.id;
+      v.nickname = p.nickname;
+      this.remotes.set(p.id, v);
+      if (p.inBattle) this.setPlayerInBattle(p.id, true);
+      this.updateCount();
+    }
+
+    moveRemote(d) {
+      const v = this.remotes.get(d.id);
+      if (!v) return;
+      const s = this.view.center(d.x, d.y);
+      v.tx = s.x;
+      v.ty = s.y;
+      v.facing = d.f;
+      v.sp.setFlipX(d.f < 0);
+      if (Math.hypot(v.sx - v.tx, v.sy - v.ty) > 260) {
+        v.sx = v.tx;
+        v.sy = v.ty;
+      }
+    }
+
+    removeRemote(id) {
+      const v = this.remotes.get(id);
+      if (!v) return;
+      v.sp.destroy();
+      v.shadow.destroy();
+      v.label.destroy();
+      if (v.badge) v.badge.destroy();
+      if (v.elBadge) v.elBadge.destroy();
+      this.remotes.delete(id);
+      this.updateCount();
+    }
+
+    clearRemotes() {
+      for (const id of Array.from(this.remotes.keys())) this.removeRemote(id);
+    }
+
+    updateCount() {
+      const n = this.remotes.size + (this.me ? 1 : 0);
+      if (el.count) el.count.textContent = this.region.name + ' · 접속 ' + n + '명';
+    }
+
+    /* ── 성문(포탈) — 가까이 가면 저쪽 지역으로 넘어갑니다 (Step 5) ── */
+    updatePortals() {
+      const portalList = this.region.portals || [];
+      if (!portalList.length || !this.me || this.inBattle || this.locked) {
+        if (this.portalNear) {
+          this.portalNear = null;
+          if (el.portalPrompt) el.portalPrompt.classList.add('hidden');
+        }
+        return;
+      }
+      const now = serverNow();
+      let near = null;
+      for (const pt of portalList) {
+        const d = Math.hypot(this.me.x - pt.x, this.me.y - pt.y);
+        // 성문이 보이는 범위(안내 버튼)
+        if (d <= 3.6 && !near) near = pt;
+        // 성문을 지나온 직후에는 그 자리에서 되돌아가지 않도록, 한 번 벗어나야 다시 열립니다.
+        if (d > pt.r + 0.8) {
+          this.portalArmed[pt.id] = true;
+          continue;
+        }
+        if (!this.portalArmed[pt.id]) continue;
+        if (now < (this.portalBlockUntil || 0)) continue;
+        if (d > pt.r) continue;
+        this.portalArmed[pt.id] = false;
+        this.portalBlockUntil = now + 1500;
+        this.enterPortal(pt);
+        return;
+      }
+      if ((near && near.id) !== (this.portalNear && this.portalNear.id)) {
+        this.portalNear = near;
+        if (el.portalPrompt) {
+          el.portalPrompt.classList.toggle('hidden', !near);
+          if (near && el.portalLabel) el.portalLabel.textContent = withRo(near.label) + ' →';
+        }
+      }
+    }
+
+    enterPortal(pt) {
+      if (!net.socket || !net.socket.connected || !net.joined) return;
+      if (this.portalNear && el.portalPrompt) el.portalPrompt.classList.add('hidden');
+      this.send(true);                       // 서버가 보는 내 위치를 먼저 맞춰 둡니다
+      net.socket.emit('map:enter', { to: pt.to });
+    }
+
+    setLocked(v) {
+      this.locked = v;
+      if (v) {
+        this.joy.active = false;
+        this.joy.vx = 0;
+        this.joy.vy = 0;
+      }
+    }
+
+    /* ── 입력 ── */
+    bindInput() {
+      const kb = this.input.keyboard;
+      this.keys = kb.addKeys({
+        up: Phaser.Input.Keyboard.KeyCodes.UP,
+        down: Phaser.Input.Keyboard.KeyCodes.DOWN,
+        left: Phaser.Input.Keyboard.KeyCodes.LEFT,
+        right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+        w: Phaser.Input.Keyboard.KeyCodes.W,
+        a: Phaser.Input.Keyboard.KeyCodes.A,
+        s: Phaser.Input.Keyboard.KeyCodes.S,
+        d: Phaser.Input.Keyboard.KeyCodes.D
+      });
+
+      // 교관 앞에서는 E 키로도 말을 걸 수 있습니다. (NPC 대화 → '오러 고르기')
+      kb.on('keydown-E', () => {
+        if (this.inBattle || this.inputLocked()) return;
+        if (this.nearNpc) talkToNpc(this.nearNpc.def.id);
+        else if (this.npcNear) talkToNpc(this.npcs[0].def.id);
+      });
+
+      this.input.on('pointerdown', (p) => {
+        if (!this.me || this.locked || this.inBattle || p.button === 2) return;
+
+        // NPC를 직접 눌러도 말을 걸 수 있습니다(가까이 있으면 대화, 멀면 안내).
+        if (this.npcs && this.npcs.length && this.me) {
+          const wp = this.cameras.main.getWorldPoint(p.x, p.y);
+          for (const n of this.npcs) {
+            if (!n.sp.getBounds().contains(wp.x, wp.y)) continue;
+            const d = Math.hypot(this.me.x - n.tileX, this.me.y - n.tileY);
+            if (d < B.npcTalkRange + 0.8) talkToNpc(n.def.id);
+            else ui.log(n.def.name + '에게 더 가까이 가서 말을 걸어 보자.', 'system');
+            return;
+          }
+        }
+
+        // Step 7 — 폐허의 벽화를 직접 눌려도 조사합니다.
+        if (this.relics && this.relics.length && this.me) {
+          const rp = this.cameras.main.getWorldPoint(p.x, p.y);
+          for (const r of this.relics) {
+            if (!r.sp.getBounds().contains(rp.x, rp.y)) continue;
+            const rd = Math.hypot(this.me.x - r.def.x, this.me.y - r.def.y);
+            if (rd < r.def.r + 1.1) inspectRelic(r.def.id);
+            else ui.log(r.def.name + '에 더 가까이 가서 조사해 보자.', 'system');
+            return;
+          }
+        }
+
+        this.joy.active = true;
+        this.joy.pointerId = p.id;
+        this.joy.ox = p.x;
+        this.joy.oy = p.y;
+        this.joy.vx = 0;
+        this.joy.vy = 0;
+      });
+
+      this.input.on('pointermove', (p) => {
+        if (!this.joy.active || p.id !== this.joy.pointerId) return;
+        this.applyJoy(p.x, p.y);
+      });
+
+      const endJoy = (p) => {
+        if (!this.joy.active) return;
+        if (p && p.id !== undefined && p.id !== this.joy.pointerId) return;
+        this.joy.active = false;
+        this.joy.pointerId = null;
+        this.joy.vx = 0;
+        this.joy.vy = 0;
+      };
+      this.input.on('pointerup', endJoy);
+      this.input.on('pointerupoutside', endJoy);
+      this.input.on('gameout', endJoy);
+    }
+
+    applyJoy(x, y) {
+      const dx = x - this.joy.ox;
+      const dy = y - this.joy.oy;
+      const len = Math.hypot(dx, dy);
+      const max = 52;
+      if (len < 1) {
+        this.joy.vx = 0;
+        this.joy.vy = 0;
+        return;
+      }
+      const m = Math.min(len, max) / max;
+      this.joy.vx = (dx / len) * m;
+      this.joy.vy = (dy / len) * m;
+    }
+
+    createJoystick() {
+      // 조이스틱은 카메라 줌의 영향을 받지 않도록 DOM으로 그립니다 (index.html의 #joy)
+      this.joyEl = document.getElementById('joy');
+      this.joyKnob = document.getElementById('joy-knob');
+    }
+
+    drawJoystick() {
+      const el = this.joyEl;
+      if (!el) return;
+      if (!this.joy.active) {
+        if (el.style.display !== 'none') el.style.display = 'none';
+        return;
+      }
+      el.style.display = 'block';
+      el.style.left = this.joy.ox + 'px';
+      el.style.top = this.joy.oy + 'px';
+      this.joyKnob.style.transform = 'translate(' + (this.joy.vx * 38).toFixed(1) + 'px,' + (this.joy.vy * 38).toFixed(1) + 'px)';
+    }
+
+    inputLocked() {
+      const a = document.activeElement;
+      return !!(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'));
+    }
+
+    /* ── 매 프레임 ── */
+    update(time, delta) {
+      const dt = Math.min(delta, 60) / 1000;
+
+      this.updateClouds(dt);
+      this.updateAmbience(dt);
+
+      if (this.inBattle) {
+        this.drawJoystick();
+        return;
+      }
+
+      if (this.me && !this.locked) this.step(dt);
+      this.updateRemotes(dt);
+      this.updateNpcPrompt();
+      this.updateRelics();
+      this.updatePortals();
+      this.checkCloudContact();
+      this.drawJoystick();
+    }
+
+    step(dt) {
+      let ix = 0;
+      let iy = 0;
+
+      if (!this.inputLocked()) {
+        const k = this.keys;
+        if (k.left.isDown || k.a.isDown) ix -= 1;
+        if (k.right.isDown || k.d.isDown) ix += 1;
+        if (k.up.isDown || k.w.isDown) iy -= 1;
+        if (k.down.isDown || k.s.isDown) iy += 1;
+      }
+
+      if (this.joy.active && Math.hypot(this.joy.vx, this.joy.vy) > 0.16) {
+        ix = this.joy.vx;
+        iy = this.joy.vy;
+      }
+
+      let len = Math.hypot(ix, iy);
+      if (len > 1) {
+        ix /= len;
+        iy /= len;
+        len = 1;
+      }
+
+      const moving = len > 0.08;
+      const me = this.me;
+
+      if (moving) {
+        const svx = ix * SPEED;
+        const svy = iy * SPEED;
+        const dtx = ((svx / this.view.A) + (svy / this.view.B)) * 0.5 * dt;
+        const dty = ((svy / this.view.B) - (svx / this.view.A)) * 0.5 * dt;
+
+        if (isWalkable(this.world, me.x + dtx, me.y)) me.x += dtx;
+        if (isWalkable(this.world, me.x, me.y + dty)) me.y += dty;
+
+        const sdx = dtx - dty;
+        if (Math.abs(sdx) > 1e-6) me.facing = sdx > 0 ? 1 : -1;
+
+        const s = this.view.center(me.x, me.y);
+        me.sx = s.x;
+        me.sy = s.y;
+        this.placeVisual(me, s.x, s.y);
+        me.sp.setFlipX(me.facing < 0);
+
+        this.animT += dt;
+        me.sp.setTexture(this.heroTexFor(me.tex, ix, iy, true, Math.floor(this.animT / 0.17)));
+      } else {
+        if (this.moving) me.sp.setTexture(this.heroTexFor(me.tex, 0, 1, false, 0));
+        // Step 8b — 서 있을 때의 숨쉬기: 몸이 1픽셀 오르내리고 그림자가 따라 줄어듭니다.
+        const breath = Math.sin(this.time.now / 560) * 1.1;
+        me.sp.y = me.sy + breath;
+        me.shadow.setScale(1.1, 0.85 - breath * 0.02);
+      }
+
+      if (this.moving !== moving) {
+        this.moving = moving;
+        if (!moving) this.send(true);
+      }
+
+      this.sendT += dt;
+      if (moving && this.sendT >= SEND_INTERVAL) this.send(false);
+    }
+
+    send(force) {
+      if (!net.socket || !net.socket.connected || !net.joined || !this.me || this.inBattle) return;
+      const me = this.me;
+      const moved = Math.abs(me.x - this.lastSent.x) > 0.01 || Math.abs(me.y - this.lastSent.y) > 0.01;
+      const turned = me.facing !== this.lastSent.f;
+      if (!moved && !turned && !force) return;
+      this.sendT = 0;
+      this.lastSent = { x: me.x, y: me.y, f: me.facing };
+      net.socket.emit('move', {
+        x: Math.round(me.x * 100) / 100,
+        y: Math.round(me.y * 100) / 100,
+        f: me.facing
+      });
+    }
+
+    /**
+     * Step 8c — 이동 방향에 맞는 캐릭터 그림(앞·뒤·옆).
+     * 시트 그림이 없으면 예전처럼 대기/걷기 두 프레임만 돌립니다.
+     */
+    heroTexFor(tex, dx, dy, walking, phase) {
+      if (!tex) return null;
+      if (!tex.sheet) {
+        return walking && phase % 2 === 1 ? tex.step : tex.idle;
+      }
+      const vertical = Math.abs(dy) > Math.abs(dx) + 1e-6;
+      if (vertical && dy < 0 && tex.back) return tex.back;
+      if (!vertical && tex.side) return tex.side;
+      return walking && phase % 2 === 1 && tex.step ? tex.step : tex.idle;
+    }
+
+    updateRemotes(dt) {
+      const k = Math.min(1, dt * 12);
+      for (const v of this.remotes.values()) {
+        v.sx += (v.tx - v.sx) * k;
+        v.sy += (v.ty - v.sy) * k;
+        this.placeVisual(v, v.sx, v.sy);
+        const dist = Math.hypot(v.tx - v.sx, v.ty - v.sy);
+        if (dist > 1.5) {
+          v.sp.setTexture(this.heroTexFor(v.tex, v.tx - v.sx, v.ty - v.sy, true, Math.floor(this.time.now / 170)));
+          v.shadow.setScale(1.1, 0.85);
+        } else {
+          const idleKey = this.heroTexFor(v.tex, 0, 1, false, 0);
+          if (v.sp.texture.key !== idleKey) v.sp.setTexture(idleKey);
+          // Step 8b — 다른 사람도 서 있을 때 천천히 숨쉬는 것처럼 보입니다.
+          const breath = Math.sin(this.time.now / 560 + v.sx * 0.013) * 1.0;
+          v.sp.y = v.sy + breath;
+          v.shadow.setScale(1.1, 0.85 - breath * 0.02);
+        }
+      }
+    }
+
+    applyZoom() {
+      const w = this.scale.width;
+      const h = this.scale.height;
+      let z = Phaser.Math.Clamp(Math.min(w, h) / 620, 0.75, 1.25);
+      z = Math.round(z * 4) / 4;
+      this.cameras.main.setZoom(z);
+      if (this.veil) this.veil.setSize(w, h);
+    }
+  };
+  }
+
+  /* ─────────────────────── 전투 씬 ─────────────────────── */
+
+  class BattleScene extends Phaser.Scene {
+    constructor() {
+      super({ key: 'battle', active: false });
+    }
+
+    /* Step 8c — 전투 씬도 시트 PNG를 먼저 올립니다 */
+    preload() {
+      if (typeof preloadSheetArt === 'function') preloadSheetArt(this);
+    }
+
+    create(data) {
+      this.launchData = data || {};
+      this.build();
+      this.layout();
+      this.setHp(
+        (data && data.hp) || B.playerHp,
+        (data && data.maxHp) || B.playerHp,
+        (data && data.monsterMaxHp) || B.monsterHp,
+        (data && data.monsterMaxHp) || B.monsterHp
+      );
+      this.cameras.main.fadeIn(220, 8, 12, 10);
+      net.battleScene = this;
+      battleUI.relayout();   // 이미 게이지가 차 있던 경우(재접속 등)를 위한 재배치
+
+      this.onResize = () => this.layout();
+      this.scale.on('resize', this.onResize);
+      this.events.once('shutdown', () => {
+        this.scale.off('resize', this.onResize);
+        if (net.battleScene === this) net.battleScene = null;
+      });
+    }
+
+    build() {
+      this.bgKey = makeBattleBackground(this);
+      this.shadowKey = makeShadowTexture(this);
+      this.monTex = makeMonsterTextures(this);
+      this.eSlash = makeElementSlashTextures(this);
+      makeSlashTexture(this);
+
+      this.bg = this.add.image(0, 0, this.bgKey).setOrigin(0.5, 0.5).setDepth(-100);
+
+      // Step 9 — 전투 배경도 지역 분위기를 따라갑니다(늪지 보랏빛 · 협곡 열기 · 서리 푸름).
+      const regionVeil = (REGIONS[net.mapId] && REGIONS[net.mapId].world && REGIONS[net.mapId].world.veil) || null;
+      if (regionVeil) {
+        this.regionTint = this.add.rectangle(0, 0, 8, 8, regionVeil.color, Math.min(0.5, regionVeil.alpha * 2.2))
+          .setOrigin(0.5, 0.5)
+          .setDepth(-90);
+      }
+
+      this.meTex = makeCharTextures(this, hashStr(net.nickname || '나') % CHAR_PALETTES.length, net.gender);
+
+      const data = this.launchData || {};
+      // Step 7 — 훈련장 허수아비는 몬스터 그림이 아니라 허수아비 그림으로 세웁니다.
+      // Step 9 — 2막 몬스터는 저마다 다른 시트 그림(look)을 씁니다.
+      const lookArt = (data.look && data.look !== 'dummy' && typeof makeBattleLookTexture === 'function')
+        ? makeBattleLookTexture(this, data.look)
+        : null;
+      const monKey = data.look === 'dummy'
+        ? makeDummyTexture(this)
+        : (lookArt || this.monTex[data.monsterElement] || this.monTex.earth);
+
+      this.meShadow = this.add.image(0, 0, this.shadowKey).setAlpha(0.6);
+      this.meSprite = this.add.sprite(0, 0, this.meTex.idle).setOrigin(0.5, 1);
+      this.monShadow = this.add.image(0, 0, this.shadowKey).setAlpha(0.6);
+      this.monSprite = this.add.sprite(0, 0, monKey).setOrigin(0.5, 1);
+      if (data.tint != null) this.monSprite.setTint(data.tint);
+
+      this.hpBars = this.add.graphics().setDepth(50);
+      this.statusChips = [];
+      this.statusSig = '';
+      this.monStatusList = [];
+      this.playerStatusList = [];
+    }
+
+    // 몬스터가 천천히 떠 있는 연출 (트윈 대신 매 프레임 — 화면 회전·크기 변경과 충돌하지 않게)
+    update(time) {
+      if (!this.monSprite || !this.layoutInfo) return;
+      const bob = Math.sin(time / 620) * 6;
+      this.monSprite.y = this.layoutInfo.monY + bob;
+      this.monSprite.setDepth(this.layoutInfo.monY + bob + 10);
+    }
+
+    layout() {
+      const w = this.scale.width;
+      const h = this.scale.height;
+      const cover = Math.max(w / 480, h / 270) * 1.02;
+      this.bg.setPosition(w / 2, h / 2).setScale(cover);
+      if (this.regionTint) this.regionTint.setPosition(w / 2, h / 2).setSize(w + 8, h + 8);
+
+      const panelH = h <= 470 ? 150 : 186;
+      const groundY = h - panelH - 8;
+      const scale = Phaser.Math.Clamp(Math.min(w, h) / 180, 2.0, 3.4);
+
+      const meX = Math.round(w * 0.31);
+      const monX = Math.round(w * 0.68);
+      const monY = Math.round(groundY - Math.min(40, h * 0.06));
+
+      this.meSprite.setScale(scale * 0.5).setPosition(meX, groundY).setDepth(groundY + 10);
+      this.meShadow.setPosition(meX, groundY - 2).setScale(1.3, 0.9).setDepth(groundY + 9);
+      const monFactor = (this.launchData && this.launchData.look === 'dummy') ? 1.65 : 0.78;
+      this.monSprite.setScale(scale * monFactor).setPosition(monX, monY).setDepth(monY + 10);
+      this.monShadow.setPosition(monX, monY - 2).setScale(2.4, 1.2).setDepth(monY + 9);
+
+      this.layoutInfo = { meX, monX, monY, groundY, scale };
+      this.drawBars();
+      if (this.statusChips) this.renderStatusChips();
+
+      // 열려 있는 커맨드 원형 메뉴도 새 화면 크기에 맞춰 다시 배치
+      battleUI.relayout();
+    }
+
+    /** 커맨드 원형 메뉴를 붙일 내 캐릭터의 화면 좌표 (CSS 픽셀) */
+    ringFrame() {
+      if (!this.meSprite || !this.layoutInfo) return null;
+      const cam = this.cameras.main;
+      const rect = this.game.canvas.getBoundingClientRect();
+      const sw = rect.width / Math.max(1, this.scale.width);
+      const sh = rect.height / Math.max(1, this.scale.height);
+      const x = rect.left + (this.meSprite.x - cam.scrollX) * cam.zoom * sw;
+      const y = rect.top + (this.meSprite.y - cam.scrollY) * cam.zoom * sh;
+      return {
+        x,
+        feetY: y,
+        w: this.meSprite.displayWidth * cam.zoom * sw,
+        h: this.meSprite.displayHeight * cam.zoom * sh,
+        vw: window.innerWidth,
+        vh: window.innerHeight,
+        panelTop: el.battlePanel ? el.battlePanel.getBoundingClientRect().top : y
+      };
+    }
+
+    drawBars() {
+      if (!this.hpBars || !this.layoutInfo) return;
+      const { meX, monX, monY, scale } = this.layoutInfo;
+      const barW = Math.round(56 * (scale / 2.6));
+      const barH = 6;
+
+      const bar = (cx, y, ratio, color) => {
+        const x = Math.round(cx - barW / 2);
+        this.hpBars.fillStyle(0x0b0f0c, 0.7);
+        this.hpBars.fillRoundedRect(x - 1, y - 1, barW + 2, barH + 2, 3);
+        this.hpBars.fillStyle(color, 1);
+        const ww = Math.max(0, Math.round(barW * Math.max(0, Math.min(1, ratio))));
+        if (ww > 0) this.hpBars.fillRoundedRect(x, y, ww, barH, 3);
+      };
+
+      this.hpBars.clear();
+      bar(meX, this.meSprite.y - this.meSprite.displayHeight - 12, this.hpRatioMe == null ? 1 : this.hpRatioMe, 0x6ec47f);
+      bar(monX, monY - this.monSprite.displayHeight * 0.9 - 14, this.hpRatioMon == null ? 1 : this.hpRatioMon, 0xd4695f);
+    }
+
+    setHp(meHp, meMax, monHp, monMax) {
+      this.hpRatioMe = Math.max(0, Math.min(1, meHp / Math.max(1, meMax)));
+      this.hpRatioMon = Math.max(0, Math.min(1, monHp / Math.max(1, monMax)));
+      this.drawBars();
+    }
+
+    /* ── Step 8b — 타격 연출의 공통 부분 ──
+     * 설정 창의 '타격 이펙트'를 끄면 흔들림·플래시·충격고리만 빠지고
+     * 데미지 숫자·검기 그림은 그대로 보입니다.
+     */
+
+    /** 화면 흔들림 — 설정이 꺼져 있으면 아무 일도 없습니다. */
+    shake(ms, amount) {
+      if (!fxOn()) return;
+      this.cameras.main.shake(ms, amount);
+    }
+
+    /** 맞은 쪽이 잠깐 번쩍입니다. (fill=true면 실루엣 전체가 한 색으로 — 몬스터용) */
+    flashSprite(sp, color, fill) {
+      if (!fxOn() || !sp || !sp.active) return;
+      const c = color == null ? 0xffffff : color;
+      if (fill) sp.setTintFill(c);
+      else sp.setTint(c);
+      this.time.delayedCall(90, () => { if (sp.active) sp.clearTint(); });
+    }
+
+    /** 충돌 지점에서 퍼지는 충격 고리 (픽셀 느낌의 굵은 선) */
+    impactRing(element, x, y, scale) {
+      if (!fxOn()) return;
+      const el = element ? (ELEMENTS[element] || ELEMENTS.earth) : null;
+      const color = Phaser.Display.Color.HexStringToColor(el ? el.light : '#fff6cf').color;
+      const g = this.add.circle(x, y, 20, 0xffffff, 0)
+        .setStrokeStyle(7, color, 0.9)
+        .setDepth(651)
+        .setScale(0.6 * (scale || 1));
+      this.tweens.add({
+        targets: g,
+        scale: 2.6 * (scale || 1),
+        alpha: 0,
+        duration: 330,
+        ease: 'Cubic.easeOut',
+        onComplete: () => g.destroy()
+      });
+    }
+
+    /** 화면 전체를 오러 색으로 살짝 물들이는 피격 플래시 */
+    flashScreen(element, ms) {
+      if (!fxOn()) return;
+      const el = element ? (ELEMENTS[element] || ELEMENTS.earth) : null;
+      const c = Phaser.Display.Color.HexStringToColor(el ? el.light : '#fff6cf');
+      this.cameras.main.flash(ms || 120, c.red, c.green, c.blue, true);
+    }
+
+    damageNumber(x, y, value, color) {
+      const t = this.add.text(x, y, String(value), {
+        fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
+        fontSize: '30px',
+        fontStyle: 'bold',
+        color: color || '#ffe08a',
+        stroke: '#1a1206',
+        strokeThickness: 6
+      }).setOrigin(0.5, 1).setDepth(200);
+
+      // 위로 떠오르며 1.2초쯤 머물다 사라집니다 (숫자를 읽을 시간을 줍니다)
+      this.tweens.chain({
+        targets: t,
+        tweens: [
+          { y: y - 26, scale: { from: 1.32, to: 1 }, duration: 240, ease: 'Cubic.easeOut' },
+          { y: y - 58, duration: 1750, ease: 'Sine.easeOut' }
+        ]
+      });
+      this.tweens.add({
+        targets: t,
+        alpha: 0,
+        delay: 1250,
+        duration: 850,
+        onComplete: () => t.destroy()
+      });
+    }
+
+    hitMonster(damage) {
+      const m = this.monSprite;
+      this.flashSprite(m, 0xffffff, true);
+
+      const slash = this.add.image(m.x, m.y - m.displayHeight * 0.55, 'slash')
+        .setScale(1.8)
+        .setDepth(190)
+        .setAngle(-25);
+      this.tweens.add({
+        targets: slash,
+        alpha: { from: 0.95, to: 0 },
+        scale: 2.5,
+        duration: 280,
+        onComplete: () => slash.destroy()
+      });
+
+      this.shake(120, 0.004);
+      this.impactRing(null, m.x, m.y - m.displayHeight * 0.55, 1);
+      this.damageNumber(m.x + 6, m.y - m.displayHeight - 18, '-' + damage);
+    }
+
+    /* ── Step 3 — 오러 검기 연출 ── */
+
+    /** Step 8c — 속성별 원소 폭발(시트 그림) — 불·물·대지·바람 */
+    spawnElementBurst(element, x, y) {
+      const name = { fire: 'fx_fire', water: 'fx_water', earth: 'fx_earth', wind: 'fx_wind' }[element];
+      const key = name ? 'art-' + name : null;
+      if (!key || !this.textures.exists(key)) return null;
+      const img = this.add.image(x, y, key).setDepth(649).setScale(0.6).setAlpha(0);
+      this.tweens.chain({
+        targets: img,
+        tweens: [
+          { alpha: 1, scale: 1.05, duration: 110, ease: 'Quad.easeOut' },
+          { alpha: 0, scale: 1.3, duration: 300, delay: 90, ease: 'Sine.easeOut' }
+        ],
+        onComplete: () => img.destroy()
+      });
+      return img;
+    }
+
+    /** 속성 색 픽셀 검기 초승달을 크게 터뜨립니다. */
+    spawnSlash(element, x, y, scale, angleOffset) {
+      const key = 'eslash-' + element;
+      if (!this.textures.exists(key)) return null;
+      const img = this.add.image(x, y, key)
+        .setDepth(650)
+        .setAngle(-26 + (angleOffset || 0))
+        .setScale(scale * 0.34)
+        .setAlpha(0);
+      this.tweens.chain({
+        targets: img,
+        tweens: [
+          { alpha: 1, scale: scale * 0.62, duration: 100, ease: 'Quad.easeOut' },
+          { alpha: 0, scale: scale * 0.8, duration: 340, delay: 70, ease: 'Sine.easeOut' }
+        ],
+        onComplete: () => img.destroy()
+      });
+      return img;
+    }
+
+    /** 충돌 지점에서 오러 색 픽셀 알갱이가 사방으로 튀는 연출 */
+    impactBurst(element, x, y) {
+      const el = ELEMENTS[element] || ELEMENTS.earth;
+      const colors = [el.color, el.light, el.mid];
+      const count = 26;
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const d = 42 + Math.random() * 62;
+        const size = Math.random() < 0.45 ? 12 : 7;
+        const r = this.add.rectangle(x, y, size, size, Phaser.Display.Color.HexStringToColor(colors[i % 3]).color, 1)
+          .setDepth(652);
+        this.tweens.add({
+          targets: r,
+          x: x + Math.cos(a) * d,
+          y: y + Math.sin(a) * d * 0.78,
+          alpha: 0,
+          scale: 0.35,
+          duration: 320 + Math.random() * 210,
+          ease: 'Cubic.easeOut',
+          onComplete: () => r.destroy()
+        });
+      }
+    }
+
+    floatText(x, y, text, color) {
+      const t = this.add.text(x, y, text, {
+        fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: color || '#ffffff',
+        stroke: '#180f05',
+        strokeThickness: 5
+      }).setOrigin(0.5, 1).setDepth(201);
+      this.tweens.add({
+        targets: t,
+        y: y - 28,
+        alpha: 0,
+        delay: 420,
+        duration: 640,
+        ease: 'Sine.easeOut',
+        onComplete: () => t.destroy()
+      });
+      return t;
+    }
+
+    /** 오러 검기 한 방 — 궤적 → 초승달 → 불티 → 피해 숫자 → 상태이상 뱃지 */
+    skillHit(ev) {
+      if (!this.layoutInfo) return;
+      const info = this.layoutInfo;
+      const el = ELEMENTS[ev.element] || ELEMENTS.earth;
+      const m = this.monSprite;
+      const me = this.meSprite;
+
+      // 1) 내 캐릭터가 몬스터 쪽으로 파고들며 휘두름
+      this.tweens.killTweensOf(me);
+      me.x = info.meX;
+      this.tweens.add({ targets: me, x: info.meX + 48, duration: 110, yoyo: true, ease: 'Quad.easeOut' });
+
+      // 2) 검기 잔상 알갱이가 캐릭터에서 몬스터로 날아감
+      for (let i = 0; i < 10; i++) {
+        const t = i / 9;
+        const x = Phaser.Math.Linear(info.meX + 26, m.x - 14, t);
+        const y = Phaser.Math.Linear(me.y - 46, m.y - m.displayHeight * 0.5, t) - Math.sin(t * Math.PI) * 34;
+        const sq = this.add.rectangle(x, y, 9 + (i % 2) * 4, 9,
+          Phaser.Display.Color.HexStringToColor(el.color).color, 0.9).setDepth(648);
+        this.tweens.add({
+          targets: sq,
+          alpha: 0,
+          scale: 0.5,
+          duration: 300,
+          delay: 30 + i * 22,
+          onComplete: () => sq.destroy()
+        });
+      }
+
+      // 3) 큼직한 오러 색 초승달 — 캐릭터 키보다 크게 두 번, 세 번째는 작게
+      this.spawnSlash(ev.element, m.x - 6, m.y - m.displayHeight * 0.52, 2.8, 0);
+      this.time.delayedCall(95, () => {
+        if (this.monSprite && this.monSprite.active) {
+          this.spawnSlash(ev.element, m.x + 16, m.y - m.displayHeight * 0.4, 2.1, 16);
+        }
+      });
+      this.time.delayedCall(210, () => {
+        if (this.monSprite && this.monSprite.active) {
+          this.spawnSlash(ev.element, m.x - 24, m.y - m.displayHeight * 0.6, 1.5, -18);
+        }
+      });
+
+      // 4) 몬스터 피격 — 흰 번쩍임 + 충격고리 + 오러 색 화면 플래시
+      this.spawnElementBurst(ev.element, m.x + 4, m.y - m.displayHeight * 0.5);
+      this.flashSprite(m, 0xffffff, true);
+      this.impactBurst(ev.element, m.x + 4, m.y - m.displayHeight * 0.55);
+      this.impactRing(ev.element, m.x + 4, m.y - m.displayHeight * 0.55, 1.7);
+      this.flashScreen(ev.element, 130);
+      this.shake(ev.element === 'earth' ? 260 : 190, ev.element === 'earth' ? 0.009 : 0.007);
+
+      // 5) 피해 숫자 + 상성 문구
+      const numColor = ev.relation === 'good' ? '#fff3b8' : (ev.relation === 'weak' ? '#d9d6cc' : el.light);
+      this.damageNumber(m.x + 10, m.y - m.displayHeight - 12, '-' + ev.damage, numColor);
+      if (ev.relation === 'good') this.floatText(m.x, m.y - m.displayHeight - 96, '효과가 좋다!', '#fff0a8');
+      else if (ev.relation === 'weak') this.floatText(m.x, m.y - m.displayHeight - 96, '효과가 별로…', '#cfcfc6');
+
+      // 6) 새로 붙은 상태이상
+      if (ev.status === 'burn') this.floatText(m.x - 72, m.y - m.displayHeight * 0.3, '화상!', '#ff9a5a');
+      else if (ev.status === 'slow') this.floatText(m.x - 72, m.y - m.displayHeight * 0.3, '둔화!', '#9fd8ff');
+      else if (ev.status === 'guard') this.floatText(info.meX, info.groundY - 92, '방어 태세!', el.light);
+      else if (ev.status === 'haste') this.floatText(info.meX, info.groundY - 92, '신속!', el.light);
+    }
+
+    /** 화상 틱 — 몬스터 턴마다 들어가는 추가 피해 */
+    statusTick(ev) {
+      if (!this.layoutInfo) return;
+      const m = this.monSprite;
+      this.flashSprite(m, 0xffb070, true);
+      this.damageNumber(m.x - 30, m.y - m.displayHeight - 4, '-' + ev.damage, '#ff9a5a');
+      this.floatText(m.x - 30, m.y - m.displayHeight - 44, '화상', '#ffb27a');
+      this.impactRing('fire', m.x - 30, m.y - m.displayHeight * 0.45, 0.9);
+      this.shake(90, 0.003);
+    }
+
+    /** 상태이상 뱃지 (몬스터: 화상·둔화 / 나: 방어 태세) */
+    setStatus(monStatus, playerStatus) {
+      const mon = Array.isArray(monStatus) ? monStatus : [];
+      const mine = Array.isArray(playerStatus) ? playerStatus : [];
+      const sig = JSON.stringify(mon) + '|' + JSON.stringify(mine);
+      if (sig === this.statusSig) return;
+      this.statusSig = sig;
+      this.monStatusList = mon;
+      this.playerStatusList = mine;
+      this.renderStatusChips();
+    }
+
+    renderStatusChips() {
+      if (!this.statusChips) return;
+      for (const c of this.statusChips) c.destroy();
+      this.statusChips = [];
+      if (!this.layoutInfo || !this.monSprite) return;
+
+      const info = this.layoutInfo;
+      const add = (list, x, y, colorOf) => {
+        list.forEach((s, i) => {
+          const t = this.add.text(x, y - i * 17, s.label + (s.turns ? ' ' + s.turns : ''), {
+            fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: '#ffffff',
+            backgroundColor: colorOf(s.kind),
+            padding: { x: 4, y: 1 }
+          }).setOrigin(0.5, 1).setDepth(220);
+          this.statusChips.push(t);
+        });
+      };
+
+      add(this.monStatusList, info.monX,
+        info.monY - this.monSprite.displayHeight * 0.9 - 18,
+        (k) => (k === 'burn' ? '#b74d1c' : '#2f6f9c'));
+      add(this.playerStatusList, info.meX,
+        this.meSprite.y - this.meSprite.displayHeight - 26,
+        () => '#7a6a2f');
+    }
+
+    monsterDefeated() {
+      this.tweens.killTweensOf(this.monSprite);
+      this.tweens.add({ targets: [this.monSprite, this.monShadow], alpha: 0.16, duration: 700, ease: 'Sine.easeOut' });
+    }
+
+    playerFallen() {
+      this.tweens.add({ targets: this.meSprite, angle: 16, alpha: 0.55, duration: 500, ease: 'Sine.easeOut' });
+    }
+
+    hitPlayer(damage, guarded) {
+      const p = this.meSprite;
+      this.flashSprite(p, 0xff8080, false);
+      this.shake(150, 0.005);
+      this.impactRing(null, p.x, p.y - p.displayHeight * 0.5, 1.1);
+      this.damageNumber(p.x + 6, p.y - p.displayHeight - 16, '-' + damage, guarded ? '#bfe0a8' : '#ff9b8f');
+      if (guarded) this.floatText(p.x, p.y - p.displayHeight - 52, '막았다', '#bfe0a8');
+    }
+  }
+
+  /* ─────────────────────── 커맨드 버튼 ─────────────────────── */
+
+  function sendAction(action) {
+    if (!net.inBattle || !battleUI.active || !battleUI.ready) return;
+    if (!net.socket || !net.socket.connected) return;
+    battleUI.setReady(false);
+    net.socket.emit('battle:action', { action });
+  }
+
+  /* ─────────────────────── 부트스트랩 ─────────────────────── */
+
+  window.__onSceneReady = function () {
+    window.__sceneReady = true;
+    // 지역을 옮길 때 씬이 다시 만들어져도 접속 중 상태를 덮어쓰지 않습니다.
+    if (!net.joined) ui.setStatus('준비 완료 · 로그인해 주세요', 'ok');
+    if (el.loginBtn && !auth.busy) el.loginBtn.disabled = false;
+  };
+
+  /* 화면 검증용 — 읽기만 하는 상태 조회 (게임 상태를 바꾸지 않습니다) */
+  window.__debugState = function () {
+    const scene = net.scene;
+    return {
+      joined: net.joined,
+      mapId: net.mapId,
+      nickname: net.nickname,
+      gender: net.gender,
+      level: net.level,
+      element: net.element,
+      hp: net.hp,
+      maxHp: net.maxHp,
+      mp: net.mp,
+      maxMp: net.maxMp,
+      exp: net.exp,
+      maxExp: net.maxExp,
+      stats: net.stats || null,
+      me: scene && scene.me ? { x: +scene.me.x.toFixed(2), y: +scene.me.y.toFixed(2) } : null,
+      nearNpcId: scene ? (scene.nearNpcId || null) : null,
+      npcs: scene && scene.npcs ? scene.npcs.map((n) => ({ id: n.def.id, x: n.tileX, y: n.tileY })) : [],
+      clouds: scene && scene.clouds
+        ? Array.from(scene.clouds.values()).map((v) => ({ id: v.def.id, x: +v.x.toFixed(2), y: +v.y.toFixed(2), alive: !!v.alive, prop: !!v.isProp }))
+        : [],
+      dialog: !!(el.npcDialog && !el.npcDialog.classList.contains('hidden')),
+      dialogNpc: dialog.npcId,
+      sheet: net.sheetOpen,
+      jobOpen: !!net.jobOpen,
+      locked: !!(net.scene && net.scene.locked),
+      inBattle: !!net.inBattle,
+      battleReady: !!battleUI.ready,
+      /* Step 8b — 소리·이펙트 설정과 원형 메뉴의 프로그레스 링 상태 */
+      audio: (typeof AU.status === 'function') ? AU.status() : null,
+      cmdRings: cmdRefs.map((r) => ({
+        kind: r.btn.dataset.kind,
+        charge: r.btn.dataset.charge || '',
+        dash: r.ringFill ? r.ringFill.style.strokeDashoffset : '',
+        disabled: !!r.btn.disabled
+      })),
+      skill: { element: activeSkill.element, cd: activeSkill.cd },
+      questActive: net.quests && Array.isArray(net.quests.active) ? net.quests.active.map((q) => q.id) : [],
+      questDone: net.quests && Array.isArray(net.quests.done) ? net.quests.done.map((q) => q.id) : [],
+      story: net.story && net.story.current
+        ? { id: net.story.current.id, progress: net.story.current.progress, count: net.story.current.count }
+        : null
+    };
+  };
+
+  if (!window.Phaser) {
+    if (el.loginBtn) el.loginBtn.disabled = true;
+    ui.setStatus('로드 실패', 'warn');
+    ui.setError('게임 엔진(Phaser)을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.');
+    return;
+  }
+
+  setTimeout(function () {
+    if (!window.__sceneReady) {
+      ui.setStatus('화면 준비가 늦어지는 중', 'warn');
+    }
+  }, 15000);
+
+  initSocket();
+
+  /* ── 로그인 · 회원가입 ── */
+  if (el.loginForm) {
+    el.loginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      doLogin();
+    });
+  }
+  if (el.signupForm) {
+    el.signupForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      doSignup();
+    });
+  }
+  if (el.toSignup) el.toSignup.addEventListener('click', () => switchAuthTab('signup'));
+  if (el.toLogin) el.toLogin.addEventListener('click', () => switchAuthTab('login'));
+
+  /* ── 캐릭터 선택 ── */
+  if (el.charAdd) el.charAdd.addEventListener('click', openCreate);
+  if (el.logoutBtn) el.logoutBtn.addEventListener('click', doLogout);
+  if (el.hudLogout) el.hudLogout.addEventListener('click', doLogout);
+  if (el.hudCharacters) {
+    el.hudCharacters.addEventListener('click', () => {
+      leaveToSelect('캐릭터를 고르세요.');
+    });
+  }
+
+  /* ── 캐릭터 생성 ── */
+  if (el.genderFemale) el.genderFemale.addEventListener('click', () => selectGender('female'));
+  if (el.genderMale) el.genderMale.addEventListener('click', () => selectGender('male'));
+  if (el.charName) {
+    el.charName.addEventListener('input', renderGenderPreviews);
+    el.charName.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        createCharacter();
+      }
+    });
+  }
+  if (el.charCreateBtn) el.charCreateBtn.addEventListener('click', createCharacter);
+  if (el.charCancel) {
+    el.charCancel.addEventListener('click', () => {
+      showScreen('select');
+      renderCharacterSelect();
+      selectMessage('');
+    });
+  }
+
+  renderGenderPreviews();
+  bootstrapAuth();
+
+  el.chatForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = (el.chatInput.value || '').trim();
+    if (!text) return;
+    if (net.socket && net.socket.connected && net.joined) {
+      net.socket.emit('chat', { text });
+      ui.log(net.nickname + ': ' + text, 'chat mine');
+    }
+    el.chatInput.value = '';
+  });
+
+  // 채팅 입력 중에는 화면이 흔들리지 않도록
+  el.chatInput.addEventListener('focus', () => {
+    el.chatForm.classList.add('typing');
+  });
+  el.chatInput.addEventListener('blur', () => {
+    el.chatForm.classList.remove('typing');
+  });
+
+  // 캡처·검증용: 주소에 ?renderer=canvas 를 붙이면 2D 캔버스로 그립니다.
+  // (WebGL 없이도 같은 화면이 나오고, 스크린샷이 안정적입니다)
+  const forceCanvas = /[?&]renderer=canvas\b/.test(window.location.search);
+
+  const config = {
+    type: forceCanvas ? Phaser.CANVAS : Phaser.AUTO,
+    parent: 'game',
+    backgroundColor: '#0b1411',
+    scale: {
+      mode: Phaser.Scale.RESIZE,
+      width: '100%',
+      height: '100%'
+    },
+    render: {
+      pixelArt: true,
+      antialias: false,
+      roundPixels: true,
+      // 화면을 캡처(스크린샷)할 때도 마지막 프레임이 남아 있게 합니다.
+      preserveDrawingBuffer: true
+    },
+    input: {
+      activePointers: 2
+    },
+    // Step 5 — 지역마다 필드 씬을 하나씩. 첫 지역(초보자의 마을)이 먼저 시작됩니다.
+    scene: mapIds.map(createRegionScene).concat([BattleScene])
+  };
+
+  window.__game = new Phaser.Game(config);
+  window.__regionSceneKey = REGIONS[DEFAULT_MAP].sceneKey;
+})();

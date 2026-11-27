@@ -1,0 +1,2846 @@
+'use strict';
+
+/* ------------------------------------------------------------------
+ * 모든 그림을 코드로 만드는 텍스처 팩토리 (외부 이미지 파일 없음)
+ * - 바닥: 맵 전체를 한 장의 픽셀 텍스처로 미리 굽습니다
+ * - 나무/건물/캐릭터: 작은 캔버스에 그린 뒤 픽셀 단위로 확대
+ * ------------------------------------------------------------------ */
+
+const CHAR_PALETTES = [
+  { hair: '#3b2a1e', hairL: '#5b422e', skin: '#e8c39a', tunic: '#3f5d8a', tunicD: '#2e4467', trim: '#c9a24a', pants: '#2f3a4a', boots: '#3a2a1e' },
+  { hair: '#20180f', hairL: '#3a2c1e', skin: '#e6bf95', tunic: '#3f6b47', tunicD: '#2c5034', trim: '#cbb26a', pants: '#33402f', boots: '#33261a' },
+  { hair: '#5a3520', hairL: '#7d4c2e', skin: '#edc8a0', tunic: '#8a3a3a', tunicD: '#682a2a', trim: '#d8b25e', pants: '#3a2e2e', boots: '#2f231b' },
+  { hair: '#c9a24a', hairL: '#e0bd68', skin: '#f0cda6', tunic: '#5d4a86', tunicD: '#443567', trim: '#d9c07a', pants: '#3b3350', boots: '#302820' },
+  { hair: '#2a2a2e', hairL: '#44444c', skin: '#e0b98f', tunic: '#2f7a7a', tunicD: '#1f5c5c', trim: '#cbb26a', pants: '#2c3a3a', boots: '#2a231c' },
+  { hair: '#cfcfd6', hairL: '#ececf2', skin: '#f0cda6', tunic: '#4a4f5a', tunicD: '#383c45', trim: '#c9c2a8', pants: '#33363d', boots: '#2a2723' }
+];
+
+function paletteForName(name) {
+  return CHAR_PALETTES[hashStr(String(name || '')) % CHAR_PALETTES.length];
+}
+
+function canvasTexture(scene, key, w, h, draw) {
+  if (scene.textures.exists(key)) return key;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.ceil(w));
+  canvas.height = Math.max(1, Math.ceil(h));
+  const g = canvas.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  draw(g, canvas.width, canvas.height);
+  const tex = scene.textures.createCanvas(key, canvas.width, canvas.height);
+  tex.context.imageSmoothingEnabled = false;
+  tex.context.drawImage(canvas, 0, 0);
+  tex.refresh();
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  return key;
+}
+
+/* ─────────── Step 8b — 검은 외곽선 한 겹 ───────────
+ * 「달의 계승자」 레퍼런스처럼 어떤 바닥 위에서도 그림이 또렷하게 읽히도록,
+ * 투명한 칸 중 그림과 맞닿은 칸을 검은색으로 채웁니다. (1픽셀)
+ * 외곽선은 캔버스 가장자리에서 잘리므로 그림은 테두리에서 한 칸 띄워 그립니다.
+ */
+
+function parseHex(color) {
+  const s = String(color || '#12100b').replace('#', '');
+  const n = parseInt(s.length === 3 ? s.replace(/(.)/g, '$1$1') : s, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function outlinePixels(g, w, h, color) {
+  const W = Math.max(1, Math.floor(w));
+  const H = Math.max(1, Math.floor(h));
+  const img = g.getImageData(0, 0, W, H);
+  const d = img.data;
+  const src = new Uint8ClampedArray(d);
+  const oc = parseHex(color);
+  const solid = (x, y) => src[(y * W + x) * 4 + 3] > 8;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (src[i + 3] > 8) continue;
+      const near = (x > 0 && solid(x - 1, y)) || (x < W - 1 && solid(x + 1, y)) ||
+        (y > 0 && solid(x, y - 1)) || (y < H - 1 && solid(x, y + 1));
+      if (!near) continue;
+      d[i] = oc[0];
+      d[i + 1] = oc[1];
+      d[i + 2] = oc[2];
+      d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+}
+
+/** canvasTexture + 검은 외곽선 (NPC·몬스터·소품 공통) */
+function canvasTextureOutlined(scene, key, w, h, draw, color) {
+  return canvasTexture(scene, key, w, h, (g, cw, ch) => {
+    draw(g, cw, ch);
+    outlinePixels(g, cw, ch, color || '#12100b');
+  });
+}
+
+/* ─────────── Step 8c — 스프라이트 시트 그림 ───────────
+ * sheetart.js가 public/assets/sprites/*.png를 'art-<이름>' 텍스처로 올려 둡니다.
+ * 있으면 그 그림을 그대로 쓰고, 없으면(예전 코드·Node 테스트) 아래 코드 픽셀로 그립니다.
+ */
+function sheetKey(scene, name) {
+  return (typeof hasArt === 'function' && hasArt(scene, name)) ? artKey(name) : null;
+}
+
+/** 시트 텍스처의 픽셀을 읽습니다 (바닥 결을 이어 붙일 때) */
+function sheetPixels(scene, name) {
+  if (!sheetKey(scene, name)) return null;
+  try {
+    const src = scene.textures.get(artKey(name)).getSourceImage();
+    const cv = document.createElement('canvas');
+    cv.width = src.width;
+    cv.height = src.height;
+    const g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(src, 0, 0);
+    const d = g.getImageData(0, 0, cv.width, cv.height).data;
+    return { w: cv.width, h: cv.height, d };
+  } catch (_) {
+    return null;
+  }
+}
+
+function h3(a, b, c) {
+  let h = Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2246822519);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/* ─────────────────────────── 바닥 ─────────────────────────── */
+
+const GROUND_COLORS = {
+  woods: [44, 62, 45],
+  woodsL: [56, 76, 54],
+  woodsD: [34, 48, 36],
+  grass: [86, 138, 68],
+  grassL: [100, 152, 78],
+  grassD: [76, 124, 60],
+  tuft: [62, 104, 52],
+  flower: [235, 220, 130],
+  path: [168, 138, 96],
+  pathL: [180, 150, 106],
+  pathD: [150, 120, 84],
+  stoneA: [153, 151, 145],
+  stoneB: [149, 147, 141],
+  stoneD: [140, 138, 132],
+  stoneL: [166, 163, 155],
+  stoneRim: [122, 120, 114],
+  grout: [112, 110, 106],
+  waterM: [56, 110, 162],
+  waterL: [72, 130, 182],
+  waterHi: [96, 154, 200],
+  foam: [130, 184, 212],
+  sand: [198, 184, 140],
+  sandD: [174, 160, 120],
+  rock: [96, 92, 84],
+  rockL: [116, 110, 99],
+  rockD: [76, 72, 65]
+};
+
+/**
+ * 맵 전체 바닥을 한 장의 픽셀 텍스처로 굽습니다.
+ * 픽셀마다 어떤 타일인지 역산해 칠하므로 이음매가 생기지 않습니다.
+ * 픽셀은 2×2 블록 단위 → 캐릭터(2배 확대)와 같은 픽셀 크기.
+ */
+function bakeGround(scene, world) {
+  const key = 'ground-' + world.region.key;
+  if (scene.textures.exists(key)) return key;
+
+  const view = world.view;
+  const W = world.W;
+  const H = world.H;
+  // Step 7 — 바닥은 '그림 픽셀 1개 = 캔버스 1픽셀'로 굽고 화면에서 2배로 그립니다.
+  // (예전에는 2×2 블록으로 발라 캔버스가 4배 컸습니다 → 지역이 넷이 되며 메모리·업로드 부담)
+  const cw = Math.ceil(view.pxW / 2);
+  const chh = Math.ceil(view.pxH / 2);
+  const ox = view.ox;
+  const oy = view.oy;
+  const A = view.A;
+  const B = view.B;
+  // Step 5 — 지역별 색(풀·흙)을 덮어쓸 수 있습니다 (바람의 평원은 볕에 바랜 풀빛)
+  const C = Object.assign({}, GROUND_COLORS, (world.cfg && world.cfg.palette) || {});
+  const WOODS = [C.woods, C.woodsL, C.woodsD];
+
+  // Step 8c — 시트의 잔디·흙·돌·물 결(작은 패치 PNG)을 타일마다 이어 붙입니다.
+  const PAT = {
+    grass: sheetPixels(scene, 'patch_grass'),
+    grassB: sheetPixels(scene, 'patch_grass_bright'),
+    grassD: sheetPixels(scene, 'patch_grass_dark'),
+    dirt: sheetPixels(scene, 'patch_dirt'),
+    stone: sheetPixels(scene, 'patch_stone'),
+    water: sheetPixels(scene, 'patch_water')
+  };
+  const hasPat = !!(PAT.grass && PAT.dirt && PAT.stone && PAT.water);
+
+  /* Step 9 — 지역별 바닥 결·색조.
+   *   ground.grass/path/stone/water/rock : 쓸 시트 결 패치('grass'·'grassD'·'dirt'·'stone'·'water')
+   *   ground.mul [r,g,b]                 : 결 색에 곱하는 값(1 = 그대로)
+   *   ground.wash [r,g,b,a]              : 그 색으로 덮는 안개(늪기운·서리)
+   * 늪지는 어두운 잔디 결, 서리 봉우리는 돌 결을 밝게 써서 눈밭처럼 보입니다. */
+  const G = (world.cfg && world.cfg.ground) || {};
+  const patOf = (name, fallback) => (name && PAT[name]) ? PAT[name] : fallback;
+  const PAT_G = {
+    grass: patOf(G.grass, PAT.grass),
+    grassB: patOf(G.grassBright, PAT.grassB || PAT.grass),
+    path: patOf(G.path, PAT.dirt),
+    stone: patOf(G.stone, PAT.stone),
+    water: patOf(G.water, PAT.water),
+    rock: patOf(G.rock, PAT.dirt)
+  };
+  const GMUL = Array.isArray(G.mul) && G.mul.length === 3 ? G.mul : null;
+  const GWASH = Array.isArray(G.wash) && G.wash.length === 4 ? G.wash : null;
+  // Step 9 — 시트 결의 비중 (지역 색을 더 강하게 낼 때 낮춥니다. 기본 0.86)
+  const GSHEET = Number.isFinite(G.patWeight) ? Math.max(0, Math.min(1, G.patWeight)) : 0.86;
+  const samplePat = (pat, sx, sy) => {
+    const i = ((sy % pat.h) * pat.w + (sx % pat.w)) * 4;
+    return [pat.d[i], pat.d[i + 1], pat.d[i + 2]];
+  };
+  const grid = world.grid;
+  const plaza = world.plaza;   // 없으면(평원) 광장 장식은 건너뜁니다
+  // Step 10 — 밭 이랑 · 별 문양 돌바닥 (성곽 도시)
+  const PLOTS = (world.cfg && world.cfg.plots) || [];
+  const STARS = (world.cfg && world.cfg.starPaving) || [];
+  const inPlot = (tx, ty) => PLOTS.some((f) => tx + 0.5 >= f.x0 && tx + 0.5 <= f.x1 && ty + 0.5 >= f.y0 && ty + 0.5 <= f.y1);
+  const STAR_DIRS = [];
+  for (let i = 0; i < 8; i++) STAR_DIRS.push([Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
+  /** 별 문양 — 가운데 원 · 두 겹 테 · 여덟 방향 광선 (1 = 진한 선, 2 = 테) */
+  const starPattern = (dxc, dyc, r) => {
+    const dc = Math.sqrt(dxc * dxc + dyc * dyc);
+    if (dc > r) return 0;
+    if (dc > r - 0.42) return 2;                   // 바닥 테두리
+    if (dc < 1.15) return 1;                       // 가운데 원
+    if (Math.abs(dc - 1.75) < 0.26) return 1;      // 안쪽 테
+    if (Math.abs(dc - r * 0.62) < 0.18) return 3;  // 중간 테(옅게)
+    for (const d of STAR_DIRS) {                   // 여덟 방향 광선
+      const along = dxc * d[0] + dyc * d[1];
+      if (along <= 0.7 || along > r * 0.95) continue;
+      const off = Math.abs(-dxc * d[1] + dyc * d[0]);
+      if (off < 0.34) return 1;
+    }
+    return 0;
+  };
+
+  // 바닥은 텍스처의 캔버스에 바로 그립니다 (임시 캔버스 복사 없이 → 큰 맵에서도 안정적)
+  const tex = scene.textures.createCanvas(key, cw, chh);
+  const ctx = tex.context;
+  ctx.imageSmoothingEnabled = false;
+  const img = ctx.createImageData(cw, chh);
+  const d = img.data;
+
+  /* Step 11 — 16×16 픽셀 얼룩 해시는 픽셀마다 계산하지 않고 미리 한 번만 구합니다.
+   * (94×84 마을: 400만 픽셀 → 해시 25만 번) 바닥 굽기가 눈에 띄게 빨라집니다. */
+  const PB = 16;
+  const pw = Math.ceil(cw / PB);
+  const ph = Math.ceil(chh / PB);
+  const patchTable = new Uint32Array(pw * ph);
+  for (let by = 0; by < ph; by++) {
+    for (let bx = 0; bx < pw; bx++) patchTable[by * pw + bx] = h3(bx, by, 7);
+  }
+
+  for (let py = 0; py < chh; py += 1) {
+    for (let px = 0; px < cw; px += 1) {
+      const cx = px * 2 + 1;
+      const cy = py * 2 + 1;
+      const u = (cx - ox) / A;
+      const v = (cy - oy) / B;
+      const ti = Math.round((u + v) / 2);
+      const tj = Math.round((v - u) / 2);
+
+      if (ti < 0 || tj < 0 || ti >= W || tj >= H) {
+        // 지도 바깥(다이아몬드 모서리)은 검은 허공 대신 어두운 숲으로 덮습니다.
+        const wh = h3(px, py, 991);
+        const woods = (wh & 15) === 0 ? WOODS[1] : ((wh & 15) === 1 ? WOODS[2] : WOODS[0]);
+        const wo = (py * cw + px) * 4;
+        d[wo] = woods[0];
+        d[wo + 1] = woods[1];
+        d[wo + 2] = woods[2];
+        d[wo + 3] = 255;
+        continue;
+      }
+
+      const idx = tj * W + ti;
+      const code = grid[idx];
+      const h = h3(px, py, idx);
+
+      // 다이아몬드 안에서의 위치(p, q). 네 변 중 어느 쪽이 이웃과 맞닿았는지 구합니다.
+      const p = u - (ti - tj);
+      const q = v - (ti + tj);
+      const s1 = p + q;        // 이웃 (ti+1, tj)
+      const s2 = -p + q;       // 이웃 (ti, tj+1)
+      const s3 = -p - q;       // 이웃 (ti-1, tj)
+      const s4 = p - q;        // 이웃 (ti, tj-1)
+      let best = s1;
+      let nx = ti + 1;
+      let ny = tj;
+      if (s2 > best) { best = s2; nx = ti; ny = tj + 1; }
+      if (s3 > best) { best = s3; nx = ti - 1; ny = tj; }
+      if (s4 > best) { best = s4; nx = ti; ny = tj - 1; }
+      const nbr = (nx < 0 || ny < 0 || nx >= W || ny >= H) ? -1 : grid[ny * W + nx];
+      const border = best > 0.84 && nbr !== code;
+
+      // 16px 단위 큰 얼룩 (잔디·흙의 고른 결)
+      const patch = patchTable[(py >> 4) * pw + (px >> 4)];
+
+      let col;
+      let patCol = null;      // Step 10 — 이랑·별 문양처럼 결 위에 또렷이 얹을 색
+      let groundKind = code;  // Step 10 — 결(시트 패치)을 고를 때 쓰는 바닥 종류
+
+      switch (code) {
+        case TILE.PATH:
+          col = (patch & 7) === 0 ? C.pathD : ((patch & 7) === 1 ? C.pathL : C.path);
+          // Step 8b — 잔자갈 잡픽셀을 줄여 길이 고르게 읽히도록
+          if ((h & 511) === 0) col = C.pathD;
+          if (border) col = C.pathD;
+          // Step 10 — 밭: 한 줄 걸러 이랑을 그어 밭고랑처럼 보이게 (결 위에 얹음)
+          if (inPlot(ti, tj)) {
+            patCol = (ti & 1) ? C.pathD : C.pathL;
+            if (best > 0.9 && nbr === TILE.GRASS) patCol = C.sandD;
+          }
+          break;
+        case TILE.STONE: {
+          col = ((ti + tj) & 1) ? C.stoneA : C.stoneB;
+          if ((h & 448) === 0) col = C.stoneD;
+          else if (best > 0.955 && ((h >> 4) & 3) === 0) col = C.grout;
+          if (border) col = C.stoneRim;
+          else if (plaza) {
+            // 광장 장식: 가운데 표식 + 세 겹 테두리 띠 (픽셀 단위 연속 좌표로 매끄럽게)
+            const dxc = (u + v) / 2 - plaza.x;
+            const dyc = (v - u) / 2 - plaza.y;
+            const dc = Math.sqrt(dxc * dxc + dyc * dyc);
+            // 돌 테 세 줄 (가운데에서 바깥으로) — 그림의 광장 바닥 무늬
+            if (dc < 1.6) patCol = C.stoneL;
+            else if (Math.abs(dc - plaza.r * 0.45) < 0.22) patCol = C.grout;
+            else if (Math.abs(dc - plaza.r * 0.68) < 0.24) patCol = C.grout;
+            else if (Math.abs(dc - plaza.r * 0.9) < 0.26) patCol = C.stoneRim;
+          }
+          // Step 10 — 별 문양 돌바닥 (수련단·광장)
+          for (const s of STARS) {
+            const dxc = (u + v) / 2 - s.x;
+            const dyc = (v - u) / 2 - s.y;
+            const dc = Math.hypot(dxc, dyc);
+            if (dc > s.r) continue;
+            const pat = starPattern(dxc, dyc, s.r);
+            if (pat === 1) patCol = C.grout;
+            else if (pat === 2) patCol = C.stoneRim;
+            else if (pat === 3) patCol = C.stoneD;
+            else if (dc < s.r - 0.42) patCol = ((ti + tj) & 1) ? C.stoneB : C.stoneL;
+            break;
+          }
+          break;
+        }
+        case TILE.WALL:
+          // Step 10 — 성벽 아래 바닥: 성벽 그림이 덮으므로 돌빛만 깔아 둡니다
+          col = (patch & 7) === 0 ? C.stoneD : C.stoneRim;
+          if (border) col = C.grout;
+          break;
+        case TILE.ROCK:
+          // 바위가 놓인 자리 — 바위 그림 아래가 비치지 않게 마른 흙빛으로
+          col = (patch & 7) === 0 ? C.rockD : ((patch & 7) === 1 ? C.rockL : C.rock);
+          if ((h & 127) === 0) col = C.rockD;
+          break;
+        case TILE.WATER:
+          col = Math.sin(px * 0.07 + py * 0.19) > 0.72 ? C.waterL : C.waterM;
+          if ((h & 191) === 0) col = C.waterHi;
+          if (border) col = C.foam;
+          // Step 10 — 흐르는 물결 (강): 물길을 따라 밝은 줄이 흐릅니다
+          if (!border && Math.sin((px * 0.9 + py * 1.7) + h3(px >> 2, py >> 2, 3) * 0.02) > 0.93) col = C.waterHi;
+          break;
+        case TILE.BUILD: {
+          // 건물·분수대가 서 있는 자리 — 광장 안이면 돌바닥, 바깥이면 풀밭
+          const inPlaza = plaza && Math.hypot((u + v) / 2 - plaza.x, (v - u) / 2 - plaza.y) < plaza.r + 0.6;
+          if (inPlaza) {
+            col = ((ti + tj) & 1) ? C.stoneA : C.stoneB;
+            if (border) col = C.stoneRim;
+            groundKind = TILE.STONE;
+          } else {
+            col = (patch & 3) === 0 ? C.grassD : ((patch & 3) === 1 ? C.grassL : C.grass);
+          }
+          break;
+        }
+        case TILE.GRASS:
+        default:
+          col = (patch & 3) === 0 ? C.grassD : ((patch & 3) === 1 ? C.grassL : C.grass);
+          if ((h & 4095) === 3) col = C.flower;
+          else if ((h & 1535) === 5) col = C.tuft;
+          // 연못가 모래톱
+          if (nbr === TILE.WATER && best > 0.62) col = (best > 0.86 ? C.sandD : C.sand);
+          break;
+      }
+
+      if (hasPat) {
+        // 타일 종류에 맞는 시트 결을 골라, 타일마다 어긋난 자리에서 샘플합니다.
+        let pat = PAT_G.grass;
+        if (groundKind === TILE.PATH) pat = PAT_G.path;
+        else if (groundKind === TILE.STONE) pat = PAT_G.stone;
+        else if (groundKind === TILE.WATER) pat = PAT_G.water;
+        else if (groundKind === TILE.ROCK) pat = PAT_G.rock;
+        else {
+          // 풀밭은 한 가지 결을 기본으로 쓰고, 드물게 밝은 결을 섞습니다(격자무늬 방지).
+          const gv = h3(ti, tj, 29) & 63;
+          pat = gv === 0 ? (PAT_G.grassB || PAT_G.grass) : PAT_G.grass;
+        }
+        const off = h3(ti, tj, 41);
+        let col2 = samplePat(pat, px + (off & 63), py + ((off >> 6) & 63));
+        // Step 9 — 지역 색조(곱하기) → 안개(섞기)
+        if (GMUL) col2 = [col2[0] * GMUL[0], col2[1] * GMUL[1], col2[2] * GMUL[2]];
+        if (GWASH) {
+          const a = GWASH[3];
+          col2 = [col2[0] * (1 - a) + GWASH[0] * a, col2[1] * (1 - a) + GWASH[1] * a, col2[2] * (1 - a) + GWASH[2] * a];
+        }
+        // Step 10 — 돌바닥은 시트 결 비중을 낮춰 이끼 잡티 없이 고르게 (무늬가 또렷이 읽히게)
+        const sheetW = groundKind === TILE.STONE ? GSHEET * 0.45 : GSHEET;
+        // 시트 결(GSHEET) + 지금까지 계산한 명암·경계(나머지)를 섞어 이음매를 지웁니다.
+        col = [
+          Math.round(col2[0] * sheetW + col[0] * (1 - sheetW)),
+          Math.round(col2[1] * sheetW + col[1] * (1 - sheetW)),
+          Math.round(col2[2] * sheetW + col[2] * (1 - sheetW))
+        ];
+      } else if (GWASH) {
+        // 시트 결이 없는 환경(테스트)에서도 지역 색조는 적용합니다.
+        const a = GWASH[3];
+        col = [
+          Math.round(col[0] * (1 - a) + GWASH[0] * a),
+          Math.round(col[1] * (1 - a) + GWASH[1] * a),
+          Math.round(col[2] * (1 - a) + GWASH[2] * a)
+        ];
+      }
+
+      // Step 10 — 이랑·별 문양은 시트 결 위에 또렷하게 얹습니다
+      if (patCol) col = patCol;
+
+      const o = (py * cw + px) * 4;
+      d[o] = col[0];
+      d[o + 1] = col[1];
+      d[o + 2] = col[2];
+      d[o + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  tex.refresh();
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  return key;
+}
+
+/* ─────────────────────────── 나무 ─────────────────────────── */
+
+function makeTreeTextures(scene) {
+  // Step 8c — 시트의 활엽수 · 측백나무 · 전나무
+  const sheet = ['tree_broad', 'tree_cypress', 'tree_fir'].map((n) => sheetKey(scene, n));
+  if (sheet.every(Boolean)) return sheet;
+
+  const keys = [];
+  const W = 40;
+  const Hh = 60;
+
+  for (let variant = 0; variant < 3; variant++) {
+    const key = 'tree' + variant;
+    canvasTexture(scene, key, W, Hh, (g) => {
+      const px = (x, y, w, h, color) => { g.fillStyle = color; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
+      // 그루터기
+      px(9, 22, 2, 7, '#5a4028');
+      px(9, 22, 1, 7, '#6f5133');
+      px(8, 28, 4, 1, '#4a3420');
+
+      const rowFill = (cx, y, half, mid, light, dark) => {
+        const x0 = cx - half;
+        px(x0, y, half * 2, 1, mid);
+        px(x0, y, Math.max(1, Math.round(half * 0.35)), 1, light);
+        px(cx + half - Math.max(1, Math.round(half * 0.3)), y, Math.max(1, Math.round(half * 0.3)), 1, dark);
+        // Step 8b — 잎 테두리를 진한 한 칸으로 닫아 나무 실루엣을 또렷하게
+        px(x0 - 1, y, 1, 1, '#1b3325');
+        px(cx + half, y, 1, 1, '#1b3325');
+      };
+
+      if (variant === 0) {
+        // 침엽수: 겹친 삼각형 세 단
+        const tiers = [[3, 12, 5], [7, 17, 6.5], [11, 22, 8]];
+        for (const [yTop, yBot, halfAt] of tiers) {
+          for (let y = yTop; y <= yBot; y++) {
+            const t = (y - yTop) / (yBot - yTop);
+            const half = Math.max(1, Math.round(1 + (halfAt - 1) * t));
+            rowFill(10, y, half, '#2f5f3c', '#3f7a4c', '#254a2f');
+          }
+        }
+      } else if (variant === 1) {
+        // 활엽수: 둥근 수관
+        const cx = 10;
+        const cyc = 13;
+        const rx = 7;
+        const ry = 8;
+        for (let y = cyc - ry; y <= cyc + ry; y++) {
+          const t = (y - cyc) / ry;
+          const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - t * t)));
+          if (half < 1) continue;
+          rowFill(cx, y, half, '#356a41', '#4a8752', '#28502f');
+        }
+        // 잎 하이라이트
+        px(6, 8, 2, 1, '#63a462');
+        px(5, 9, 1, 2, '#63a462');
+        px(12, 15, 2, 1, '#24492b');
+      } else {
+        // 가느다란 나무
+        const cx = 10;
+        const cyc = 12;
+        const rx = 4.5;
+        const ry = 9;
+        for (let y = cyc - ry; y <= cyc + ry; y++) {
+          const t = (y - cyc) / ry;
+          const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - t * t)));
+          if (half < 1) continue;
+          rowFill(cx, y, half, '#2f6340', '#468050', '#244a30');
+        }
+        px(9, 4, 2, 3, '#468050');
+      }
+    });
+    keys.push(key);
+  }
+
+  return keys;
+}
+
+/* ─────────────────────────── 바위 (Step 5 · 바람의 평원) ─────────────────────────── */
+
+/** 쿼터뷰 바위 3종 — 길을 막는 지형 */
+function makeRockTextures(scene) {
+  // Step 8c — 시트의 바위(이끼 낀 바위 포함)
+  const sheet = ['rock_big', 'rock_mossy', 'rock_big'].map((n) => sheetKey(scene, n));
+  if (sheet.every(Boolean)) return sheet;
+
+  const keys = [];
+  const W = 28;
+  const Hh = 26;
+
+  for (let variant = 0; variant < 3; variant++) {
+    const key = 'rock' + variant;
+    canvasTexture(scene, key, W, Hh, (g) => {
+      const px = (x, y, w, h, color) => { g.fillStyle = color; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
+
+      // 바닥 그늘
+      px(4, 21, 20, 2, 'rgba(0,0,0,0.22)');
+      px(6, 23, 16, 1, 'rgba(0,0,0,0.14)');
+
+      if (variant === 0) {
+        // 납작한 바위 두 덩이
+        px(5, 12, 16, 9, '#7a746a');
+        px(6, 10, 13, 3, '#8d877b');
+        px(7, 11, 8, 2, '#a29b8c');
+        px(17, 14, 4, 6, '#6c665d');
+        px(5, 19, 16, 2, '#615c54');
+        px(16, 7, 6, 5, '#87806f');
+        px(17, 6, 4, 2, '#9c9483');
+      } else if (variant === 1) {
+        // 뾰족한 선돌
+        px(8, 6, 9, 15, '#817b70');
+        px(9, 4, 7, 3, '#9a9384');
+        px(10, 8, 4, 10, '#a59e8e');
+        px(14, 10, 3, 9, '#6b665d');
+        px(7, 20, 12, 2, '#5f5a52');
+      } else {
+        // 흩어진 돌무더기
+        px(6, 14, 9, 7, '#7d776c');
+        px(7, 12, 6, 3, '#968f80');
+        px(14, 16, 8, 5, '#736d64');
+        px(15, 14, 5, 3, '#8c857a');
+        px(9, 20, 13, 2, '#605b53');
+      }
+    });
+    keys.push(key);
+  }
+
+  return keys;
+}
+
+/* ─────────────────────────── 성문 기둥 (Step 5) ─────────────────────────── */
+
+/**
+ * 지역을 잇는 성문 옆의 돌기둥 + 등불.
+ * 길 양옆에 하나씩 세워 '여기가 성문'임을 보여 줍니다.
+ */
+function makeGatePostTexture(scene) {
+  const key = 'gate-post';
+  // Step 8c — 시트의 룬 새긴 돌기둥을 성문 기둥으로
+  const art = sheetKey(scene, 'ruin_column');
+  if (art) return art;
+  return canvasTexture(scene, key, 22, 54, (g) => {
+    const px = (x, y, w, h, color) => { g.fillStyle = color; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
+
+    // 그늘
+    px(3, 50, 16, 2, 'rgba(0,0,0,0.25)');
+
+    // 기단
+    px(2, 45, 18, 5, '#6f695f');
+    px(3, 44, 16, 1, '#847d70');
+
+    // 기둥 몸체
+    px(6, 12, 10, 33, '#9a9284');
+    px(6, 12, 3, 33, '#b3ab9a');
+    px(13, 12, 3, 33, '#7d7568');
+    px(8, 20, 6, 2, '#8b8376');
+    px(8, 32, 6, 2, '#8b8376');
+
+    // 머리
+    px(4, 8, 14, 5, '#8a8275');
+    px(5, 6, 12, 2, '#a49b8b');
+
+    // 등불 (왼쪽에 매달린 램프)
+    px(1, 14, 4, 2, '#5d574d');
+    px(1, 16, 4, 5, '#3c382f');
+    px(2, 17, 2, 3, '#ffd98a');
+    px(2, 17, 1, 1, '#fff2c4');
+  });
+}
+
+/* ─────────────────────────── 건물 ─────────────────────────── */
+
+/**
+ * 타일 크기(wT×hT)의 발자국을 가진 쿼터뷰 건물.
+ * 반 해상도로 그린 뒤 확대해 픽셀 느낌을 맞춥니다.
+ */
+function makeBuildingTexture(scene, world, b, index) {
+  const key = 'bld-' + world.region.key + '-' + index;
+  const view = world.view;
+  const A = view.A;
+  const B = view.B;
+  const wT = b.w;
+  const hT = b.h;
+  const kind = b.kind === 'manor' ? 'manor' : (b.kind === 'hall' ? 'hall' : 'side');
+  const isHall = kind === 'hall' || kind === 'manor';
+
+  const wallH = kind === 'manor' ? 92 : (kind === 'hall' ? 78 : 52);
+  const roofH = kind === 'manor' ? 84 : (kind === 'hall' ? 46 : 30);
+  const extra = kind === 'manor' ? 46 : 0;      // 대저택 첨탑이 솟을 자리
+  const cw = (wT + hT) * A;
+  const chh = (wT + hT) * B + wallH + roofH + 4 + extra;
+
+  // Step 10 — 지붕 색을 건물마다 고를 수 있습니다 (b.roof: blue · navy · red · teal)
+  const ROOF = {
+    blue: { roofL: '#4f6a86', roofR: '#5f7c9c', roofBack: '#455d78', ridge: '#374a64' },
+    navy: { roofL: '#3a4f78', roofR: '#46608c', roofBack: '#31425f', ridge: '#283452' },
+    red: { roofL: '#8f4a40', roofR: '#a25a4c', roofBack: '#7d4139', ridge: '#65302a' },
+    teal: { roofL: '#3f6f74', roofR: '#4d848a', roofBack: '#355e63', ridge: '#2a4a4e' }
+  };
+  const rf = ROOF[b.roof] || (kind === 'hall' ? ROOF.red : ROOF.blue);
+  const pal = Object.assign(
+    { wallL: '#bcb5a6', wallR: '#9e9689', beam: '#6b4a30', door: '#4a3121', win: '#9fd0d8', winDark: '#5a8b98' },
+    rf
+  );
+
+  // 반 해상도로 그린 뒤 2배 확대해 픽셀 느낌을 냅니다 (좌표는 전부 실제 크기 기준)
+  const half = document.createElement('canvas');
+  half.width = Math.ceil(cw / 2);
+  half.height = Math.ceil(chh / 2);
+  const g = half.getContext('2d');
+  g.imageSmoothingEnabled = false;
+
+  {
+    const S = 0.5;
+    const P = (x, y) => [x * S, y * S];
+
+    const poly = (pts, fill, stroke) => {
+      g.beginPath();
+      const p0 = P(pts[0][0], pts[0][1]);
+      g.moveTo(p0[0], p0[1]);
+      for (let i = 1; i < pts.length; i++) {
+        const p = P(pts[i][0], pts[i][1]);
+        g.lineTo(p[0], p[1]);
+      }
+      g.closePath();
+      if (fill) { g.fillStyle = fill; g.fill(); }
+      if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.stroke(); }
+    };
+
+    const add = (p, q) => [p[0] + q[0], p[1] + q[1]];
+
+    const Bv = [wT * A, chh];
+    const Lv = [0, chh - wT * B];
+    const Rv = [cw, chh - hT * B];
+    const Tv = [hT * A, chh - (wT + hT) * B];
+    const up = [0, -wallH];
+
+    // ── 벽면 ──
+    poly([Lv, Bv, add(Bv, up), add(Lv, up)], pal.wallL);
+    poly([Bv, Rv, add(Rv, up), add(Bv, up)], pal.wallR);
+
+    // 벽 하단 어두운 띠
+    poly([Lv, Bv, add(Bv, [0, -14]), add(Lv, [0, -14])], 'rgba(0,0,0,0.16)');
+    poly([Bv, Rv, add(Rv, [0, -14]), add(Bv, [0, -14])], 'rgba(0,0,0,0.22)');
+
+    // Step 8c — 시트의 돌벽처럼 벽돌 줄눈을 얕게 그립니다.
+    for (const v of [0.16, 0.32, 0.46, 0.72, 0.86]) {
+      poly([add(Lv, [0, -wallH * v]), add(Bv, [0, -wallH * v]), add(Bv, [0, -wallH * v - 1.5]), add(Lv, [0, -wallH * v - 1.5])], 'rgba(72,62,48,0.20)');
+      poly([add(Bv, [0, -wallH * v]), add(Rv, [0, -wallH * v]), add(Rv, [0, -wallH * v - 1.5]), add(Bv, [0, -wallH * v - 1.5])], 'rgba(60,50,38,0.24)');
+    }
+
+    // 벽 중간 들보
+    const beamAt = (O, A2, v) => poly([add(O, [0, -wallH * v]), add(A2, [0, -wallH * v]), add(A2, [0, -wallH * v - 5]), add(O, [0, -wallH * v - 5])], pal.beam);
+    beamAt(Lv, Bv, 0.55);
+    beamAt(Bv, Rv, 0.55);
+
+    // 창문(오른쪽 벽) / 문(왼쪽 벽)
+    const faceQuad = (O, A2, u0, u1, v0, v1, fill) => {
+      const pt = (u, v) => add([O[0] + (A2[0] - O[0]) * u, O[1] + (A2[1] - O[1]) * u], [0, -wallH * v]);
+      poly([pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)], fill);
+      return { pt };
+    };
+
+    const winCount = isHall ? 3 : 2;
+    for (let i = 0; i < winCount; i++) {
+      const u0 = 0.14 + i * (0.72 / winCount);
+      const u1 = u0 + 0.16;
+      faceQuad(Bv, Rv, u0, u1, 0.18, 0.5, pal.winDark);
+      faceQuad(Bv, Rv, u0 + 0.02, u1 - 0.02, 0.22, 0.46, pal.win);
+    }
+    if (kind === 'manor') {
+      // 장미창 — 둥근 창 하나를 크게
+      faceQuad(Bv, Rv, 0.4, 0.62, 0.5, 0.82, pal.winDark);
+      faceQuad(Bv, Rv, 0.43, 0.59, 0.55, 0.78, pal.win);
+      faceQuad(Bv, Rv, 0.4, 0.62, 0.52, 0.55, '#7a5a3a');
+    }
+
+    // 문
+    faceQuad(Lv, Bv, 0.62, 0.86, 0, 0.5, pal.door);
+    faceQuad(Lv, Bv, 0.62, 0.86, 0.5, 0.54, pal.beam);
+
+    // ── 지붕 ──
+    const topB = add(Bv, up);
+    const topL = add(Lv, up);
+    const topR = add(Rv, up);
+    const topT = add(Tv, up);
+    const cc = [(topT[0] + topB[0]) / 2, (topT[1] + topB[1]) / 2];
+    const grow = (p, k) => [cc[0] + (p[0] - cc[0]) * k, cc[1] + (p[1] - cc[1]) * k];
+    const over = kind === 'manor' ? 1.02 : 1.1;   // Step 10 — 대저택은 처마를 좁게
+    const eT = grow(topT, over);
+    const eL = grow(topL, over);
+    const eR = grow(topR, over);
+    const eB = grow(topB, over);
+    const apex = [cc[0], cc[1] - roofH];
+
+    poly([eT, eL, apex], pal.roofBack);
+    poly([eT, eR, apex], pal.roofBack);
+    poly([eL, eB, apex], pal.roofL);
+    poly([eB, eR, apex], pal.roofR);
+
+    // 지붕 능선/마감
+    poly([eL, eB, apex], null, pal.ridge);
+    poly([eB, eR, apex], null, pal.ridge);
+    poly([eT, eL, apex], null, 'rgba(0,0,0,0.25)');
+    poly([eT, eR, apex], null, 'rgba(0,0,0,0.25)');
+
+    // 용마루 기와 줄
+    for (let i = 1; i <= 2; i++) {
+      const k = i / 3;
+      const p1 = [eL[0] + (apex[0] - eL[0]) * k, eL[1] + (apex[1] - eL[1]) * k];
+      const p2 = [eB[0] + (apex[0] - eB[0]) * k, eB[1] + (apex[1] - eB[1]) * k];
+      poly([p1, p2, [p2[0] + 3, p2[1] + 2], [p1[0] + 3, p1[1] + 2]], 'rgba(0,0,0,0.10)');
+    }
+
+    // 꼭대기 장식
+    poly([[apex[0] - 4, apex[1]], [apex[0] + 4, apex[1]], [apex[0], apex[1] - 12]], pal.ridge);
+    poly([[apex[0] - 2, apex[1] - 6], [apex[0] + 2, apex[1] - 6], [apex[0], apex[1] - 14]], '#c9a24a');
+
+    // 벽 윤곽
+    poly([Lv, Bv, topB, topL], null, 'rgba(60,44,28,0.55)');
+    poly([Bv, Rv, topR, topB], null, 'rgba(60,44,28,0.55)');
+
+    /* Step 10 — 대저택(성당풍): 용마루 위로 푸른 첨탑과 좌우 작은 첨탑, 깃대 */
+    if (kind === 'manor') {
+      const spikeTop = [apex[0], Math.max(8, apex[1] - (extra - 6))];
+      poly([[apex[0] - 9, apex[1] + 2], [apex[0] + 9, apex[1] + 2], spikeTop], pal.roofR);
+      poly([[apex[0], apex[1] + 2], [apex[0] + 9, apex[1] + 2], spikeTop], pal.ridge);
+      poly([[apex[0] - 9, apex[1] + 2], [apex[0], apex[1] + 2], spikeTop], pal.roofL);
+      for (let i = 1; i <= 3; i++) {
+        const y = apex[1] - ((extra - 6) * i) / 4;
+        const half = 9 * (1 - (i / 4));
+        poly([[apex[0] - half, y], [apex[0] + half, y], [apex[0] + half, y + 2], [apex[0] - half, y + 2]], 'rgba(0,0,0,0.14)');
+      }
+      poly([[spikeTop[0] - 3, spikeTop[1] + 2], [spikeTop[0] + 3, spikeTop[1] + 2], [spikeTop[0], spikeTop[1] - 12]], '#c9a24a');
+      // 좌우 작은 첨탑
+      for (const k of [0.16, 0.84]) {
+        const rx0 = eL[0] + (eB[0] - eL[0]) * k;
+        const ry0 = eL[1] + (eB[1] - eL[1]) * k - 6;
+        poly([[rx0 - 7, ry0], [rx0 + 7, ry0], [rx0, ry0 - 26]], pal.roofR);
+        poly([[rx0 - 7, ry0], [rx0, ry0], [rx0, ry0 - 26]], pal.roofL);
+        poly([[rx0 - 2, ry0 - 22], [rx0 + 2, ry0 - 22], [rx0, ry0 - 30]], '#c9a24a');
+      }
+      // 정문 차양
+      const doorC = [Lv[0] + (Bv[0] - Lv[0]) * 0.74, Lv[1] + (Bv[1] - Lv[1]) * 0.74];
+      poly([[doorC[0] - 26, doorC[1] - 44], [doorC[0] + 26, doorC[1] - 40], [doorC[0] + 22, doorC[1] - 34], [doorC[0] - 30, doorC[1] - 38]], pal.roofL);
+    }
+  }
+
+  return canvasTexture(scene, key, cw, chh, (ctx) => {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(half, 0, 0, half.width, half.height, 0, 0, cw, chh);
+  });
+}
+
+/* ─────────────────────────── 캐릭터 ─────────────────────────── */
+
+/* Step 4.5 — 남자/여자 두 스프라이트.
+ * 「달의 계승자」 톤(검은 외곽선 + 파스텔 몸통)을 유지하면서,
+ * 작은 크기에서도 한눈에 구분되게
+ *   여자 = 긴 머리(어깨까지 내려오는 옆머리) + 퍼지는 치마 실루엣 + 가는 팔
+ *   남자 = 짧은 머리 + 바지 실루엣 + 넓은 어깨
+ * 로 그립니다. 모든 픽셀은 코드로만 찍습니다(외부 이미지 없음).
+ */
+
+const HERO_W = 16;
+const HERO_H = 24;
+const HERO_OUTLINE = '#211710';
+
+/**
+ * 16×24 픽셀 격자를 만듭니다. 색 문자열 또는 null.
+ * 실루엣을 먼저 채운 뒤, 바깥과 맞닿은 칸에 검은 외곽선을 두릅니다.
+ */
+function heroPixels(pal, gender, frame) {
+  const w = HERO_W;
+  const h = HERO_H;
+  const px = new Array(w * h).fill(null);
+  const set = (x, y, c) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    px[y * w + x] = c;
+  };
+  const rect = (x, y, rw, rh, c) => {
+    for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) set(x + i, y + j, c);
+  };
+  const female = gender === 'female';
+
+  if (female) {
+    /* ── 여자: 긴 머리 + 치마 ── */
+    // 뒷머리 (머리 위 + 양옆으로 길게)
+    rect(4, 1, 8, 3, pal.hair);
+    rect(3, 2, 1, 3, pal.hairL);
+    rect(2, 5, 2, 10, pal.hair);        // 왼쪽 긴 머리
+    rect(12, 5, 2, 10, pal.hair);       // 오른쪽 긴 머리
+    rect(2, 15, 1, 1, pal.hairD || pal.hair);
+    rect(13, 15, 1, 1, pal.hairD || pal.hair);
+
+    // 얼굴
+    rect(5, 4, 6, 4, pal.skin);
+    rect(5, 3, 6, 1, pal.hair);         // 앞머리
+    set(6, 6, '#2a2018');
+    set(9, 6, '#2a2018');
+    set(5, 7, 'rgba(0,0,0,0.10)');
+    rect(7, 8, 2, 1, pal.skin);         // 목
+
+    // 어깨·몸통 (남자보다 좁게)
+    rect(5, 9, 6, 5, pal.tunic);
+    rect(5, 9, 6, 1, pal.trim);
+    rect(5, 13, 6, 1, pal.trim);         // 허리띠
+    // 팔
+    rect(4, 10, 1, 5, pal.tunicD);
+    rect(11, 10, 1, 5, pal.tunicD);
+    set(4, 15, pal.skin);
+    set(11, 15, pal.skin);
+
+    // 치마 (아래로 퍼지는 실루엣)
+    rect(5, 14, 6, 1, pal.tunicD);
+    rect(4, 15, 8, 2, pal.tunic);
+    rect(3, 17, 10, 1, pal.tunic);
+    rect(2, 18, 12, 1, pal.tunicD);      // 치맛단
+
+    // 다리·부츠 (가는 다리)
+    if (frame === 0) {
+      rect(6, 19, 1, 2, pal.pants);
+      rect(9, 19, 1, 2, pal.pants);
+      rect(6, 21, 1, 2, pal.boots);
+      rect(9, 21, 1, 2, pal.boots);
+    } else {
+      rect(6, 19, 1, 1, pal.pants);
+      rect(9, 19, 1, 2, pal.pants);
+      rect(6, 20, 1, 2, pal.boots);
+      rect(9, 21, 1, 2, pal.boots);
+    }
+
+    // 장식: 어깨 견장 + 머리 핀
+    set(5, 10, pal.trim);
+    set(10, 10, pal.trim);
+    set(4, 3, '#e8d9a9');
+  } else {
+    /* ── 남자: 짧은 머리 + 바지 ── */
+    rect(4, 1, 8, 5, pal.hair);
+    rect(5, 2, 3, 1, pal.hairL);
+    rect(4, 2, 1, 2, pal.hairL);
+
+    // 얼굴
+    rect(5, 5, 6, 4, pal.skin);
+    set(6, 7, '#2a2018');
+    set(9, 7, '#2a2018');
+    set(5, 8, 'rgba(0,0,0,0.12)');
+    rect(7, 9, 2, 1, pal.skin);         // 목
+
+    // 망토/어깨 (넓게)
+    rect(3, 10, 10, 7, pal.tunic);
+    rect(3, 14, 10, 3, pal.tunicD);
+    rect(4, 10, 8, 1, pal.trim);         // 어깨 장식
+    rect(4, 16, 8, 1, pal.trim);         // 벨트
+
+    // 팔
+    rect(3, 11, 2, 5, pal.tunicD);
+    rect(11, 11, 2, 5, pal.tunicD);
+    rect(3, 15, 2, 2, pal.skin);
+    rect(11, 15, 2, 2, pal.skin);
+
+    // 다리
+    if (frame === 0) {
+      rect(5, 17, 2, 5, pal.pants);
+      rect(9, 17, 2, 5, pal.pants);
+      rect(5, 21, 2, 2, pal.boots);
+      rect(9, 21, 2, 2, pal.boots);
+    } else {
+      rect(5, 17, 2, 4, pal.pants);
+      rect(9, 18, 2, 4, pal.pants);
+      rect(5, 20, 2, 2, pal.boots);
+      rect(9, 21, 2, 2, pal.boots);
+    }
+
+    // 어깨 견장 포인트
+    set(3, 11, pal.trim);
+    set(12, 11, pal.trim);
+  }
+
+  // 검은 외곽선 — 실루엣 바로 바깥 칸 (대각선까지 메워 네 귀퉁이가 성기지 않게)
+  const out = px.slice();
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (px[y * w + x]) continue;
+      let near = false;
+      for (let dy = -1; dy <= 1 && !near; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          if (px[ny * w + nx]) { near = true; break; }
+        }
+      }
+      if (near) out[y * w + x] = HERO_OUTLINE;
+    }
+  }
+  return out;
+}
+
+function drawHeroSprite(g, pal, gender, frame) {
+  const px = heroPixels(pal, gender, frame);
+  for (let y = 0; y < HERO_H; y++) {
+    for (let x = 0; x < HERO_W; x++) {
+      const c = px[y * HERO_W + x];
+      if (!c) continue;
+      g.fillStyle = c;
+      g.fillRect(x, y, 1, 1);
+    }
+  }
+}
+
+/** 게임용 캐릭터 텍스처 — 성별마다 앞·뒤·옆 그림과 걷기 프레임(Step 8c 시트) */
+function makeCharTextures(scene, paletteIndex, gender) {
+  const pal = CHAR_PALETTES[paletteIndex % CHAR_PALETTES.length];
+  const sex = gender === 'female' ? 'female' : 'male';
+  const set = sex === 'female'
+    ? { idle: 'hero_female_front', step: 'hero_female_step', back: 'hero_female_back', side: 'hero_female_front' }
+    : { idle: 'hero_male_front', step: 'hero_male_step', back: 'hero_male_back', side: 'hero_male_side' };
+
+  if (sheetKey(scene, set.idle)) {
+    const art = (n) => (n && sheetKey(scene, n)) || artKey(set.idle);
+    return {
+      idle: art(set.idle), step: art(set.step), back: art(set.back), side: art(set.side),
+      gender: sex, sheet: true
+    };
+  }
+
+  const keys = [];
+
+  for (let frame = 0; frame < 2; frame++) {
+    const key = 'hero-' + sex + '-' + paletteIndex + '-' + frame;
+    canvasTexture(scene, key, HERO_W, HERO_H, (g) => drawHeroSprite(g, pal, sex, frame));
+    keys.push(key);
+  }
+
+  return { idle: keys[0], step: keys[1], back: keys[0], side: keys[0], gender: sex, sheet: false };
+}
+
+/**
+ * 캐릭터 선택·생성 카드용 미리보기 — 게임에 나오는 바로 그 스프라이트를
+ * 캔버스에 그려 data URL로 돌려줍니다(외부 이미지 파일 없음).
+ */
+function heroSpriteDataUrl(gender, paletteIndex) {
+  const pal = CHAR_PALETTES[Math.abs(Number(paletteIndex) || 0) % CHAR_PALETTES.length];
+  const sex = gender === 'female' ? 'female' : 'male';
+  const art = (typeof sheetArtImage === 'function')
+    ? sheetArtImage(sex === 'female' ? 'hero_female_front' : 'hero_male_front')
+    : null;
+  if (art) {
+    const cv = document.createElement('canvas');
+    cv.width = art.naturalWidth;
+    cv.height = art.naturalHeight;
+    const g2 = cv.getContext('2d');
+    g2.imageSmoothingEnabled = false;
+    g2.drawImage(art, 0, 0);
+    return cv.toDataURL('image/png');
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = HERO_W;
+  canvas.height = HERO_H;
+  const g = canvas.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  drawHeroSprite(g, pal, sex, 0);
+  return canvas.toDataURL('image/png');
+}
+
+/* ─────────────────────────── 그림자 ─────────────────────────── */
+
+function makeShadowTexture(scene) {
+  return canvasTexture(scene, 'shadow', 28, 12, (g) => {
+    const grd = g.createRadialGradient(14, 6, 1, 14, 6, 14);
+    grd.addColorStop(0, 'rgba(0,0,0,0.42)');
+    grd.addColorStop(0.6, 'rgba(0,0,0,0.22)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd;
+    g.beginPath();
+    g.ellipse(14, 6, 14, 6, 0, 0, Math.PI * 2);
+    g.fill();
+  });
+}
+
+/* ════════════════════════ Step 2 · 전투 ════════════════════════ */
+
+/**
+ * 몬스터 구름 (필드). 반투명 안개 덩어리 안에 몬스터 실루엣이 비칩니다.
+ * 32×18 로 그린 뒤 4배 확대해 픽셀 느낌을 냅니다.
+ */
+const ELEMENT_LOOK = {
+  fire: {
+    cloud: { light: '255,196,150', mid: '226,120,72', dark: '176,74,42', inner: '92,32,16', eye: '255,238,170' },
+    mon: { body: '#8a3a26', bodyD: '#5e2114', bodyL: '#c4643c', horn: '#ffb26a', eye: '#ffe38a', accent: '#ff8a45' }
+  },
+  water: {
+    cloud: { light: '176,222,244', mid: '116,170,206', dark: '78,126,164', inner: '30,54,78', eye: '196,244,255' },
+    mon: { body: '#2f5d80', bodyD: '#1d3d57', bodyL: '#5a96ba', horn: '#a8e2f6', eye: '#d8f7ff', accent: '#7fd4f2' }
+  },
+  earth: {
+    cloud: { light: '222,204,166', mid: '176,150,108', dark: '132,108,74', inner: '62,48,32', eye: '255,226,150' },
+    mon: { body: '#6b563a', bodyD: '#453521', bodyL: '#9a7d54', horn: '#d8bd8a', eye: '#ffe6a8', accent: '#c9a26a' }
+  },
+  wind: {
+    cloud: { light: '200,244,222', mid: '140,202,176', dark: '98,156,132', inner: '36,64,54', eye: '214,255,238' },
+    mon: { body: '#2f6b56', bodyD: '#1d493a', bodyL: '#57a184', horn: '#a8e9c8', eye: '#dcfff0', accent: '#8fe3b0' }
+  }
+};
+
+function makeCloudTextures(scene) {
+  const keys = {};
+
+  for (const element of ELEMENT_ORDER) {
+    const t = ELEMENT_LOOK[element].cloud;
+    const key = 'cloud-' + element;
+
+    // Step 8c — 필드의 몬스터도 시트 그림. 발밑에 옅은 안개만 깔아 줍니다.
+    const art = sheetKey(scene, 'monster_' + element);
+    if (art) {
+      canvasTexture(scene, key, 128, 72, (g) => {
+        const mist = g.createRadialGradient(64, 64, 3, 64, 64, 52);
+        mist.addColorStop(0, 'rgba(' + t.light + ',0.30)');
+        mist.addColorStop(0.55, 'rgba(' + t.mid + ',0.16)');
+        mist.addColorStop(1, 'rgba(' + t.dark + ',0)');
+        g.fillStyle = mist;
+        g.beginPath();
+        g.ellipse(64, 64, 52, 9, 0, 0, Math.PI * 2);
+        g.fill();
+        g.drawImage(scene.textures.get(art).getSourceImage(), 16, 0, 96, 64);
+      });
+      keys[element] = key;
+      continue;
+    }
+
+    canvasTexture(scene, key, 128, 72, (g) => {
+      const small = document.createElement('canvas');
+      small.width = 32;
+      small.height = 18;
+      const s = small.getContext('2d');
+      s.imageSmoothingEnabled = false;
+
+      const blob = (cx, cy, rx, ry, color) => {
+        s.fillStyle = color;
+        s.beginPath();
+        s.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        s.fill();
+      };
+
+      // 안개 덩어리 (아래쪽은 살짝 어둡게)
+      blob(9, 12, 5.2, 4.2, 'rgba(' + t.mid + ',0.40)');
+      blob(13.5, 9.6, 6.4, 5.0, 'rgba(' + t.light + ',0.44)');
+      blob(19, 9.2, 6.8, 5.2, 'rgba(' + t.light + ',0.42)');
+      blob(24.5, 12, 5.0, 4.0, 'rgba(' + t.mid + ',0.40)');
+      blob(16, 13.4, 6.0, 4.4, 'rgba(' + t.mid + ',0.34)');
+      blob(21.5, 13.6, 5.2, 4.0, 'rgba(' + t.dark + ',0.34)');
+      blob(6.5, 13.6, 3.6, 3.0, 'rgba(' + t.dark + ',0.30)');
+      blob(27, 13.4, 3.4, 2.8, 'rgba(' + t.dark + ',0.30)');
+
+      // 안쪽 몬스터 실루엣 — 흐릿하게
+      s.fillStyle = 'rgba(' + t.inner + ',0.36)';
+      s.beginPath();
+      s.ellipse(16.5, 12.2, 5.2, 4.2, 0, 0, Math.PI * 2);
+      s.fill();
+      s.beginPath();
+      s.ellipse(16.8, 9.6, 3.4, 3.0, 0, 0, Math.PI * 2);
+      s.fill();
+      // 뿔
+      s.beginPath();
+      s.moveTo(13.6, 8.0);
+      s.lineTo(15.2, 6.0);
+      s.lineTo(15.6, 8.4);
+      s.closePath();
+      s.fill();
+      s.beginPath();
+      s.moveTo(19.6, 8.0);
+      s.lineTo(18.2, 6.0);
+      s.lineTo(17.8, 8.4);
+      s.closePath();
+      s.fill();
+
+      // 반짝이는 눈
+      s.fillStyle = 'rgba(' + t.eye + ',0.72)';
+      s.fillRect(15, 9, 1, 1);
+      s.fillRect(18, 9, 1, 1);
+
+      // 아래로 흘러내리는 안개 자락
+      s.fillStyle = 'rgba(' + t.mid + ',0.26)';
+      s.fillRect(11, 16, 3, 1);
+      s.fillRect(16, 17, 4, 1);
+      s.fillRect(22, 16, 2, 1);
+
+      g.imageSmoothingEnabled = false;
+      g.drawImage(small, 0, 0, 32, 18, 0, 0, 128, 72);
+    });
+    keys[element] = key;
+  }
+
+  return keys;
+}
+
+/** 전투 배경 — 숲 바닥 + 어두운 비네트 (외부 이미지 없음) */
+function makeBattleBackground(scene) {
+  const key = 'battle-bg';
+  const W = 480;
+  const H = 270;
+
+  // Step 8c — 시트의 숲 톤(잔디 결 + 나무 실루엣)으로 전투 배경을 다시 그렸습니다.
+  const grass = sheetKey(scene, 'patch_grass_dark');
+  const trees = ['tree_broad', 'tree_cypress', 'tree_fir'].map((n) => sheetKey(scene, n)).filter(Boolean);
+
+  if (grass && trees.length) {
+    return canvasTexture(scene, key, W, H, (g) => {
+      const src = (k) => scene.textures.get(k).getSourceImage();
+      const horizon = H * 0.42;
+
+      // 1) 위쪽은 어두운 수관
+      const sky = g.createLinearGradient(0, 0, 0, horizon + 12);
+      sky.addColorStop(0, '#0f1d16');
+      sky.addColorStop(0.7, '#1c2f23');
+      sky.addColorStop(1, '#2b4330');
+      g.fillStyle = sky;
+      g.fillRect(0, 0, W, horizon + 12);
+
+      // 2) 먼 나무 실루엣 (작고 어둡게)
+      g.save();
+      g.globalAlpha = 0.85;
+      if ('filter' in g) g.filter = 'brightness(0.34) saturate(0.7)';
+      const far = [0.06, 0.24, 0.44, 0.63, 0.82, 0.96];
+      far.forEach((fx, i) => {
+        const img = src(trees[i % trees.length]);
+        const hh = 96 + (i % 3) * 16;
+        const ww = Math.round(img.width * (hh / img.height));
+        g.drawImage(img, Math.round(fx * W - ww / 2), Math.round(horizon - hh + 18), ww, hh);
+      });
+      g.restore();
+
+      // 3) 바닥 — 시트의 잔디 결을 가로로 늘여 깝니다
+      g.save();
+      const floorBase = g.createLinearGradient(0, horizon - 6, 0, H);
+      floorBase.addColorStop(0, '#2c4028');
+      floorBase.addColorStop(0.45, '#24361f');
+      floorBase.addColorStop(1, '#16241a');
+      g.fillStyle = floorBase;
+      g.fillRect(0, horizon - 8, W, H - horizon + 8);
+
+      const pat = src(grass);
+      for (let y = Math.round(horizon - 4); y < H; y += 26) {
+        const t = (y - horizon) / (H - horizon);
+        const scale = 1.1 + t * 1.6;
+        const hh = Math.ceil(30 * scale * 0.6);
+        const ww = Math.ceil(pat.width * (hh / pat.height));
+        for (let x = -((y % 2) ? ww / 2 : 0); x < W; x += ww - 1) {
+          g.globalAlpha = 0.55 + t * 0.35;
+          if ('filter' in g) g.filter = 'brightness(' + (0.5 + t * 0.35).toFixed(2) + ') saturate(0.9)';
+          g.drawImage(pat, Math.round(x), y, ww, hh);
+        }
+      }
+      g.restore();
+
+      // 4) 가운데 빈터 빛
+      const light = g.createRadialGradient(W * 0.5, H * 0.72, 10, W * 0.5, H * 0.72, W * 0.6);
+      light.addColorStop(0, 'rgba(176,196,132,0.16)');
+      light.addColorStop(0.6, 'rgba(120,144,96,0.06)');
+      light.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = light;
+      g.fillRect(0, 0, W, H);
+
+      // 5) 지평선 안개
+      const haze = g.createLinearGradient(0, horizon - 26, 0, horizon + 34);
+      haze.addColorStop(0, 'rgba(120,150,120,0)');
+      haze.addColorStop(0.5, 'rgba(150,178,140,0.14)');
+      haze.addColorStop(1, 'rgba(90,116,88,0)');
+      g.fillStyle = haze;
+      g.fillRect(0, horizon - 26, W, 60);
+
+      // 6) 비네트
+      const vig = g.createRadialGradient(W / 2, H * 0.62, H * 0.3, W / 2, H * 0.62, W * 0.75);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(0.65, 'rgba(0,0,0,0.18)');
+      vig.addColorStop(1, 'rgba(0,0,0,0.55)');
+      g.fillStyle = vig;
+      g.fillRect(0, 0, W, H);
+    });
+  }
+
+  return canvasTexture(scene, key, W, H, (g) => {
+    // 하늘 대신 어두운 수관
+    const sky = g.createLinearGradient(0, 0, 0, H * 0.55);
+    sky.addColorStop(0, '#0d1713');
+    sky.addColorStop(0.55, '#1a2b22');
+    sky.addColorStop(1, '#26382b');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, W, H);
+
+    // 바닥 — 흙과 이끼
+    const floor = g.createLinearGradient(0, H * 0.35, 0, H);
+    floor.addColorStop(0, '#2f4029');
+    floor.addColorStop(0.45, '#27351f');
+    floor.addColorStop(1, '#131c15');
+    g.fillStyle = floor;
+    g.beginPath();
+    g.moveTo(0, H * 0.52);
+    g.quadraticCurveTo(W * 0.5, H * 0.44, W, H * 0.52);
+    g.lineTo(W, H);
+    g.lineTo(0, H);
+    g.closePath();
+    g.fill();
+
+    // 바닥 얼룩 (2px 블록)
+    let seed = 20261126;
+    const rnd = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 2600; i++) {
+      const x = Math.floor(rnd() * (W / 2)) * 2;
+      const y = Math.floor((H * 0.45 + rnd() * H * 0.55) / 2) * 2;
+      const r = rnd();
+      g.fillStyle = r < 0.5 ? 'rgba(70,96,56,0.22)' : (r < 0.8 ? 'rgba(26,36,24,0.28)' : 'rgba(104,128,84,0.14)');
+      g.fillRect(x, y, 2, 2);
+    }
+
+    // 가운데 빈터 (전투 공간)
+    const light = g.createRadialGradient(W * 0.5, H * 0.72, 10, W * 0.5, H * 0.72, W * 0.55);
+    light.addColorStop(0, 'rgba(150,168,120,0.20)');
+    light.addColorStop(0.6, 'rgba(120,140,100,0.07)');
+    light.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = light;
+    g.fillRect(0, 0, W, H);
+
+    // 배경 나무 기둥 (실루엣)
+    const trunk = (x, w, h, color) => {
+      g.fillStyle = color;
+      g.fillRect(x, H * 0.52 - h, w, h);
+      g.fillStyle = 'rgba(0,0,0,0.18)';
+      g.fillRect(x + w * 0.65, H * 0.52 - h, w * 0.35, h);
+    };
+    trunk(W * 0.08, 26, 150, '#101a14');
+    trunk(W * 0.20, 14, 96, '#16241b');
+    trunk(W * 0.72, 18, 110, '#16241b');
+    trunk(W * 0.90, 30, 158, '#101a14');
+    trunk(W * 0.56, 9, 70, '#1a2a1f');
+
+    // 수관 잎
+    const canopy = (cx, cy, r, color) => {
+      g.fillStyle = color;
+      g.beginPath();
+      g.ellipse(cx, cy, r, r * 0.62, 0, 0, Math.PI * 2);
+      g.fill();
+    };
+    canopy(W * 0.06, 26, 62, '#0e1912');
+    canopy(W * 0.26, 14, 52, '#12211a');
+    canopy(W * 0.5, 6, 58, '#0e1912');
+    canopy(W * 0.78, 16, 56, '#12211a');
+    canopy(W * 0.95, 30, 60, '#0e1912');
+
+    // 풀 포기
+    for (let i = 0; i < 40; i++) {
+      const x = Math.floor(rnd() * W);
+      const y = Math.floor(H * 0.55 + rnd() * H * 0.42);
+      g.fillStyle = rnd() < 0.5 ? 'rgba(96,132,72,0.35)' : 'rgba(64,96,54,0.4)';
+      g.fillRect(x, y, 1, 3);
+      g.fillRect(x + 2, y + 1, 1, 2);
+    }
+
+    // 어두운 비네트
+    const vig = g.createRadialGradient(W / 2, H * 0.62, H * 0.28, W / 2, H * 0.62, W * 0.72);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(0.65, 'rgba(0,0,0,0.22)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.66)');
+    g.fillStyle = vig;
+    g.fillRect(0, 0, W, H);
+  });
+}
+
+/** 전투 몬스터 — 안개에서 모습을 드러낸 그림자 짐승 (32×32 픽셀), 속성별 색 */
+function makeMonsterTextures(scene) {
+  // Step 8c — 시트의 몬스터(사슴뿔 짐승·골렘·슬라임·늑대)
+  const artMap = { fire: 'monster_fire', water: 'monster_water', earth: 'monster_earth', wind: 'monster_wind' };
+  if (ELEMENT_ORDER.every((el) => sheetKey(scene, artMap[el]))) {
+    const keys = {};
+    for (const el of ELEMENT_ORDER) keys[el] = artKey(artMap[el]);
+    return keys;
+  }
+
+  const keys = {};
+
+  for (const element of ELEMENT_ORDER) {
+    const p = ELEMENT_LOOK[element].mon;
+    const key = 'monster-' + element;
+    canvasTextureOutlined(scene, key, 32, 32, (g) => {
+      const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+
+      // 몸통 (아래로 흐트러지는 안개)
+      px(8, 14, 16, 11, p.body);
+      px(10, 12, 12, 4, p.body);
+      px(6, 17, 3, 6, p.bodyD);
+      px(23, 17, 3, 6, p.bodyD);
+      px(8, 25, 4, 2, p.bodyD);
+      px(14, 25, 3, 3, p.bodyD);
+      px(20, 25, 4, 2, p.bodyD);
+      px(11, 27, 2, 2, p.bodyD);
+      px(18, 27, 2, 3, p.bodyD);
+
+      // 위쪽 하이라이트
+      px(10, 12, 12, 1, p.bodyL);
+      px(9, 13, 4, 2, p.bodyL);
+      px(15, 16, 6, 1, p.bodyL);
+
+      // 뿔
+      px(8, 6, 2, 6, p.horn);
+      px(7, 4, 2, 3, p.horn);
+      px(22, 6, 2, 6, p.horn);
+      px(23, 4, 2, 3, p.horn);
+
+      // 눈 ( glow )
+      px(11, 15, 4, 3, '#1a1a24');
+      px(17, 15, 4, 3, '#1a1a24');
+      px(12, 16, 2, 2, p.eye);
+      px(18, 16, 2, 2, p.eye);
+
+      // 입
+      px(14, 20, 4, 1, '#151722');
+      px(13, 21, 1, 1, '#151722');
+      px(18, 21, 1, 1, '#151722');
+
+      // 몸통 점박이
+      px(11, 22, 1, 1, p.bodyL);
+      px(20, 23, 1, 1, p.bodyL);
+
+      // 속성 표식 — 몸통에 새겨진 룬
+      px(15, 18, 2, 2, p.accent);
+      px(13, 18, 1, 1, p.accent);
+      px(18, 18, 1, 1, p.accent);
+
+      // 속성별 장식
+      if (element === 'fire') {
+        px(15, 3, 2, 3, p.accent);   // 머리 위 불꽃
+        px(14, 5, 1, 2, p.accent);
+        px(17, 5, 1, 2, p.accent);
+      } else if (element === 'water') {
+        px(15, 2, 2, 4, p.accent);   // 고드름
+        px(12, 8, 1, 2, p.accent);
+        px(19, 8, 1, 2, p.accent);
+      } else if (element === 'earth') {
+        px(9, 10, 4, 2, p.accent);   // 바위 돌기
+        px(19, 10, 4, 2, p.accent);
+        px(15, 24, 2, 2, p.accent);
+      } else if (element === 'wind') {
+        px(5, 21, 4, 1, p.accent);   // 휘돌이 줄기
+        px(23, 23, 4, 1, p.accent);
+        px(4, 23, 3, 1, p.bodyL);
+      }
+    });
+    keys[element] = key;
+  }
+
+  return keys;
+}
+
+/** 베기 자국 — 때리기 연출용 */
+function makeSlashTexture(scene) {
+  const key = 'slash';
+  // Step 8c — 시트의 초승달 궤적(때리기 연출). 'slash' 키로 복사해 둡니다.
+  const art = sheetKey(scene, 'fx_crescent_strong');
+  if (art) {
+    const img = scene.textures.get(art).getSourceImage();
+    return canvasTexture(scene, key, 48, 48, (g) => {
+      g.imageSmoothingEnabled = false;
+      const k = Math.min(48 / img.width, 48 / img.height);
+      const w = Math.round(img.width * k);
+      const h = Math.round(img.height * k);
+      g.drawImage(img, Math.round((48 - w) / 2), Math.round((48 - h) / 2), w, h);
+    });
+  }
+  return canvasTexture(scene, key, 48, 48, (g) => {
+    g.clearRect(0, 0, 48, 48);
+    g.strokeStyle = 'rgba(255,246,214,0.95)';
+    g.lineWidth = 4;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.arc(24, 30, 20, -2.5, -0.7);
+    g.stroke();
+    g.strokeStyle = 'rgba(255,246,214,0.45)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(24, 26, 24, -2.6, -0.5);
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.25)';
+    g.fillRect(4, 24, 16, 2);
+  });
+}
+
+/* ════════════════════ Step 3 · 전직 교관 · 오러 검기 ════════════════════ */
+
+/**
+ * 전직 교관 NPC — 광장에 서서 오러를 골라 주는 사람.
+ * 로브·지팡이·회색 수염. 외부 이미지 없이 16×26 픽셀 그림을 2배로 그립니다.
+ */
+function makeInstructorTexture(scene) {
+  const art = sheetKey(scene, 'npc_instructor');
+  if (art) return art;
+  return canvasTextureOutlined(scene, 'npc-instructor', 16, 26, (g) => {
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+
+    // 지팡이
+    px(2, 7, 1, 19, '#7a5a34');
+    px(1, 4, 3, 3, '#c9a24a');
+    px(2, 3, 1, 1, '#ffe9a8');
+    px(2, 5, 1, 1, '#ffe9a8');
+
+    // 머리 (백발 + 수염)
+    px(5, 2, 7, 5, '#dcd7c9');
+    px(5, 2, 7, 1, '#f2eee2');
+    px(6, 4, 5, 4, '#e8c39a');
+    px(6, 8, 5, 2, '#dcd7c9');
+    px(7, 5, 1, 1, '#2a2018');
+    px(9, 5, 1, 1, '#2a2018');
+
+    // 로브
+    px(4, 10, 9, 12, '#3d3a63');
+    px(4, 10, 9, 1, '#c9a24a');
+    px(4, 16, 9, 1, '#c9a24a');
+    px(4, 22, 9, 2, '#2b2949');
+    // 어깨 망토
+    px(3, 10, 1, 6, '#2b2949');
+    px(13, 10, 1, 6, '#2b2949');
+    // 소매·손
+    px(3, 13, 1, 4, '#4c4878');
+    px(13, 13, 1, 4, '#4c4878');
+    px(13, 16, 1, 1, '#e8c39a');
+    // 발
+    px(6, 24, 2, 2, '#33261a');
+    px(10, 24, 2, 2, '#33261a');
+  });
+}
+
+/* ════════════════════ Step 6 · 마을 사람 NPC ════════════════════ */
+
+/**
+ * 마을 촌장 — 인자한 노인. 갈색 도포에 흰 수염, 나무 지팡이.
+ * 16×26 픽셀(교관과 같은 크기)을 2배로 그려 다른 캐릭터와 키를 맞춥니다.
+ */
+function makeChiefTexture(scene) {
+  const art = sheetKey(scene, 'npc_chief');
+  if (art) return art;
+  return canvasTextureOutlined(scene, 'npc-chief', 16, 26, (g) => {
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+
+    // 나무 지팡이
+    px(2, 9, 1, 16, '#7d5a30');
+    px(1, 7, 3, 2, '#b98f46');
+    px(2, 6, 1, 1, '#e2c07a');
+
+    // 머리 — 벅적한 회백색 머리·수염
+    px(5, 2, 7, 5, '#d9d3c3');
+    px(5, 2, 7, 1, '#f1ecdf');
+    px(6, 4, 5, 4, '#e8c39a');
+    px(7, 5, 1, 1, '#2a2018');
+    px(9, 5, 1, 1, '#2a2018');
+    px(6, 8, 5, 4, '#e4dfd1');
+    px(7, 9, 3, 3, '#f2eee4');
+    px(6, 7, 1, 1, '#cfc9b9');
+    px(10, 7, 1, 1, '#cfc9b9');
+
+    // 도포 (갈색) — 자락이 넓게 퍼진 모양
+    px(4, 11, 9, 11, '#6b5334');
+    px(4, 11, 9, 1, '#8a6a42');
+    px(4, 15, 9, 1, '#4e3b22');
+    px(5, 16, 7, 6, '#755c3a');
+    px(4, 22, 4, 3, '#5a4428');
+    px(9, 22, 4, 3, '#5a4428');
+    // 깃 — 금색 목선
+    px(6, 11, 5, 1, '#c9a24a');
+    px(7, 12, 3, 2, '#8a6a42');
+    // 소매·손 (왼손은 지팡이를 짚음)
+    px(3, 13, 1, 5, '#755c3a');
+    px(13, 13, 1, 5, '#755c3a');
+    px(2, 15, 2, 1, '#e8c39a');
+    px(13, 17, 1, 1, '#e8c39a');
+
+    // 금색 실록이 호사스러움을 살짝
+    px(4, 12, 1, 1, '#c9a24a');
+    px(12, 12, 1, 1, '#c9a24a');
+
+    // 발
+    px(6, 25, 2, 1, '#33261a');
+    px(10, 25, 2, 1, '#33261a');
+  });
+}
+
+/**
+ * 성문 경비병 — 투구·붉은 깃·창에 남색 갑옷.
+ * 성문 길목에 서서 오가는 사람을 지킵니다.
+ */
+function makeGuardTexture(scene) {
+  const art = sheetKey(scene, 'npc_guard');
+  if (art) return art;
+  return canvasTextureOutlined(scene, 'npc-guard', 16, 26, (g) => {
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+
+    // 창
+    px(1, 3, 1, 22, '#8a6a3a');
+    px(1, 1, 1, 2, '#d8dce6');
+    px(0, 2, 3, 1, '#aab0bc');
+    px(1, 6, 1, 1, '#c9a24a');
+
+    // 투구 + 붉은 깃
+    px(8, 0, 1, 3, '#b8412f');
+    px(7, 1, 3, 1, '#d4573f');
+    px(5, 2, 7, 3, '#9aa1ad');
+    px(5, 2, 7, 1, '#c3c9d3');
+    px(4, 4, 9, 1, '#7f8792');
+    px(8, 2, 1, 2, '#7f8792');
+
+    // 얼굴
+    px(6, 5, 5, 3, '#e8c39a');
+    px(7, 6, 1, 1, '#2a2018');
+    px(9, 6, 1, 1, '#2a2018');
+    px(8, 7, 1, 1, '#c9a07a');
+
+    // 목 · 어깨 갑옷
+    px(6, 8, 5, 1, '#d8d2c2');
+    px(3, 9, 2, 4, '#9aa1ad');
+    px(11, 9, 2, 4, '#9aa1ad');
+    px(3, 9, 2, 1, '#c3c9d3');
+    px(11, 9, 2, 1, '#c3c9d3');
+
+    // 남색 갑옷 + 금색 테두리
+    px(5, 9, 7, 10, '#2f4a7a');
+    px(5, 9, 7, 1, '#c9a24a');
+    px(5, 15, 7, 1, '#3a2a1e');
+    px(7, 10, 3, 5, '#3d5b8f');
+    px(8, 10, 1, 5, '#c9a24a');
+
+    // 팔·손 (창을 쥐움)
+    px(4, 11, 1, 5, '#2f4a7a');
+    px(12, 11, 1, 5, '#2f4a7a');
+    px(2, 15, 2, 1, '#e8c39a');
+    px(12, 16, 1, 1, '#e8c39a');
+
+    // 다리·부채
+    px(5, 19, 3, 5, '#33394a');
+    px(9, 19, 3, 5, '#33394a');
+    px(5, 24, 3, 2, '#2a231c');
+    px(9, 24, 3, 2, '#2a231c');
+  });
+}
+
+/** look 이름 → NPC 텍스처 키 (없는 이름은 교관 그림) */
+function makeNpcTexture(scene, look) {
+  if (look === 'chief') return makeChiefTexture(scene);
+  if (look === 'guard') return makeGuardTexture(scene);
+  if (look === 'admission') return makeAdmissionTexture(scene);
+  if (look === 'ranger') return makeRangerTexture(scene);
+  if (look === 'envoy') return makeEnvoyTexture(scene);
+  if (look === 'warlord') return makeWarlordTexture(scene);
+  return makeInstructorTexture(scene);
+}
+
+/**
+ * 오러 검기 궤적 — 「달의 계승자」 레퍼런스처럼 작은 캐릭터 대비 큼직하고 선명한 픽셀 초승달.
+ * 32×32 로 그린 뒤 3배 확대(96×96)해 픽셀 알갱이를 크게 보이게 합니다.
+ */
+function makeElementSlashTextures(scene) {
+  const keys = {};
+
+  for (const element of ELEMENT_ORDER) {
+    const el = ELEMENTS[element];
+    const key = 'eslash-' + element;
+    // Step 8c — 시트의 초승달 궤적을 오러 색으로 물들여 씁니다.
+    // (다른 코드가 'eslash-<속성>' 키를 그대로 찾으므로 같은 키로 복사해 둡니다)
+    const art = sheetKey(scene, 'eslash_' + element);
+    if (art) {
+      const img = scene.textures.get(art).getSourceImage();
+      canvasTexture(scene, key, 96, 96, (g) => {
+        g.imageSmoothingEnabled = false;
+        g.drawImage(img, 0, 0, 96, 96);
+      });
+      keys[element] = key;
+      continue;
+    }
+    canvasTexture(scene, key, 96, 96, (g) => {
+      const small = document.createElement('canvas');
+      small.width = 32;
+      small.height = 32;
+      const s = small.getContext('2d');
+      s.imageSmoothingEnabled = false;
+
+      const OUT_R = 14.2;
+      const IN_R = 12.4;
+      const oc = { x: 16, y: 16 };
+      const ic = { x: 19.5, y: 21.0 };
+
+      for (let y = 0; y < 32; y++) {
+        for (let x = 0; x < 32; x++) {
+          const dx = x + 0.5 - oc.x;
+          const dy = y + 0.5 - oc.y;
+          const d1 = Math.hypot(dx, dy);
+          const d2 = Math.hypot(x + 0.5 - ic.x, y + 0.5 - ic.y);
+          if (d1 > OUT_R || d2 <= IN_R) continue;
+
+          const outEdge = OUT_R - d1;          // 바깥쪽 가장자리에서의 거리
+          const inEdge = d2 - IN_R;            // 안쪽 가장자리에서의 거리
+          const band = Math.min(outEdge, inEdge);
+
+          let col;
+          if (band < 0.9) col = el.light;             // 안쪽은 거의 흰색
+          else if (band < 2.2) col = el.color;        // 가운데는 오러 색
+          else col = el.mid;                          // 바깥은 진한 색
+
+          // 픽셀 알갱이: 일부 칸은 밝게 튀게
+          const h = h3(x, y, element.length * 37);
+          if (band < 2.4 && (h & 7) === 0) col = el.light;
+          if (band > 2.4 && (h & 3) === 0) col = el.mid;
+          s.fillStyle = col;
+          s.fillRect(x, y, 1, 1);
+        }
+      }
+
+      // 궤적 끝의 튀는 불티(픽셀 알갱이)
+      const rnd = mulberryLocal(9137 + element.length * 71);
+      for (let i = 0; i < 26; i++) {
+        const a = -2.45 + rnd() * 1.55;              // 초승달 바깥쪽 방향
+        const r = OUT_R + 1 + rnd() * 5.5;
+        const sx = Math.round(oc.x + Math.cos(a) * r);
+        const sy = Math.round(oc.y + Math.sin(a) * r);
+        if (sx < 0 || sy < 0 || sx > 31 || sy > 31) continue;
+        s.fillStyle = rnd() < 0.5 ? el.color : el.light;
+        const sz = rnd() < 0.35 ? 2 : 1;
+        s.fillRect(sx, sy, sz, sz);
+      }
+
+      g.imageSmoothingEnabled = false;
+      g.drawImage(small, 0, 0, 32, 32, 0, 0, 96, 96);
+    });
+    keys[element] = key;
+  }
+
+  return keys;
+}
+
+/** 텍스처용 작은 난수기 (시드 고정 → 매번 같은 그림) */
+function mulberryLocal(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ════════════════════ Step 7 · 제국 아카데미 · 비밀의 숲 ════════════════════ */
+
+/**
+ * 폐허의 벽화 — 날개를 펼치고 목을 길게 뺀 짐승(용)의 형상.
+ * 돌판에 새겨진 선을 픽셀 블록으로 그립니다. 96×60 픽셀을 2배로 그려
+ * 캐릭터(16×24 · 2배)보다 큰 '벽'처럼 보이게 합니다.
+ */
+function makeMuralTexture(scene) {
+  const key = 'relic-mural';
+  // Step 8c — 시트의 용이 새겨진 비석
+  const art = sheetKey(scene, 'relic_stele');
+  if (art) return art;
+  return canvasTexture(scene, key, 192, 144, (g) => {
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
+    const carve = (x, y, w, h) => px(x, y, w, h, '#3b3527');
+    const hi = (x, y, w, h) => px(x, y, w, h, '#b4ab94');
+
+    // ── 돌판 (96 × 72 픽셀) ──
+    px(0, 0, 96, 72, '#4e4737');
+    px(2, 2, 92, 68, '#8b8371');
+    px(2, 2, 92, 3, '#a29a86');
+    px(2, 64, 92, 6, '#79715f');
+    px(2, 2, 3, 68, '#948c7a');
+    px(89, 2, 5, 68, '#6f6858');
+
+    // 돌 이음매 · 금
+    px(2, 20, 92, 1, '#7a7260');
+    px(2, 45, 92, 1, '#7a7260');
+    px(13, 2, 1, 18, '#6f6858');
+    px(64, 21, 1, 24, '#6f6858');
+    px(30, 46, 1, 18, '#6f6858');
+    px(80, 3, 1, 16, '#6f6858');
+
+    // 이끼
+    const rnd = mulberryLocal(7717);
+    for (let i = 0; i < 44; i++) {
+      const mx = 3 + Math.floor(rnd() * 88);
+      const my = rnd() < 0.55 ? 2 + Math.floor(rnd() * 4) : 62 + Math.floor(rnd() * 6);
+      px(mx, my, 1 + Math.floor(rnd() * 2), 1, rnd() < 0.5 ? '#4d6a3f' : '#5d7c49');
+    }
+
+    // ── 새겨진 짐승: 긴 목 + 뿔 두 개 + 펼친 날개 ──
+    const wing = (ax, ay, bx, by, cx, cy) => {
+      const minX = Math.floor(Math.min(ax, bx, cx));
+      const maxX = Math.ceil(Math.max(ax, bx, cx));
+      const minY = Math.floor(Math.min(ay, by, cy));
+      const maxY = Math.ceil(Math.max(ay, by, cy));
+      const sign = (x1, y1, x2, y2, x3, y3) => (x1 - x3) * (y2 - y3) - (x2 - x3) * (y1 - y3);
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const d1 = sign(x, y, ax, ay, bx, by);
+          const d2 = sign(x, y, bx, by, cx, cy);
+          const d3 = sign(x, y, cx, cy, ax, ay);
+          const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+          const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+          if (!(hasNeg && hasPos)) carve(x, y, 1, 1);
+        }
+      }
+    };
+    // 날개 (몸 뒤에서 양쪽으로 크게)
+    wing(48, 46, 10, 22, 28, 54);
+    wing(56, 46, 90, 24, 72, 54);
+    // 날개 살
+    for (const [x, y] of [[44, 42], [38, 37], [32, 32], [26, 27], [20, 23]]) hi(x, y, 1, 1);
+    for (const [x, y] of [[44, 46], [36, 46], [28, 47], [22, 48]]) hi(x, y, 1, 1);
+    for (const [x, y] of [[60, 42], [66, 37], [72, 32], [78, 27], [83, 24]]) hi(x, y, 1, 1);
+    for (const [x, y] of [[60, 46], [68, 46], [76, 47], [82, 48]]) hi(x, y, 1, 1);
+
+    // 몸통 — 둥근 덩어리
+    for (let y = 44; y <= 62; y++) {
+      const t = (y - 53) / 9;
+      const half = Math.round(16 * Math.sqrt(Math.max(0, 1 - t * t)));
+      if (half < 1) continue;
+      carve(58 - half, y, half * 2, 1);
+      hi(58 - half, y, 1, 1);
+    }
+
+    // 긴 목 — 몸통에서 왼쪽 위 머리까지 (가는 곡선)
+    const neck = [[52, 48], [50, 44], [48, 41], [46, 38], [44, 35], [42, 32], [40, 29], [38, 26], [36, 23]];
+    for (const [x, y] of neck) { carve(x - 1, y, 4, 3); hi(x - 1, y, 1, 1); }
+
+    // 머리 · 주둥이 · 턱
+    carve(24, 12, 15, 10);
+    carve(18, 15, 8, 6);
+    hi(24, 12, 15, 1);
+    carve(34, 17, 2, 2);            // 눈
+    hi(36, 17, 2, 2);
+    carve(22, 22, 11, 2);           // 턱
+    carve(16, 20, 6, 2);            // 아래 주둥이
+
+    // 뿔 두 개 (위로 뻗은)
+    carve(26, 9, 2, 4); carve(25, 4, 2, 6); carve(24, 1, 1, 4);
+    carve(34, 9, 2, 4); carve(36, 4, 2, 6); carve(37, 1, 1, 4);
+
+    // 다리 · 발톱
+    carve(48, 60, 4, 8); carve(45, 66, 9, 2);
+    carve(64, 60, 4, 8); carve(61, 66, 9, 2);
+    hi(48, 60, 1, 8); hi(64, 60, 1, 8);
+
+    // 꼬리 — 오른쪽으로 길게 뻗어 살짝 말림
+    for (const [x, y] of [[74, 56], [78, 59], [82, 61], [86, 61], [89, 58], [90, 54]]) carve(x, y, 3, 2);
+    carve(91, 50, 2, 3);
+  });
+}
+
+/** 폐허의 담장 조각 — 무너진 돌담. 위쪽이 들쭉날쭉합니다. */
+function makeRuinWallTexture(scene) {
+  const key = 'relic-ruin-wall';
+  // Step 8c — 시트의 이끼 낀 돌담
+  const art = sheetKey(scene, 'ruin_wall_long');
+  if (art) return art;
+  return canvasTexture(scene, key, 132, 76, (g) => {
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
+
+    // 벽 몸체
+    px(0, 8, 66, 30, '#7d7568');
+    px(0, 8, 66, 2, '#968d7d');
+    px(0, 34, 66, 4, '#685f53');
+
+    // 위쪽을 들쭉날쭉하게 깎아 냅니다 (무너진 담장)
+    const rnd = mulberryLocal(3311);
+    for (let x = 0; x < 66; x++) {
+      const notch = 8 + Math.round(rnd() * 14);
+      g.clearRect(x * 2, 0, 2, notch * 2);
+      // 깎인 자리에 밝은 단면
+      px(x, notch, 1, 1, '#a39a89');
+    }
+
+    // 벽돌 이음매
+    for (let row = 0; row < 3; row++) {
+      const y = 14 + row * 7;
+      px(0, y, 66, 1, '#6a6255');
+      for (let x = (row % 2) * 5; x < 66; x += 10) px(x, y - 6, 1, 6, '#6a6255');
+    }
+
+    // 이끼
+    for (let i = 0; i < 26; i++) {
+      px(Math.floor(rnd() * 66), 9 + Math.floor(rnd() * 28), 1 + Math.floor(rnd() * 2), 1,
+        rnd() < 0.5 ? '#4d6a3f' : '#3f5a36');
+    }
+  });
+}
+
+/** 폐허의 돌무더기 (작은 장식) */
+function makeRubbleTexture(scene) {
+  const key = 'relic-rubble';
+  // Step 8c — 시트의 이끼 낀 바위를 돌무더기로
+  const art = sheetKey(scene, 'rock_mossy');
+  if (art) return art;
+  return canvasTexture(scene, key, 48, 24, (g) => {
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
+    px(2, 7, 7, 5, '#857c6c');
+    px(2, 7, 7, 1, '#9a9181');
+    px(10, 8, 5, 4, '#77705f');
+    px(16, 6, 4, 6, '#8b8371');
+    px(9, 3, 4, 3, '#7f7767');
+    px(0, 10, 24, 2, '#5f5847');
+  });
+}
+
+/** 훈련장 허수아비 — 짚 몸통과 자루 머리, 밀짚모자. */
+function makeDummyTexture(scene) {
+  const key = 'prop-dummy';
+  // Step 8c — 시트 톤(검은 외곽선 + 밀짚·나무)에 맞춰 만든 허수아비
+  const art = sheetKey(scene, 'dummy');
+  if (art) return art;
+  return canvasTexture(scene, key, 40, 64, (g) => {
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
+
+    // 그림자 · 받침
+    px(4, 31, 12, 1, 'rgba(0,0,0,0.28)');
+    px(7, 29, 6, 2, '#5a4028');
+    // 기둥
+    px(9, 12, 2, 18, '#6f5133');
+    px(9, 12, 1, 18, '#835f3c');
+    // 가로대
+    px(3, 15, 14, 2, '#6f5133');
+    px(3, 15, 14, 1, '#835f3c');
+
+    // 짚 몸통
+    px(6, 16, 8, 9, '#c9b073');
+    px(6, 16, 8, 1, '#dcc78f');
+    for (let i = 0; i < 5; i++) px(6, 18 + i * 1.4 | 0, 8, 1, '#b19457');
+    px(4, 17, 2, 3, '#c9b073');
+    px(14, 17, 2, 3, '#c9b073');
+
+    // 머리 자루
+    px(6, 6, 8, 8, '#d8c79a');
+    px(6, 6, 8, 1, '#e8d9b0');
+    px(7, 9, 2, 2, '#6b5334');
+    px(11, 9, 2, 2, '#6b5334');
+    px(9, 9, 2, 1, '#6b5334');
+    px(8, 12, 4, 1, '#8a6a42');     // 입 (자루 꿰맨 자리)
+
+    // 밀짚모자
+    px(4, 4, 12, 2, '#a98542');
+    px(4, 4, 12, 1, '#c29c52');
+    px(6, 2, 8, 2, '#b8934e');
+    px(6, 2, 8, 1, '#cfa963');
+
+    // 발
+    px(8, 29, 4, 2, '#5a4028');
+  });
+}
+
+/** 축제 등불 — 초보자의 마을 축제날 장식. */
+function makeLanternTexture(scene) {
+  const key = 'prop-lantern';
+  return canvasTexture(scene, key, 20, 34, (g) => {
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
+    // 줄
+    px(9, 0, 1, 4, '#4a3520');
+    px(8, 3, 3, 1, '#c9a24a');
+    // 몸통
+    px(4, 4, 9, 11, '#d24b34');
+    px(4, 4, 9, 1, '#e8724f');
+    px(4, 14, 9, 1, '#a83a28');
+    px(6, 6, 5, 7, '#ffd98a');
+    px(7, 7, 3, 5, '#fff2c4');
+    // 위·아래 금장
+    px(4, 3, 9, 1, '#e0c47a');
+    px(4, 15, 9, 1, '#c9a24a');
+    px(8, 16, 2, 2, '#a98542');
+    // 술
+    px(8, 18, 1, 3, '#b8934e');
+  });
+}
+
+/** 입학 교관 — 제식 예복과 입학 명단(두루마리). */
+function makeAdmissionTexture(scene) {
+  const art = sheetKey(scene, 'npc_admission');
+  if (art) return art;
+  return canvasTextureOutlined(scene, 'npc-admission', 16, 26, (g) => {
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+
+    // 두루마리 (오른손)
+    px(12, 12, 3, 8, '#efe6c9');
+    px(12, 12, 3, 1, '#c9a24a');
+    px(12, 16, 3, 1, '#b3a888');
+    px(12, 18, 3, 1, '#b3a888');
+
+    // 머리 — 짧은 회색 머리
+    px(5, 2, 7, 5, '#c4bfb1');
+    px(5, 2, 7, 1, '#ded9cb');
+    px(6, 4, 5, 4, '#e8c39a');
+    px(7, 5, 1, 1, '#2a2018');
+    px(9, 5, 1, 1, '#2a2018');
+
+    // 예복 — 남색 + 금장 띠
+    px(4, 10, 9, 12, '#2f4a7a');
+    px(4, 10, 9, 1, '#c9a24a');
+    px(4, 15, 9, 1, '#c9a24a');
+    px(7, 10, 3, 12, '#3d5b8f');
+    px(8, 10, 1, 12, '#c9a24a');
+    // 어깨 망토
+    px(3, 10, 1, 6, '#22375c');
+    px(13, 10, 1, 6, '#22375c');
+    // 소매·손
+    px(3, 13, 1, 4, '#3d5b8f');
+    px(13, 13, 1, 4, '#3d5b8f');
+    px(13, 17, 1, 1, '#e8c39a');
+    // 발
+    px(6, 24, 2, 2, '#33261a');
+    px(10, 24, 2, 2, '#33261a');
+  });
+}
+
+/** 실습 교관 — 후드를 쓴 야외 복장, 어깨에 활. */
+function makeRangerTexture(scene) {
+  const art = sheetKey(scene, 'npc_ranger');
+  if (art) return art;
+  return canvasTextureOutlined(scene, 'npc-ranger', 16, 26, (g) => {
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+
+    // 활 (왼쪽)
+    px(1, 8, 1, 12, '#7a5a34');
+    px(2, 8, 1, 2, '#8f6b3e');
+    px(2, 18, 1, 2, '#8f6b3e');
+    px(2, 10, 1, 8, '#c9b073');
+    px(1, 10, 1, 8, '#5d4425');
+
+    // 후드
+    px(4, 1, 9, 6, '#3d5a3a');
+    px(4, 1, 9, 1, '#4e6f48');
+    px(5, 3, 7, 4, '#2c4429');
+    px(6, 4, 5, 3, '#e2bd93');
+    px(7, 5, 1, 1, '#2a2018');
+    px(9, 5, 1, 1, '#2a2018');
+
+    // 망토
+    px(4, 9, 9, 13, '#4a6b45');
+    px(3, 9, 1, 9, '#39533a');
+    px(13, 9, 1, 9, '#39533a');
+    px(4, 9, 9, 1, '#5f8257');
+    px(4, 14, 9, 1, '#33502f');
+    // 가슴 끈
+    px(8, 10, 1, 8, '#8a6a42');
+    px(9, 12, 2, 2, '#c9a24a');
+    // 소매·손
+    px(3, 12, 1, 5, '#4a6b45');
+    px(13, 12, 1, 5, '#4a6b45');
+    px(13, 16, 1, 1, '#e2bd93');
+    // 다리·장화
+    px(6, 22, 2, 4, '#33402f');
+    px(9, 22, 2, 4, '#33402f');
+    px(6, 25, 2, 1, '#2a231c');
+    px(9, 25, 2, 1, '#2a231c');
+  });
+}
+
+/** 은은한 빛무리 — 축제 등불·연출용 (가산 합성으로 겹쳐 그립니다). */
+function makeGlowTexture(scene) {
+  return canvasTexture(scene, 'fx-glow', 64, 64, (g) => {
+    const grd = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+    grd.addColorStop(0, 'rgba(255, 232, 168, 0.85)');
+    grd.addColorStop(0.45, 'rgba(255, 202, 110, 0.32)');
+    grd.addColorStop(1, 'rgba(255, 180, 70, 0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+  });
+}
+
+/* ════════════════ Step 9 · 2막 네 지역 (늪지 · 협곡 · 서리 · 유적) ════════════════ */
+
+/**
+ * 20×26 격자로 그린 코드 픽셀 NPC를 40×52(시트 NPC와 같은 크기)로 두 배 확대해 굽습니다.
+ * (시트에 없는 그림은 이렇게 시트 톤·해상도에 맞춰 새로 그립니다 — 허수아비와 같은 방식)
+ */
+function canvasTexture2xOutlined(scene, key, draw, color) {
+  return canvasTextureOutlined(scene, key, 40, 52, (g) => {
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
+    draw(px);
+  }, color || '#0d0b12');
+}
+
+/** 마왕의 부하 — 뿔 달린 투구와 어두운 망토. 덤비지 않고 한마디만 남기는 사람. */
+function makeEnvoyTexture(scene) {
+  const key = 'npc-envoy';
+  if (scene.textures.exists(key)) return key;
+  return canvasTexture2xOutlined(scene, key, (px) => {
+    // 뿔
+    px(5, 1, 2, 2, '#b8ac96');
+    px(6, 3, 1, 2, '#8f8574');
+    px(13, 1, 2, 2, '#b8ac96');
+    px(13, 3, 1, 2, '#8f8574');
+    // 투구
+    px(6, 4, 8, 6, '#3a3346');
+    px(7, 4, 6, 1, '#4d4560');
+    px(6, 6, 8, 2, '#14111c');
+    px(8, 7, 1, 1, '#e0503a');
+    px(11, 7, 1, 1, '#e0503a');
+    // 어깨 · 가슴
+    px(4, 10, 12, 4, '#2b2536');
+    px(3, 10, 1, 3, '#463d58');
+    px(16, 10, 1, 3, '#463d58');
+    px(5, 13, 10, 8, '#332b40');
+    px(5, 16, 10, 1, '#6b5a8a');
+    px(9, 14, 2, 2, '#b04a5a');
+    // 팔 · 손
+    px(3, 13, 2, 6, '#2b2536');
+    px(15, 13, 2, 6, '#2b2536');
+    px(3, 19, 2, 2, '#8a7a86');
+    px(15, 19, 2, 2, '#8a7a86');
+    // 망토 자락 · 다리
+    px(4, 18, 3, 5, '#241f2e');
+    px(13, 18, 3, 5, '#241f2e');
+    px(7, 21, 2, 3, '#241f2e');
+    px(11, 21, 2, 3, '#241f2e');
+    px(6, 24, 3, 2, '#1a1622');
+    px(11, 24, 3, 2, '#1a1622');
+  });
+}
+
+/** 마왕 — 검은 갑옷과 뾰족한 관, 붉은 눈. 싸우지 않고 명분만 말하는 존재. */
+function makeWarlordTexture(scene) {
+  const key = 'npc-warlord';
+  if (scene.textures.exists(key)) return key;
+  return canvasTexture2xOutlined(scene, key, (px) => {
+    // 관(뿔 세 개)
+    px(2, 0, 2, 3, '#cfc4ae');
+    px(16, 0, 2, 3, '#cfc4ae');
+    px(9, 0, 2, 2, '#cfc4ae');
+    // 머리 · 눈
+    px(6, 3, 8, 6, '#2a2230');
+    px(7, 5, 6, 3, '#1b1620');
+    px(8, 6, 1, 1, '#ff5040');
+    px(11, 6, 1, 1, '#ff5040');
+    // 목가리개
+    px(5, 9, 10, 3, '#3a2f42');
+    // 어깨 갑옷
+    px(2, 9, 4, 5, '#4a3a55');
+    px(14, 9, 4, 5, '#4a3a55');
+    px(1, 8, 2, 2, '#6a5478');
+    px(17, 8, 2, 2, '#6a5478');
+    // 가슴 판금
+    px(5, 11, 10, 9, '#33293c');
+    px(7, 12, 1, 7, '#4a3c56');
+    px(12, 12, 1, 7, '#4a3c56');
+    px(9, 13, 2, 2, '#c03030');
+    px(5, 19, 10, 1, '#7a5a3a');
+    // 망토
+    px(3, 12, 2, 10, '#241c2c');
+    px(15, 12, 2, 10, '#241c2c');
+    // 팔 · 장갑
+    px(3, 13, 2, 5, '#33293c');
+    px(15, 13, 2, 5, '#33293c');
+    px(3, 17, 2, 2, '#4a3c56');
+    px(15, 17, 2, 2, '#4a3c56');
+    // 다리 · 장화
+    px(6, 20, 8, 4, '#2a2230');
+    px(6, 24, 3, 2, '#171219');
+    px(11, 24, 3, 2, '#171219');
+  });
+}
+
+/** 오래된 갑옷 — 진흙에 반쯤 잠긴 제국식 갑옷 (장면 6의 조사물). */
+function makeArmorRelicTexture(scene) {
+  const key = 'relic-armor';
+  if (scene.textures.exists(key)) return key;
+  return canvasTextureOutlined(scene, key, 64, 48, (g) => {
+    const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
+    // 진흙 바닥
+    px(2, 16, 28, 7, '#463c2c');
+    px(3, 20, 26, 3, '#372f22');
+    px(6, 15, 20, 1, '#57492f');
+    // 갑옷 — 반쯤 잠긴 가슴판
+    px(8, 8, 16, 9, '#8a8f96');
+    px(8, 8, 16, 1, '#a4a9b0');
+    px(9, 11, 14, 1, '#6f747c');
+    px(9, 14, 14, 1, '#6f747c');
+    px(11, 12, 3, 2, '#7a4a30');      // 녹
+    px(15, 10, 3, 3, '#c9a24a');      // 제국 문장
+    px(16, 11, 1, 1, '#7a5a1c');
+    // 왼쪽 어깨
+    px(5, 7, 6, 6, '#9aa0a8');
+    px(5, 7, 6, 1, '#b0b6bd');
+    px(5, 12, 6, 1, '#6f747c');
+    // 눞힌 투구
+    px(19, 6, 7, 6, '#8a8f96');
+    px(20, 9, 5, 1, '#3a3f46');
+    px(22, 4, 2, 3, '#b03a30');
+    // 진흙 · 이끼
+    px(8, 16, 16, 2, '#463c2c');
+    px(7, 12, 2, 2, '#4f6b3a');
+    px(18, 15, 2, 1, '#4f6b3a');
+  });
+}
+
+/** 유물 이름(look) → 조사 그림 */
+function makeRelicTextureFor(scene, look) {
+  if (look === 'armor') return makeArmorRelicTexture(scene);
+  return makeMuralTexture(scene);
+}
+
+/** 필드 몬스터 그림 — 구름처럼 발밑 안개와 함께(사용자 지정 look). */function makeCloudLookTexture(scene, look) {
+  const art = sheetKey(scene, look);
+  if (!art) return null;
+  const key = 'cloud-look-' + look;
+  if (scene.textures.exists(key)) return key;
+  return canvasTexture(scene, key, 128, 72, (g) => {
+    g.imageSmoothingEnabled = false;
+    const img = scene.textures.get(art).getSourceImage();
+    g.drawImage(img, 16, 6, 96, 64);
+  });
+}
+
+/** 전투 몬스터 그림 — 사용자 지정 look(시트 그림 이름)이 있으면 그 그림. */
+function makeBattleLookTexture(scene, look) {
+  const art = sheetKey(scene, look);
+  return art || null;
+}
+
+/* ════════════════ Step 10 · 초보자의 마을 — 성곽 도시 그림 ════════════════
+ * 영무 님이 보내준 마을 그림(성벽 · 중앙 분수 광장 · 풍차 밭 · 시장 · 별 광장)을
+ * 게임의 쿼터뷰 타일에 맞춰 코드 픽셀로 다시 그렸습니다(외부 이미지 없음).
+ * 설계 좌표는 '화면 픽셀'이고, villageArt가 절반 해상도로 찍은 뒤 2배로 늘려
+ * 캐릭터 스프라이트와 같은 '그림 픽셀 1개 = 화면 2px' 결을 냅니다.
+ * ------------------------------------------------------------------ */
+
+/** 그림 도구 — px(찍기) · poly(다각형) · ell(타원) · line(선)
+ * w·h 는 화면 픽셀 크기입니다. 그림은 절반 해상도(w/2 × h/2)로 찍은 뒤 2배로 늘립니다. */
+function villageArt(scene, key, w, h, draw, outline) {
+  if (scene.textures.exists(key)) return key;
+  const cw = Math.max(1, Math.round(w / 2));
+  const chh = Math.max(1, Math.round(h / 2));
+  const half = document.createElement('canvas');
+  half.width = cw;
+  half.height = chh;
+  const g = half.getContext('2d');
+  g.imageSmoothingEnabled = false;
+
+  const S = 0.5;   // 설계 좌표(화면 px) → 그림 픽셀
+  const px = (x, y, ww, hh, c) => {
+    if (!c) return;
+    g.fillStyle = c;
+    g.fillRect(Math.round(x * S), Math.round(y * S), Math.max(1, Math.round(ww * S)), Math.max(1, Math.round(hh * S)));
+  };
+  const poly = (pts0, c) => {
+    if (!c) return;
+    const pts = pts0.map((p) => [p[0] * S, p[1] * S]);
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const p of pts) { minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); }
+    g.fillStyle = c;
+    for (let y = Math.floor(minY); y < Math.ceil(maxY); y++) {
+      const yc = y + 0.5;
+      const xs = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        if ((a[1] <= yc && b[1] > yc) || (b[1] <= yc && a[1] > yc)) {
+          xs.push(a[0] + ((yc - a[1]) / (b[1] - a[1])) * (b[0] - a[0]));
+        }
+      }
+      xs.sort((p, q) => p - q);
+      for (let i = 0; i + 1 < xs.length; i += 2) {
+        const x0 = Math.round(xs[i]);
+        const x1 = Math.round(xs[i + 1]);
+        if (x1 > x0) g.fillRect(x0, y, x1 - x0, 1);
+      }
+    }
+  };
+  const ell = (cx0, cy0, rx0, ry0, c) => {
+    if (!c) return;
+    g.fillStyle = c;
+    const cx = cx0 * S;
+    const cy = cy0 * S;
+    const rx = rx0 * S;
+    const ry = ry0 * S;
+    for (let y = -Math.ceil(ry); y <= Math.ceil(ry); y++) {
+      const t = ry > 0 ? y / ry : 0;
+      const half2 = Math.sqrt(Math.max(0, 1 - t * t)) * rx;
+      const x0 = Math.round(cx - half2);
+      const x1 = Math.round(cx + half2);
+      if (x1 > x0) g.fillRect(x0, Math.round(cy) + y, x1 - x0, 1);
+    }
+  };
+  const line = (xa, ya, xb, yb, c, t) => {
+    if (!c) return;
+    const thick = Math.max(1, t || 1);
+    const steps = Math.max(2, Math.ceil(Math.max(Math.abs(xb - xa), Math.abs(yb - ya)) * 0.8));
+    for (let i = 0; i <= steps; i++) {
+      const k = i / steps;
+      px(xa + (xb - xa) * k, ya + (yb - ya) * k, thick, thick, c);
+    }
+  };
+
+  draw({ px, poly, ell, line, g, w: cw, h: chh });
+  outlinePixels(g, cw, chh, outline || '#0d0b12');
+
+  return canvasTexture(scene, key, w, h, (ctx) => {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(half, 0, 0, cw, chh, 0, 0, Math.round(w), Math.round(h));
+  });
+}
+
+/** 성벽 한 칸 — 성벽 위 길에 총안(merlon)을 세운 돌담.
+ * 설계 좌표는 화면 픽셀(타일 폭 64 · 높이 104). */
+function makeWallTexture(scene) {
+  return villageArt(scene, 'v-wall', TW, 104, ({ px, poly }) => {
+    const A = TW / 2;        // 32 — 타일 반폭
+    const B = 16;            // 16 — 타일 반높이
+    const HH = 56;           // 성벽 높이
+    const by = 102;          // 바닥 앞 꼭짓점
+
+    const Lv = [0, by - B];
+    const Rv = [A * 2, by - B];
+    const Bv = [A, by];
+    const Tv = [A, by - B * 2];
+    const up = (p, d) => [p[0], p[1] - d];
+    const Lt = up(Lv, HH);
+    const Rt = up(Rv, HH);
+    const Bt = up(Bv, HH);
+    const Tt = up(Tv, HH);
+
+    // 벽 몸통 (빛 받는 왼면 / 그늘 오른면)
+    poly([Lv, Bv, Bt, Lt], '#a8a08e');
+    poly([Bv, Rv, Rt, Bt], '#827b6e');
+    // 성벽 위 길
+    poly([Lt, Tt, Rt, Bt], '#cdc5b2');
+    // 바깥쪽 난간 그늘 (먼 쪽 두 변)
+    poly([Lt, Tt, [Tt[0], Tt[1] + 4], [Lt[0], Lt[1] + 4]], 'rgba(0,0,0,0.10)');
+
+    // 돌 줄눈 (앞면)
+    for (let i = 1; i <= 3; i++) {
+      const y = by - B - (HH * i) / 4;
+      px(3 + i * 2, y + 1, A - 6, 2, '#958d7d');
+      px(A + 3, y + 5, A - 6, 2, '#6d665b');
+    }
+    for (let i = 0; i < 3; i++) {
+      const t = 0.18 + i * 0.3;
+      px(3 + (A - 8) * t, by - B - 8, 2, HH * 0.42, '#9c9484');
+      px(A + 6 + (A - 10) * t, by - B - 12, 2, HH * 0.46, '#736c60');
+    }
+
+    // 총안 — 먼 쪽 두 변에 낮은 돌을 드문드문 세웁니다
+    const merlon = (p, q, k) => {
+      const x = p[0] + (q[0] - p[0]) * k;
+      const y = p[1] + (q[1] - p[1]) * k;
+      px(x - 8, y - 12, 16, 13, '#c3bba8');
+      px(x - 8, y - 12, 16, 2, '#d9d1bd');
+      px(x + 4, y - 11, 3, 12, '#a09889');
+    };
+    merlon(Lt, Tt, 0.5);
+    merlon(Tt, Rt, 0.5);
+
+    // 밑동 그늘
+    poly([Lv, Bv, up(Bv, 6), up(Lv, 6)], 'rgba(0,0,0,0.16)');
+    poly([Bv, Rv, up(Rv, 6), up(Bv, 6)], 'rgba(0,0,0,0.24)');
+  });
+}
+
+/* ── 개별 건물·소품 그림 ── */
+
+/** 중앙 분수대 — 2단 수반과 물줄기, 기사 석상 */
+function makeFountainTexture(scene) {
+  return villageArt(scene, 'v-fountain', 132, 118, ({ px, poly, ell, line }) => {
+    // 바닥 그림자 · 큰 수반
+    ell(66, 106, 56, 13, 'rgba(0,0,0,0.22)');
+    ell(66, 96, 54, 17, '#6a6559');
+    ell(66, 92, 54, 17, '#a29a8b');
+    ell(66, 88, 54, 16, '#c9c1ae');
+    ell(66, 92, 46, 13, '#3f7fae');
+    ell(66, 90, 46, 12, '#63a9d8');
+    // 잔물결
+    px(30, 90, 16, 2, '#a4d8f0');
+    px(68, 97, 22, 2, '#8ecbe9');
+    px(46, 82, 14, 2, '#bce6f8');
+    px(84, 84, 10, 2, '#bce6f8');
+    // 수반 돌 테두리 하이라이트
+    for (let i = -40; i <= 40; i += 8) {
+      const t = i / 46;
+      px(66 + i, 89 - 13 * Math.sqrt(Math.max(0, 1 - t * t)), 5, 3, '#ded6c1');
+    }
+
+    // 1단 기둥
+    px(58, 62, 16, 26, '#b5ad9c');
+    px(58, 62, 5, 26, '#cfc7b4');
+    px(68, 62, 5, 26, '#958d7f');
+    px(58, 72, 16, 2, '#877f72');
+    px(58, 84, 16, 2, '#877f72');
+
+    // 2단 수반
+    ell(66, 60, 30, 9, '#a29a8b');
+    ell(66, 56, 30, 9, '#cbc3b0');
+    ell(66, 58, 24, 6, '#6fa9cc');
+    ell(66, 57, 24, 5, '#9cd2ee');
+
+    // 2단 기둥
+    px(62, 40, 8, 15, '#b5ad9c');
+    px(62, 40, 3, 15, '#d2cab7');
+
+    // 꼭대기 물그릇 + 석상
+    ell(66, 39, 13, 5, '#c9c1ae');
+    ell(66, 38, 9, 3, '#a5d8f0');
+    px(62, 22, 8, 15, '#d8d2c0');
+    px(63, 15, 6, 7, '#e4ddca');
+    px(61, 12, 10, 3, '#c9a24a');
+    px(55, 20, 6, 3, '#cfc7b4');
+    px(71, 20, 6, 3, '#cfc7b4');
+    px(65, 32, 10, 3, '#b7dff2');
+
+    // 떨어지는 물줄기
+    line(52, 40, 44, 84, '#6fbde4', 3);
+    line(80, 40, 88, 84, '#6fbde4', 3);
+    line(54, 40, 47, 82, '#c9eefc', 2);
+    line(78, 40, 85, 82, '#c9eefc', 2);
+    // 물보라
+    px(38, 82, 6, 3, '#d9f2ff');
+    px(86, 82, 6, 3, '#d9f2ff');
+    px(60, 84, 12, 2, '#e6f7ff');
+  });
+}
+
+/** 풍차 — 넓은 돌 탑과 네 날개 */
+function makeWindmillTexture(scene) {
+  return villageArt(scene, 'v-windmill', 140, 190, ({ px, poly, ell, line }) => {
+    ell(70, 184, 44, 9, 'rgba(0,0,0,0.26)');
+
+    // 탑 몸통 (아래가 넓은 사다리꼴)
+    poly([[44, 62], [96, 62], [108, 178], [32, 178]], '#b7b0a0');
+    poly([[70, 62], [96, 62], [108, 178], [70, 178]], '#9a9384');
+    poly([[44, 62], [58, 62], [50, 178], [32, 178]], '#c8c1b0');
+    // 돌 줄눈
+    for (let i = 1; i < 9; i++) {
+      const y = 62 + i * 12.5;
+      const wd = 22 + i * 2.1;
+      px(70 - wd, y, wd * 2, 2, '#a69f8f');
+      px(70, y + 2, wd, 1, '#867f71');
+    }
+    // 지붕(둥근 회색 덮개)
+    ell(70, 56, 32, 14, '#5f5e6c');
+    ell(70, 52, 32, 13, '#7d7c88');
+    ell(70, 48, 27, 10, '#9796a0');
+    px(46, 48, 48, 3, '#b2b0b8');
+    // 문 · 창
+    poly([[58, 178], [82, 178], [82, 146], [70, 138], [58, 146]], '#5b4026');
+    px(61, 150, 18, 26, 'rgba(0,0,0,0.10)');
+    px(58, 100, 8, 10, '#43331f');
+    px(76, 126, 8, 10, '#43331f');
+    px(57, 99, 3, 11, '#6b5334');
+
+    // 날개 — 허브에서 45° 네 방향
+    const hub = [70, 66];
+    const sail = (dx, dy) => {
+      const nx = -dy;
+      const ny = dx;
+      const L = 60;
+      const W = 11;
+      const tipX = hub[0] + dx * L;
+      const tipY = hub[1] + dy * L;
+      line(hub[0], hub[1], tipX, tipY, '#8a6a42', 3);
+      poly([
+        [hub[0] + dx * 6 + nx * 3, hub[1] + dy * 6 + ny * 3],
+        [tipX + nx * 3, tipY + ny * 3],
+        [tipX + nx * W, tipY + ny * W],
+        [hub[0] + dx * 6 + nx * W, hub[1] + dy * 6 + ny * W]
+      ], '#ece6d2');
+      poly([
+        [hub[0] + dx * 6 + nx * (W - 3), hub[1] + dy * 6 + ny * (W - 3)],
+        [tipX + nx * (W - 3), tipY + ny * (W - 3)],
+        [tipX + nx * W, tipY + ny * W],
+        [hub[0] + dx * 6 + nx * W, hub[1] + dy * 6 + ny * W]
+      ], '#cdc6ae');
+      for (let k = 2; k <= 4; k++) {
+        const t = k / 5;
+        line(hub[0] + (tipX - hub[0]) * t + nx * 3, hub[1] + (tipY - hub[1]) * t + ny * 3,
+          hub[0] + (tipX - hub[0]) * t + nx * W, hub[1] + (tipY - hub[1]) * t + ny * W, '#bdb69f', 2);
+      }
+      px(tipX + nx * 3 - 2, tipY + ny * 3 - 2, 5, 5, '#7a5a34');
+    };
+    ell(70, 66, 8, 8, '#6b5334');
+    ell(70, 65, 5, 5, '#96713f');
+    sail(0.707, -0.707);
+    sail(0.707, 0.707);
+    sail(-0.707, 0.707);
+    sail(-0.707, -0.707);
+  });
+}
+
+/** 성문 탑 · 망루 — 둥근 돌탑 + 푸른 원뿔 지붕 + 깃발 */
+function makeRoundTowerTexture(scene) {
+  return villageArt(scene, 'v-tower', 84, 158, ({ px, poly, ell, line }) => {
+    ell(42, 152, 26, 7, 'rgba(0,0,0,0.26)');
+    // 몸통
+    poly([[26, 62], [58, 62], [62, 148], [22, 148]], '#b3ac9b');
+    poly([[42, 62], [58, 62], [62, 148], [42, 148]], '#948d7f');
+    poly([[26, 62], [35, 62], [30, 148], [22, 148]], '#c6bfad');
+    for (let i = 1; i < 8; i++) {
+      const y = 62 + i * 10.5;
+      const wd = 8 + i * 0.6;
+      px(42 - wd, y, wd * 2, 2, '#a29b8b');
+      px(42, y + 2, wd, 1, '#847d70');
+    }
+    // 창 (화살 구멍)
+    px(37, 86, 5, 11, '#2d2a26');
+    px(38, 87, 2, 8, '#4a453c');
+    px(45, 116, 5, 10, '#2d2a26');
+    // 총안 테
+    px(20, 54, 46, 9, '#c3bcab');
+    px(20, 61, 46, 3, '#8a8374');
+    for (let i = 0; i < 5; i++) px(21 + i * 9, 48, 7, 7, '#cdc6b4');
+    // 푸른 원뿔 지붕
+    poly([[13, 52], [73, 52], [42, 10]], '#4a6ea8');
+    poly([[42, 52], [73, 52], [42, 10]], '#3a5a90');
+    poly([[13, 52], [42, 52], [42, 10]], '#6f92c4');
+    for (let i = 1; i <= 3; i++) {
+      const y = 52 - i * 10;
+      const half = 29 * (i * 10) / 42;
+      px(42 - half, y, half * 2, 1, '#31517f');
+    }
+    // 지붕 끝 장식 · 깃대 · 깃발
+    px(40, 4, 5, 8, '#c9a24a');
+    line(42, 0, 42, 12, '#6b5334', 2);
+    poly([[44, 1], [64, 5], [44, 10]], '#4f7ec2');
+    px(45, 2, 16, 2, '#8fb4e8');
+  });
+}
+
+/** 북쪽 성문 — 쌍둥이 탑 사이의 아치 성문(푸른 깃발) */
+function makeGateArchTexture(scene) {
+  return villageArt(scene, 'v-gate', 226, 150, ({ px, poly, line }) => {
+    const left = 4;
+    const right = 222;
+    const baseY = 144;
+    const topY = 36;
+    const openL = 66;
+    const openR = 160;
+    const springY = 98;
+    const crownY = 64;
+    const midX = (openL + openR) / 2;
+    const R = (openR - openL) / 2;
+    const stoneMid = '#b0a897';
+    const stoneLight = '#c8c0ae';
+    const stoneDark = '#948c7d';
+
+    // 좌우 기둥 (통로 양옆 벽)
+    px(left, topY, openL - left, baseY - topY, stoneMid);
+    px(openR, topY, right - openR, baseY - topY, stoneMid);
+    px(left, topY, 11, baseY - topY, stoneLight);
+    px(openR, topY, 11, baseY - topY, stoneLight);
+    // 아치 위쪽 벽 — 열마다 아치 곡선까지만 채웁니다(통로는 뚫린 채)
+    for (let x = openL; x < openR; x += 2) {
+      const dx = (x + 1 - midX) / R;
+      const archY = Math.abs(dx) <= 1 ? springY - Math.sqrt(1 - dx * dx) * (springY - crownY) : springY;
+      px(x, topY, 2, Math.max(0, archY - topY), stoneMid);
+    }
+    // 돌 줄눈
+    for (let i = 1; i < 5; i++) {
+      px(left + 2, topY + i * 20, openL - left - 4, 2, stoneDark);
+      px(openR + 2, topY + i * 20, right - openR - 4, 2, stoneDark);
+    }
+    for (let i = 0; i < 3; i++) {
+      px(left + 24 + i * 14, topY + 2, 2, baseY - topY - 4, '#a49c8b');
+      px(openR + 18 + i * 14, topY + 2, 2, baseY - topY - 4, '#a49c8b');
+    }
+    // 아치 테 (돌을 곡선을 따라)
+    for (let a = 2; a <= 178; a += 5) {
+      const rad = (a * Math.PI) / 180;
+      const x = midX + Math.cos(rad) * (R + 5);
+      const y = springY - Math.sin(rad) * (springY - crownY + 5);
+      px(x - 6, y - 6, 12, 12, '#c0b8a7');
+      px(x - 6, y + 3, 12, 3, '#948c7d');
+    }
+    // 아치 기둥 받침
+    px(openL - 9, springY - 4, 12, baseY - springY + 4, '#c3bbaa');
+    px(openR - 3, springY - 4, 12, baseY - springY + 4, '#a29a89');
+
+    // 위 성벽 길 + 총안
+    px(left, topY - 9, right - left, 10, '#cdc5b2');
+    px(left, topY - 1, right - left, 2, stoneDark);
+    for (let i = 0; i < 8; i++) px(left + 6 + i * 28, topY - 18, 17, 10, '#c6beab');
+    for (let i = 0; i < 8; i++) px(left + 6 + i * 28, topY - 18, 17, 2, '#dad2c0');
+
+    // 걸린 깃발 두 장
+    for (const bx of [34, 192]) {
+      px(bx - 2, topY + 8, 5, 4, '#6b5334');
+      poly([[bx - 10, topY + 12], [bx + 10, topY + 12], [bx + 10, topY + 56], [bx, topY + 64], [bx - 10, topY + 56]], '#3f63a4');
+      px(bx - 4, topY + 16, 8, 34, '#6f92c4');
+      px(bx - 6, topY + 28, 12, 5, '#e8dfc0');
+      px(bx - 5, topY + 38, 10, 4, '#e8dfc0');
+    }
+    // 깃대 두 개 (성벽 위)
+    for (const fx of [78, 148]) {
+      line(fx, -26, fx, topY - 10, '#6b5334', 3);
+      poly([[fx + 2, -26], [fx + 28, -21], [fx + 2, -14]], '#4f7ec2');
+      px(fx + 3, -25, 22, 2, '#8fb4e8');
+      px(fx - 4, -30, 10, 5, '#c9a24a');
+    }
+    // 문턱 돌
+    px(openL - 2, baseY - 6, openR - openL + 4, 7, '#9d9587');
+  });
+}
+
+/** 시장 노점 — 줄무늬 천막 · 나무 카운터 · 진열된 물건 */
+function makeStallTexture(scene, red) {
+  const key = red ? 'v-stall-red' : 'v-stall-blue';
+  const A = red ? '#b8483f' : '#3f63a4';
+  const AL = red ? '#dc8078' : '#6f92c4';
+  const WHITE = '#efe9d6';
+  return villageArt(scene, key, 104, 96, ({ px, poly, ell, line }) => {
+    ell(52, 90, 34, 6, 'rgba(0,0,0,0.24)');
+    // 기둥 네 개
+    for (const [x, h] of [[14, 50], [90, 50], [24, 44], [80, 44]]) {
+      px(x - 2, 34, 4, 54, '#7a5a34');
+      px(x - 2, 34, 1, 54, '#96713f');
+    }
+    // 카운터(판자)
+    poly([[10, 74], [94, 66], [94, 80], [10, 88]], '#a8793f');
+    poly([[10, 80], [94, 72], [94, 80], [10, 88]], '#8a6231');
+    px(12, 72, 80, 3, '#c49a5c');
+    // 진열 — 천, 과일, 빵
+    px(18, 62, 14, 10, '#c9dcec');
+    px(18, 62, 14, 3, '#eef5fa');
+    px(34, 60, 10, 12, '#d9a24a');
+    px(35, 63, 8, 4, '#f0d090');
+    px(46, 61, 9, 11, '#b8543f');
+    px(47, 63, 7, 3, '#e08060');
+    px(57, 60, 12, 12, '#8fa85f');
+    px(58, 63, 10, 3, '#b8cc82');
+    px(71, 61, 12, 11, '#e6d7b4');
+    // 천막 — 줄무늬 (왼쪽으로 기울어진 차양)
+    const top = 40;
+    for (let i = 0; i < 7; i++) {
+      const x0 = 4 + i * 14;
+      const col = i % 2 ? WHITE : A;
+      poly([[x0, top + 10], [x0 + 14, top + 10], [x0 + 16, top - 8], [x0 + 2, top - 8]], col);
+    }
+    // 차양 끝 물결
+    for (let i = 0; i < 7; i++) {
+      const x0 = 4 + i * 14;
+      px(x0, top + 8, 12, 5, i % 2 ? WHITE : AL);
+    }
+    // 천막 위 그늘
+    poly([[4, top - 8], [100, top - 8], [100, top - 3], [4, top - 3]], 'rgba(0,0,0,0.10)');
+    // 장식 천 (앞)
+    px(4, top - 10, 96, 4, '#6b5334');
+    // 바구니
+    ell(20, 86, 8, 3, '#96713f');
+    ell(78, 84, 7, 3, '#96713f');
+  });
+}
+
+/** 나무 다리 — 타일 좌표로 정확히 그리는 판자 다리(+y 방향) */
+function makeBridgeTexture(scene, span) {
+  /* Step 11 — 다리 길이를 타일 수로 정합니다(기본 4타일). 넓어진 강(5타일)은 6타일 다리로 건넙니다.
+   * 판자면·난간은 그대로 두고 길이만 늘려 그립니다(그림 픽셀 결 유지). */
+  const tiles = span && span > 4 ? Math.round(span) : 4;
+  const L = tiles / 2;        // 중심에서 양쪽으로 L타일
+  const Wd = 0.85;
+  const Hh = 18;
+  const A = TW / 2;
+  const B = TH / 2;
+  // 판자면 한가운데가 그림 한가운데에 오도록 그립니다 —
+  // prop 쪽에서 flat(바닥 그림)으로 놓으면 다리 한가운데가 그 타일 위에 정확히 앉습니다.
+  const cw = Math.round((Wd + L) * 2 * A + 8);
+  const chh = Math.round((Wd + L) * 2 * B + (Hh + 16) * 2);
+  const key = tiles > 4 ? 'v-bridge-' + tiles : 'v-bridge';
+  return villageArt(scene, key, cw, chh, ({ px, poly, line }) => {
+    const cx = cw / 2;
+    const cy = chh / 2;
+    const iso = (dx, dy) => [cx + (dx - dy) * A, cy + (dx + dy) * B];
+    const p1 = iso(-Wd, -L);
+    const p2 = iso(Wd, -L);
+    const p3 = iso(Wd, L);
+    const p4 = iso(-Wd, L);
+    const up = (p, h) => [p[0], p[1] - h];
+    // 다리 밑 그늘
+    poly([[p1[0], p1[1] + 8], [p4[0], p4[1] + 8], [p4[0], p4[1] + 2], [p1[0], p1[1] + 2]], 'rgba(0,0,0,0.20)');
+    // 옆면(판자 두께)
+    poly([p4, p3, up(p3, Hh), up(p4, Hh)], '#8a6231');
+    poly([p1, p4, up(p4, Hh), up(p1, Hh)], '#6f4c24');
+    // 다리 위 판자
+    poly([up(p1, Hh), up(p2, Hh), up(p3, Hh), up(p4, Hh)], '#bb8d50');
+    // 판자 이음
+    const planks = Math.max(4, Math.round(tiles * 2));
+    for (let i = -planks; i <= planks; i++) {
+      const a = iso(-Wd, (i * L) / planks);
+      const b = iso(Wd, (i * L) / planks);
+      line(a[0], a[1] - Hh, b[0], b[1] - Hh, '#93682f', 2);
+    }
+    // 난간 기둥 · 가로대
+    for (const [dx, dy] of [[-Wd, -L], [-Wd, -L * 0.33], [-Wd, L * 0.33], [-Wd, L], [Wd, -L], [Wd, -L * 0.33], [Wd, L * 0.33], [Wd, L]]) {
+      const p = iso(dx, dy);
+      px(p[0] - 3, p[1] - Hh - 16, 6, 18, '#7a5a34');
+      px(p[0] - 3, p[1] - Hh - 16, 2, 18, '#96713f');
+    }
+    for (const dx of [-Wd, Wd]) {
+      const a = iso(dx, -L);
+      const b = iso(dx, L);
+      poly([[a[0] - 2, a[1] - Hh - 16], [b[0] - 2, b[1] - Hh - 16], [b[0] + 2, b[1] - Hh - 12], [a[0] + 2, a[1] - Hh - 12]], '#8a6231');
+    }
+  });
+}
+
+/** 깃발 — 푸른 삼각 깃발이 달린 장대 (광장 테두리·성문) */
+function makeBannerTexture(scene) {
+  return villageArt(scene, 'v-banner', 32, 82, ({ px, poly, line, ell }) => {
+    ell(11, 78, 8, 3, 'rgba(0,0,0,0.24)');
+    px(9, 22, 3, 56, '#6b5334');
+    px(9, 22, 1, 56, '#8a6a42');
+    px(6, 17, 9, 6, '#c9a24a');
+    px(7, 15, 7, 3, '#e2c07a');
+    poly([[12, 22], [31, 29], [12, 44]], '#41659f');
+    poly([[12, 22], [24, 27], [12, 33]], '#5c82bb');
+    px(14, 26, 2, 4, '#e8dfc0');
+    px(14, 33, 2, 4, '#e8dfc0');
+  });
+}
+
+/** 별 광장 기둥 — 별 문양 돌기둥 + 푸른 깃발 */
+function makePillarBannerTexture(scene) {
+  return villageArt(scene, 'v-pillar-banner', 40, 104, ({ px, poly, ell }) => {
+    ell(20, 100, 11, 4, 'rgba(0,0,0,0.24)');
+    // 기단 · 기둥
+    px(7, 92, 26, 7, '#a59e8f');
+    px(10, 28, 20, 65, '#bdb6a5');
+    px(10, 28, 6, 65, '#d0c9b7');
+    px(25, 28, 5, 65, '#9b9484');
+    px(10, 40, 20, 2, '#a29b8b');
+    px(10, 80, 20, 2, '#a29b8b');
+    // 기둥 머리
+    px(6, 21, 28, 8, '#c9c2b0');
+    px(6, 27, 28, 3, '#948d7f');
+    // 걸린 깃발
+    poly([[6, 30], [34, 30], [34, 64], [20, 58], [6, 64]], '#3f63a4');
+    poly([[6, 30], [20, 30], [20, 58], [6, 64]], '#5478b4');
+    px(16, 38, 6, 4, '#e8dfc0');
+    px(13, 44, 12, 3, '#e8dfc0');
+    px(17, 50, 4, 4, '#e8dfc0');
+  });
+}
+
+/** 건초 더미 · 수레 · 통 · 상자 (풍차 밭 언저리) */
+function makeHayTexture(scene) {
+  return villageArt(scene, 'v-hay', 44, 38, ({ px, poly, ell, line }) => {
+    ell(22, 34, 17, 4, 'rgba(0,0,0,0.22)');
+    poly([[7, 14], [37, 14], [37, 32], [7, 32]], '#c9a251');
+    poly([[22, 14], [37, 14], [37, 32], [22, 32]], '#b08a40');
+    ell(22, 14, 15, 5, '#ddb968');
+    px(11, 16, 22, 2, '#a5802f');
+    px(11, 23, 22, 2, '#e0c07a');
+    px(17, 14, 3, 18, '#8a6a2a');
+    px(26, 14, 3, 18, '#8a6a2a');
+    line(9, 28, 33, 25, '#a5802f', 2);
+  });
+}
+
+function makeCartTexture(scene) {
+  return villageArt(scene, 'v-cart', 62, 50, ({ px, poly, ell, line }) => {
+    ell(30, 46, 24, 5, 'rgba(0,0,0,0.24)');
+    poly([[8, 20], [50, 16], [50, 34], [8, 38]], '#a8793f');
+    poly([[8, 29], [50, 25], [50, 34], [8, 38]], '#8a6231');
+    px(9, 21, 40, 3, '#c49a5c');
+    ell(17, 38, 9, 9, '#5f4222');
+    ell(17, 38, 6, 6, '#7a5a34');
+    ell(17, 38, 2, 2, '#4a3218');
+    ell(44, 35, 8, 8, '#5f4222');
+    ell(44, 35, 5, 5, '#7a5a34');
+    px(13, 11, 30, 9, '#c9a251');
+    px(14, 12, 28, 3, '#ddb968');
+    line(15, 13, 38, 18, '#8a6a2a', 2);
+    line(50, 22, 60, 17, '#7a5a34', 3);
+  });
+}
+
+function makeBarrelTexture(scene) {
+  return villageArt(scene, 'v-barrel', 28, 38, ({ px, poly, ell }) => {
+    ell(14, 35, 11, 3, 'rgba(0,0,0,0.22)');
+    poly([[4, 12], [24, 12], [26, 34], [2, 34]], '#96713f');
+    poly([[14, 12], [24, 12], [26, 34], [14, 34]], '#7a5a34');
+    ell(14, 12, 10, 4, '#b08a4a');
+    px(3, 18, 22, 3, '#6b5334');
+    px(2, 27, 24, 3, '#6b5334');
+    px(6, 14, 4, 2, '#c49a5c');
+  });
+}
+
+function makeCrateTexture(scene) {
+  return villageArt(scene, 'v-crate', 32, 30, ({ px, poly }) => {
+    poly([[3, 13], [29, 11], [29, 26], [3, 29]], '#c49a5c');
+    poly([[3, 20], [29, 18], [29, 26], [3, 29]], '#a8793f');
+    px(4, 14, 24, 2, '#d8b078');
+    px(4, 21, 24, 2, '#8a6231');
+    px(15, 11, 3, 17, '#8a6231');
+  });
+}
+
+/** 성당 첨탑 — 본관 지붕 뒤로 솟는 푸른 첨탑 */
+function makeSpireTexture(scene) {
+  return villageArt(scene, 'v-spire', 44, 122, ({ px, poly, line, ell }) => {
+    poly([[11, 114], [33, 114], [22, 10]], '#40628f');
+    poly([[22, 114], [33, 114], [22, 10]], '#31517f');
+    poly([[11, 114], [22, 114], [22, 10]], '#5b80b4');
+    for (let i = 1; i <= 5; i++) {
+      const y = 114 - i * 19;
+      const half = 11 - i * 1.8;
+      px(22 - half, y, half * 2, 2, '#2a4569');
+    }
+    px(18, 110, 8, 5, '#c9c2b0');
+    line(22, 0, 22, 14, '#6b5334', 2);
+    poly([[23, 1], [38, 5], [23, 10]], '#4f7ec2');
+    ell(22, 114, 13, 3, 'rgba(0,0,0,0.2)');
+  });
+}
+
+/** 돌계단 — 성문 밖으로 내려가는 계단 */
+function makeStairsTexture(scene) {
+  return villageArt(scene, 'v-stairs', 100, 64, ({ px, poly }) => {
+    for (let i = 0; i < 4; i++) {
+      poly([[6 + i * 5, 22 + i * 9], [94 - i * 5, 22 + i * 9], [94 - i * 5, 31 + i * 9], [6 + i * 5, 31 + i * 9]],
+        i % 2 ? '#c1baa8' : '#b3ac9b');
+      px(9 + i * 5, 22 + i * 9, 82 - i * 10, 2, '#d2cbb8');
+      px(9 + i * 5, 30 + i * 9, 82 - i * 10, 2, '#9d9587');
+    }
+  });
+}
+
+/** 밭 작물 — 이랑에 자란 새싹 줄 (밭 위에 깔아 놓는 평면 그림) */
+function makeCropsTexture(scene) {
+  return villageArt(scene, 'v-crops', 130, 66, ({ px, poly, line }) => {
+    for (let r = 0; r < 3; r++) {
+      const y0 = 12 + r * 17;
+      poly([[3, y0 + 11], [62, y0], [127, y0 + 11], [66, y0 + 22]], '#6e5a35');
+      px(6, y0 + 9, 118, 2, '#5a4828');
+      for (let i = 0; i < 11; i++) {
+        const t = i / 10;
+        const x = 10 + t * 108;
+        const y = y0 + 7 + Math.sin(t * 3.2) * 3;
+        px(x, y - 3, 3, 6, '#5d8a38');
+        px(x - 3, y - 4, 4, 3, '#7fb450');
+        px(x + 2, y - 4, 4, 3, '#6a9c42');
+        px(x - 1, y - 6, 2, 2, '#9cc860');
+      }
+    }
+    line(3, 48, 127, 52, 'rgba(0,0,0,0.10)', 2);
+  }, '#1b2a14');
+}
+
+/** 꽃밭 — 광장 화단 (평면 그림) */
+function makeFlowerBedTexture(scene) {
+  return villageArt(scene, 'v-flowerbed', 104, 60, ({ px, poly, ell }) => {
+    const rnd = mulberryLocal(4411);
+    // 흙 + 돌 테두리
+    poly([[8, 30], [52, 16], [96, 30], [52, 44]], '#6b5a3a');
+    poly([[11, 30], [52, 18], [93, 30], [52, 42]], '#7d6a45');
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
+      px(8 + t * 88, 29 + Math.abs(t - 0.5) * 1 + Math.abs(t - 0.5) * 12, 6, 4, i % 2 ? '#b3ac9b' : '#c6bfae');
+    }
+    // 잎 (초록 바탕)
+    for (let i = 0; i < 46; i++) {
+      const t = rnd() * 2 - 1;
+      const s = rnd() * 2 - 1;
+      if (Math.abs(t) + Math.abs(s) > 1.15) continue;
+      const x = 52 + t * 40;
+      const y = 30 + s * 11;
+      px(x, y + 1, 3, 2, rnd() < 0.5 ? '#4f7a3a' : '#5f8c44');
+    }
+    // 꽃
+    const pal = ['#d95d86', '#e8c25a', '#efe6d8', '#c98ad8', '#e88a4a'];
+    for (let i = 0; i < 30; i++) {
+      const t = rnd() * 2 - 1;
+      const s = rnd() * 2 - 1;
+      if (Math.abs(t) + Math.abs(s) > 1.05) continue;
+      const x = 52 + t * 38;
+      const y = 28 + s * 10;
+      const c = pal[Math.floor(rnd() * pal.length)];
+      px(x, y, 4, 4, c);
+      px(x + 1, y + 1, 2, 2, '#fff4d0');
+    }
+    // 화단 그림자
+    ell(52, 44, 42, 5, 'rgba(0,0,0,0.12)');
+  }, '#241c10');
+}
+
+/** 마을 소품 look → 그림 (있으면 키, 없으면 null) */
+function makeVillagePropTexture(scene, look) {
+  switch (look) {
+    case 'v-fountain': return makeFountainTexture(scene);
+    case 'v-windmill': return makeWindmillTexture(scene);
+    case 'v-tower': return makeRoundTowerTexture(scene);
+    case 'v-gate': return makeGateArchTexture(scene);
+    case 'v-stall': return makeStallTexture(scene, false);
+    case 'v-stall-red': return makeStallTexture(scene, true);
+    case 'v-bridge': return makeBridgeTexture(scene);
+    case 'v-bridge-long': return makeBridgeTexture(scene, 6);
+    case 'v-banner': return makeBannerTexture(scene);
+    case 'v-pillar-banner': return makePillarBannerTexture(scene);
+    case 'v-hay': return makeHayTexture(scene);
+    case 'v-cart': return makeCartTexture(scene);
+    case 'v-barrel': return makeBarrelTexture(scene);
+    case 'v-crate': return makeCrateTexture(scene);
+    case 'v-spire': return makeSpireTexture(scene);
+    case 'v-stairs': return makeStairsTexture(scene);
+    case 'v-crops': return makeCropsTexture(scene);
+    case 'v-flowerbed': return makeFlowerBedTexture(scene);
+    default: return null;
+  }
+}
+
+/** 소품 하나의 텍스처 — 시트 그림이 있으면 시트, 없으면 새로 그린 마을 그림 */
+function makePropTexture(scene, look) {
+  const art = (typeof sheetKey === 'function') ? sheetKey(scene, look) : null;
+  if (art) return art;
+  return makeVillagePropTexture(scene, look);
+}

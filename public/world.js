@@ -1,0 +1,384 @@
+'use strict';
+
+/* ------------------------------------------------------------------
+ * 검술 아카데미 온라인 — 지역(맵) 지도 생성
+ * 쿼터뷰(2.5D) 다이아몬드 타일 맵. 모든 그림이 코드로 생성되어 이미지 파일이 필요 없습니다.
+ * 좌표계: (tx, ty) 타일 단위 실수 좌표. 타일 (tx, ty)의 중심은 view.center().
+ *
+ * Step 5 — 지역이 둘이 되면서 지형 규칙을 설정으로 뺐습니다.
+ *   plaza      광장(돌바닥)       roads   곧은 길(사각형)
+ *   lanes      바람길(굽이치는 길)  rocks   바위(막는 지형)
+ *   pond(s)    연못·늪지 웅덩이   trees   테두리 숲 · 숲 덩어리
+ *   palette    지역별 색(풀·흙)   gate    성문 그림 자리
+ *   ground     바닥 결·틴트(Step 9)  props  장식 오브젝트(Step 9)
+ *
+ * Step 9 — 2막 네 지역(늪지·협곡·서리 봉우리·얼어붙은 유적)을 위해 늘어난 설정:
+ *   ponds: [{x,y,r}]        웅덩이 여러 개 (pond 는 옛 설정과의 호환용)
+ *   rocks[].sparse          0~1 — 바위 지대의 안쪽 타일 그림을 솎아 냅니다(협곡 벽)
+ *   rockKeepsPath: true     바위가 길(흙바닥)을 덮지 않습니다(협곡 통로)
+ *   trees.variants: [0,1,2] 나무 그림 고르기 (0 활엽수 · 1 측백 · 2 전나무)
+ *   ground: { grass, path, water, mul, wash }  바닥 결 패치·색조(서리·늪기운)
+ *
+ * Step 10 — 초보자의 마을을 성곽 도시로 다시 지으면서 늘어난 설정:
+ *   plazaCross: false       광장에서 십자로 뻗던 기본 길을 그리지 않습니다(마을은 pavings 로 직접)
+ *   pavings: [{x,y,r} | {pts,w}]   돌바닥 원 · 돌길(폴리라인)
+ *   plots: [{x0,y0,x1,y1}]  밭 — 흙바닥 + 이랑(밭고랑)
+ *   streams: [{pts,w}]      강물(폴리라인) — 막히는 물
+ *   bridges: [{x0,y0,x1,y1}] 다리 — 강 위를 걸을 수 있게 흙바닥으로 바꿉니다
+ *   walls: [{pts,w}]        성벽 — 막히는 성벽 타일(TILE.WALL)과 그림 조각(wallPieces)
+ *   wallGaps: [{x,y,r}]     성문 자리 — 성벽을 비웁니다
+ *   blockers: [{x,y,w,h}]   보이지 않게 막는 자리(분수대처럼 그림만 있는 것)
+ *   starPaving: [{x,y,r}]   별 문양 돌바닥(수련단·광장 바닥)
+ * ------------------------------------------------------------------ */
+
+const TW = 64;   // 타일 화면 너비(px)
+const TH = 32;   // 타일 화면 높이(px)
+
+const TILE = { GRASS: 0, PATH: 1, STONE: 2, WATER: 3, BUILD: 4, TREE: 5, ROCK: 6, WALL: 7 };
+const BLOCKED = { 3: true, 4: true, 5: true, 6: true, 7: true };   // WATER, BUILD, TREE, ROCK, WALL
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashStr(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** 점 → 선분 거리 (바람길을 타일 위에 그릴 때) */
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  const cx = ax + dx * t;
+  const cy = ay + dy * t;
+  return Math.hypot(px - cx, py - cy);
+}
+
+/**
+ * 지역 하나의 타일 지도와 화면 좌표 변환을 만듭니다.
+ * 지역이 늘어나도 이 함수를 지역 설정만 바꿔 다시 부르면 됩니다.
+ */
+function buildWorld(region) {
+  const cfg = region.world;
+  const W = cfg.w;
+  const H = cfg.h;
+  const rng = mulberry32(cfg.seed);
+  const grid = new Uint8Array(W * H);   // 0 = GRASS
+
+  const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+  const at = (x, y) => y * W + x;
+  const get = (x, y) => (inside(x, y) ? grid[at(x, y)] : TILE.BUILD);
+  const set = (x, y, c) => { if (inside(x, y)) grid[at(x, y)] = c; };
+
+  const plaza = cfg.plaza || null;
+
+  // 1) 중앙 광장
+  if (plaza) {
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const dx = x + 0.5 - plaza.x;
+        const dy = y + 0.5 - plaza.y;
+        if (dx * dx + dy * dy <= plaza.r * plaza.r) set(x, y, TILE.STONE);
+      }
+    }
+
+    // 2) 광장에서 뻗는 길 (Step 10 — plazaCross: false 이면 그리지 않습니다)
+    if (cfg.plazaCross !== false) {
+      for (let y = 0; y < H; y++) {
+        for (let x = Math.round(plaza.x) - 2; x <= Math.round(plaza.x) + 1; x++) {
+          if (get(x, y) === TILE.GRASS) set(x, y, TILE.PATH);
+        }
+      }
+      for (let x = 0; x < W; x++) {
+        for (let y = Math.round(plaza.y) - 1; y <= Math.round(plaza.y); y++) {
+          if (get(x, y) === TILE.GRASS) set(x, y, TILE.PATH);
+        }
+      }
+    }
+  }
+
+  // 3) 연못 · 늪지 웅덩이 (Step 9 — 여러 개)
+  const ponds = [];
+  if (cfg.pond) ponds.push(cfg.pond);
+  for (const p of cfg.ponds || []) ponds.push(p);
+  for (const p of ponds) {
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const dx = x + 0.5 - p.x;
+        const dy = y + 0.5 - p.y;
+        if (Math.sqrt(dx * dx + dy * dy) <= p.r && get(x, y) === TILE.GRASS) set(x, y, TILE.WATER);
+      }
+    }
+  }
+
+  // 4) 곧은 길 (성문으로 이어지는 길 등)
+  for (const r of cfg.roads || []) {
+    for (let y = r.y0; y < r.y1; y++) {
+      for (let x = r.x0; x < r.x1; x++) {
+        if (get(x, y) === TILE.GRASS) set(x, y, TILE.PATH);
+      }
+    }
+  }
+
+  // 5) 바람길 — 점들을 잇는 굽이치는 길 (반폭 w/2 타일)
+  for (const lane of cfg.lanes || []) {
+    const pts = lane.pts || [];
+    const half = (lane.w || 2) / 2;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (get(x, y) !== TILE.GRASS) continue;
+        const cx = x + 0.5;
+        const cy = y + 0.5;
+        for (let i = 1; i < pts.length; i++) {
+          const d = segDist(cx, cy, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+          if (d <= half) { set(x, y, TILE.PATH); break; }
+        }
+      }
+    }
+  }
+
+  // 5-1) 돌마당 (Step 7 — 아카데미 훈련장): 풀밭 위에 돌바닥을 깝니다
+  for (const s of cfg.stones || []) {
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const dx = x + 0.5 - s.x;
+        const dy = y + 0.5 - s.y;
+        if (Math.sqrt(dx * dx + dy * dy) <= s.r && get(x, y) === TILE.GRASS) set(x, y, TILE.STONE);
+      }
+    }
+  }
+
+  /* 5-2) Step 10 — 성곽 도시의 바닥: 돌길·돌마당(pavings) · 밭(plots) · 강(streams) · 다리(bridges)
+   * 폴리라인은 반폭(half) 안쪽 타일을 칠합니다. */
+  const paintLine = (pts, half, code) => {
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const cx = x + 0.5;
+        const cy = y + 0.5;
+        for (let i = 1; i < pts.length; i++) {
+          if (segDist(cx, cy, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]) <= half) {
+            set(x, y, code);
+            break;
+          }
+        }
+      }
+    }
+  };
+  for (const p of cfg.pavings || []) {
+    if (Array.isArray(p.pts)) paintLine(p.pts, (p.w || 3) / 2, TILE.STONE);
+    else {
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) <= p.r) set(x, y, TILE.STONE);
+        }
+      }
+    }
+  }
+  // 밭 — 풀밭만 흙으로 바꿉니다(이미 깔린 돌길은 그대로)
+  for (const f of cfg.plots || []) {
+    for (let y = Math.floor(f.y0); y < Math.ceil(f.y1); y++) {
+      for (let x = Math.floor(f.x0); x < Math.ceil(f.x1); x++) {
+        if (get(x, y) === TILE.GRASS) set(x, y, TILE.PATH);
+      }
+    }
+  }
+  for (const s of cfg.streams || []) paintLine(s.pts || [], (s.w || 3) / 2, TILE.WATER);
+  for (const b of cfg.bridges || []) {
+    for (let y = Math.floor(b.y0); y < Math.ceil(b.y1); y++) {
+      for (let x = Math.floor(b.x0); x < Math.ceil(b.x1); x++) {
+        if (get(x, y) === TILE.WATER) set(x, y, TILE.PATH);
+      }
+    }
+  }
+
+  // 6) 바위 — 걸어갈 수 없는 지형
+  // Step 9 — 협곡의 바위 벽은 넓게 깔리므로, 안쪽 타일 그림은 솎아 내고(sparse)
+  //          길 위로는 바위가 올라오지 않게(rockKeepsPath) 할 수 있습니다.
+  const rocks = [];
+  const keepPath = cfg.rockKeepsPath === true;
+  for (const r of cfg.rocks || []) {
+    const sparse = Number(r.sparse) || 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const d = Math.hypot(x + 0.5 - r.x, y + 0.5 - r.y);
+        if (d > r.r) continue;
+        const here = get(x, y);
+        if (here === TILE.BUILD || here === TILE.WATER) continue;
+        if (keepPath && (here === TILE.PATH || here === TILE.STONE)) continue;
+        set(x, y, TILE.ROCK);
+        const edge = d > r.r - 1.4;
+        // 솎아 낸 바위 지대: 가장자리 + 일부 안쪽 타일만 그림을 세웁니다(수백 장 방지)
+        // 가장자리 바위는 조금 크게 그려 벽처럼 보이게 합니다.
+        if (sparse > 0 && !edge && rng() > sparse) continue;
+        const size = sparse > 0 && edge ? 1.1 + rng() * 0.4 : 0.9 + rng() * 0.25;
+        rocks.push({ x, y, v: r.v != null ? r.v : Math.floor(rng() * 3), s: size, edge });
+      }
+    }
+  }
+
+  // 7) 건물
+  const buildings = cfg.buildings || [];
+  for (const b of buildings) {
+    for (let y = b.y; y < b.y + b.h; y++) {
+      for (let x = b.x; x < b.x + b.w; x++) set(x, y, TILE.BUILD);
+    }
+  }
+  // 건물 앞 계단
+  if (cfg.steps) {
+    const s = cfg.steps;
+    for (let x = s.x0; x <= s.x1; x++) set(x, s.y, TILE.STONE);
+  }
+
+  /* 7-1) Step 10 — 성벽: 폴리라인을 따라 성벽 타일을 세우고, 그림 조각 목록을 만듭니다.
+   * wallGaps(성문 자리)는 비워 둡니다. 물 위에는 세우지 않습니다. */
+  const wallSet = new Set();
+  if (Array.isArray(cfg.walls) && cfg.walls.length) {
+    const gaps = Array.isArray(cfg.wallGaps) ? cfg.wallGaps : [];
+    const inGap = (x, y) => gaps.some((g) => Math.hypot(x + 0.5 - g.x, y + 0.5 - g.y) <= (g.r || 2));
+    for (const wall of cfg.walls) {
+      const pts = wall.pts || [];
+      const half = Math.max(0.55, (wall.w || 1) / 2);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (inGap(x, y)) continue;
+          const cx = x + 0.5;
+          const cy = y + 0.5;
+          let hit = false;
+          for (let i = 1; i < pts.length && !hit; i++) {
+            if (segDist(cx, cy, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]) <= half) hit = true;
+          }
+          if (!hit || get(x, y) === TILE.WATER) continue;
+          set(x, y, TILE.WALL);
+          wallSet.add(y * W + x);
+        }
+      }
+    }
+  }
+  const wallPieces = [];
+  for (const idx of wallSet) {
+    const x = idx % W;
+    const y = Math.floor(idx / W);
+    const xRun = get(x - 1, y) === TILE.WALL || get(x + 1, y) === TILE.WALL;
+    const yRun = get(x, y - 1) === TILE.WALL || get(x, y + 1) === TILE.WALL;
+    wallPieces.push({ x, y, v: (xRun ? 1 : 0) | (yRun ? 2 : 0) });
+  }
+  wallPieces.sort((a, b) => (a.y - b.y) || (a.x - b.x));
+
+  // 7-2) 보이지 않는 막힘 (분수대·샘터처럼 그림만 있고 발은 못 디디는 자리)
+  for (const b of cfg.blockers || []) {
+    for (let y = b.y; y < b.y + b.h; y++) {
+      for (let x = b.x; x < b.x + b.w; x++) set(x, y, TILE.BUILD);
+    }
+  }
+
+  // 8) 나무 (테두리 숲 + 숲 덩어리) — 길·바위·물 위에는 서지 않습니다
+  const trees = [];
+  const plant = (x, y) => {
+    if (!inside(x, y) || get(x, y) !== TILE.GRASS) return;
+    if (inClearing(x, y)) return;
+    set(x, y, TILE.TREE);
+    trees.push({ x, y, v: pickTree(), s: 0.85 + rng() * 0.3 });
+  };
+
+  const treeCfg = cfg.trees || {};
+  // Step 9 — 지역별 나무 그림 고르기 (서리 봉우리는 전나무 위주 등)
+  const treeVariants = Array.isArray(treeCfg.variants) && treeCfg.variants.length
+    ? treeCfg.variants
+    : [0, 1, 2];
+  const pickTree = () => treeVariants[Math.floor(rng() * treeVariants.length) % treeVariants.length];
+  // Step 7 — 나무를 심지 않을 자리(폐허·NPC 자리 등)를 지역 설정에서 정할 수 있습니다.
+  const clearings = Array.isArray(treeCfg.clear) ? treeCfg.clear : [];
+  const inClearing = (x, y) => clearings.some((c) => (c.x0 != null
+    ? (x + 0.5 >= c.x0 && x + 0.5 <= c.x1 && y + 0.5 >= c.y0 && y + 0.5 <= c.y1)
+    : Math.hypot(x + 0.5 - c[0], y + 0.5 - c[1]) <= (c[2] || 2)));
+  const border = treeCfg.border !== false;
+  if (border) {
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const edge = Math.min(x, y, W - 1 - x, H - 1 - y);
+        if (edge <= 1) plant(x, y);
+        else if (edge === 2 && rng() < 0.65) plant(x, y);
+      }
+    }
+  }
+  const clusters = treeCfg.clusters || [[7, 26], [33, 7], [10, 33], [35, 24], [4, 20], [27, 35], [24, 30]];
+  for (const c of clusters) {
+    for (let y = c[1] - 2; y <= c[1] + 2; y++) {
+      for (let x = c[0] - 2; x <= c[0] + 2; x++) {
+        if (Math.hypot(x - c[0], y - c[1]) <= 2.2 && rng() < 0.8) plant(x, y);
+      }
+    }
+  }
+
+  // ── 화면 좌표 변환 ──
+  const HA = TW / 2;
+  const HB = TH / 2;
+  const ox = H * HA;
+  const oy = HB;
+
+  const view = {
+    region,
+    w: W,
+    h: H,
+    A: HA,
+    B: HB,
+    ox,
+    oy,
+    pxW: (W + H) * HA,
+    pxH: (W + H) * HB,
+
+    /** 타일 중심 → 화면 좌표 */
+    center(tx, ty) {
+      return { x: ox + (tx - ty) * HA, y: oy + (tx + ty) * HB };
+    },
+
+    /** 타일 경계 교차점(정수 타일 좌표) → 화면 좌표 */
+    corner(tx, ty) {
+      return { x: ox + (tx - ty) * HA, y: oy + (tx + ty - 1) * HB };
+    },
+
+    /** 화면 좌표 → 타일 좌표(실수) */
+    toTile(px, py) {
+      const u = (px - ox) / HA;
+      const v = (py - oy) / HB;
+      return { x: (u + v) / 2, y: (v - u) / 2 };
+    }
+  };
+
+  return {
+    region, cfg, W, H, grid, trees, rocks, buildings, plaza, view, inside, at, get,
+    wallPieces, walls: cfg.walls || [], plots: cfg.plots || [],
+    starPaving: cfg.starPaving || [], bridges: cfg.bridges || []
+  };
+}
+
+/** 실수 타일 좌표가 걸어갈 수 있는 곳인지 (플레이어 반경 0.28타일) */
+function isWalkable(world, x, y) {
+  const R = 0.28;
+  if (x < R || y < R || x > world.W - R || y > world.H - R) return false;
+  const pts = [[-R, -R], [R, -R], [-R, R], [R, R]];
+  for (let i = 0; i < 4; i++) {
+    const gx = Math.floor(x + pts[i][0]);
+    const gy = Math.floor(y + pts[i][1]);
+    if (gx < 0 || gy < 0 || gx >= world.W || gy >= world.H) return false;
+    if (BLOCKED[world.grid[gy * world.W + gx]]) return false;
+  }
+  return true;
+}
+
+/* Node(테스트·지도 검증)에서도 지역 지도를 만들 수 있게 내보냅니다.
+ * 브라우저에서는 module이 없어 그냥 지나갑니다. */
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { TW, TH, TILE, BLOCKED, buildWorld, isWalkable, mulberry32, hashStr, segDist };
+}
