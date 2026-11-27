@@ -3117,6 +3117,38 @@ async function newCharacter(acc, name, gender) {
           'portal-ask · portal-go · portal-cancel');
       }
 
+      /* ══════════ 2026-11-27 — 입력창 w/a/s/d 먹통 버그 ══════════
+       * Phaser addKeys의 기본 enableCapture=true가 전역 preventDefault를 걸어
+       * 로그인·회원가입·캐릭터 이름·채팅 입력창에서 w·a·s·d·방향키가 써지지 않았습니다.
+       * main.js가 전역 캡처를 끄고(disableGlobalCapture·clearCaptures·addKeys 두 번째 인자 false),
+       * 입력 중에는 캐릭터가 움직이지 않도록 inputLocked가 글자 입력 자리를 모두 보는지 확인합니다. */
+      {
+        const html13 = await (await fetch(BASE + '/index.html')).text();
+        const main13 = await (await fetch(BASE + '/main.js')).text();
+        const bind = main13.slice(main13.indexOf('bindInput() {'), main13.indexOf('applyJoy(x, y) {'));
+        assert.ok(bind.length > 200, 'bindInput 함수를 찾음');
+        assert.ok(bind.includes('kb.disableGlobalCapture()'), '전역 preventDefault 끄기');
+        assert.ok(bind.includes('kb.clearCaptures()'), '캡처 목록 비우기');
+        assert.ok(/addKeys\(\{[\s\S]*?\},\s*false\)/.test(bind), 'addKeys(..., false) — 키를 캡처하지 않음');
+        const addKeysCall = bind.match(/this\.keys = kb\.addKeys\(([\s\S]*?)\);/);
+        assert.ok(addKeysCall && /,\s*false\s*$/.test(addKeysCall[1]), 'addKeys 두 번째 인자가 false');
+        assert.ok(!main13.includes('addCapture('), 'addCapture 직접 호출 없음');
+        assert.ok(!/kb\.addKey\(/.test(main13), '캡처 기본값 addKey 호출 없음');
+
+        const lock = main13.slice(main13.indexOf('inputLocked() {'), main13.indexOf('update(time, delta) {'));
+        assert.ok(lock.includes('isTypingTarget(a)'), 'inputLocked가 isTypingTarget 사용');
+        assert.ok(/input, textarea, select/.test(lock), 'select·contenteditable까지 글자 입력 자리로 봄');
+
+        for (const id of ['login-id', 'login-pw', 'signup-id', 'signup-pw', 'signup-pw2', 'char-name', 'chat-input']) {
+          assert.ok(new RegExp('id="' + id + '"').test(html13), id + ' 입력창 존재');
+        }
+        const e2e = fs.readFileSync(path.join(__dirname, 'e2e-keyboard.py'), 'utf8');
+        assert.ok(e2e.includes('keyboard.type') && e2e.includes('#login-pw') && e2e.includes('#chat-input'),
+          '실제 키 입력 e2e 테스트(Playwright) 있음');
+        ok('⑨ 입력창 w/a/s/d 먹통 수정 — Phaser 전역 캡처 OFF · 입력 중 이동 잠금 · 실제 키 입력 검사',
+          'disableGlobalCapture · addKeys(...,false) · e2e-keyboard.py');
+      }
+
 
     c4.close();
     c3.close();

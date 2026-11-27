@@ -4582,6 +4582,13 @@
     /* ── 입력 ── */
     bindInput() {
       const kb = this.input.keyboard;
+      // 2026-11-27 — 입력창(로그인·회원가입·캐릭터 이름·채팅)에서 w/a/s/d가 안 써지던 버그 수정.
+      // Phaser의 addKeys는 기본값(enableCapture=true)으로 전역 preventDefault를 걸어서
+      // <input>에 포커스가 있어도 w·a·s·d·방향키의 기본 동작(글자 입력)을 막아 버립니다.
+      // 그래서 (1) 전역 캡처를 끄고 (2) 키를 캡처 목록에 넣지 않습니다(두 번째 인자 false).
+      // (3) 혹시 남아 있을 캡처 목록도 비웁니다.
+      kb.disableGlobalCapture();
+      kb.clearCaptures();
       this.keys = kb.addKeys({
         up: Phaser.Input.Keyboard.KeyCodes.UP,
         down: Phaser.Input.Keyboard.KeyCodes.DOWN,
@@ -4591,7 +4598,7 @@
         a: Phaser.Input.Keyboard.KeyCodes.A,
         s: Phaser.Input.Keyboard.KeyCodes.S,
         d: Phaser.Input.Keyboard.KeyCodes.D
-      });
+      }, false);
 
       // 교관 앞에서는 E 키로도 말을 걸 수 있습니다. (NPC 대화 → '오러 고르기')
       kb.on('keydown-E', () => {
@@ -4704,8 +4711,12 @@
     }
 
     inputLocked() {
+      // 2026-11-27 — 글자를 쓰는 자리에서는 캐릭터가 움직이지 않게 합니다.
+      // input·textarea뿐 아니라 select·contenteditable(그 안의 요소 포함)도 포함합니다.
       const a = document.activeElement;
-      return !!(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'));
+      if (!a) return false;
+      if (isTypingTarget(a)) return true;
+      return !!(a.closest && a.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]'));
     }
 
     /* ── 매 프레임 ── */

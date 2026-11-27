@@ -247,7 +247,15 @@ NPC 대화창, 퀘스트 받기·진행·완료, 보상.
 → `npm test` **170개**(플레이 개선 8개 구간 추가) · headless Chromium(데스크톱 1280×800 · 아이폰 390×844 · 태블릿) **28개 확인** 모두 통과, 콘솔 오류 0건.
   캡처 `preview/p8-*.png`.
 
+**버그 수정 — 입력창 w/a/s/d 먹통(2026-11-27)**
+로그인·회원가입·캐릭터 이름·채팅 입력창에서 `w`·`a`·`s`·`d`(그리고 방향키)가 써지지 않던 문제를 고쳤습니다.
+원인: Phaser 3의 `keyboard.addKeys()`가 기본값(`enableCapture = true`)으로 이 키들에 **전역 `preventDefault()`** 를 걸어, `<input>`에 포커스가 있어도 브라우저의 기본 동작(글자 입력·캐럿 이동)을 막고 있었습니다. 화면 어디에도 오류는 없었고, Phaser가 켜지는 순간부터 조용히 글자만 사라졌습니다.
+- `public/main.js` `bindInput()` — `kb.disableGlobalCapture()` + `kb.clearCaptures()` + `kb.addKeys({...}, false)`로 Phaser가 키보드 기본 동작을 가로채지 않게 했습니다.
+- `inputLocked()` — `input`·`textarea`뿐 아니라 `select`·`contenteditable`(그 안의 요소 포함)도 '글자 쓰는 자리'로 보고, 그동안은 캐릭터가 움직이지 않습니다.
+- `npm test`에 소스 회귀 검사(⑨) 추가, **171개** 통과. 실제 키 입력 검사 `test/e2e-keyboard.py`(Playwright headless Chromium — `page.keyboard.type()`으로 `dudtn060195`·`wasdmicpoq123` 입력) **12개** 통과. 같은 검사를 고치기 전 코드에 돌리면 `utn060195`·`micpoq123`처럼 실패해 버그를 실제로 잡는 것을 확인했습니다.
+
 **메모 — 다음에 하기로 남긴 것(2026-11-27)**
+
 - "그래픽 업그레이드" — 지금은 시트 PNG + 코드 픽셀 조합. 다음에는 캐릭터·건물·몬스터를 한 결로 다시 그리는 작업(영무 님 그림/레퍼런스 필요).
 - "BGM 업데이트" — 지금은 `audio.js`가 Web Audio로 만드는 8비트 루프 2곡(필드·전투). 외부 음원 없이 유지하는 방침은 그대로, 곡을 더 만들거나 지역별로 나누는 작업.
 

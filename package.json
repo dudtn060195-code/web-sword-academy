@@ -6,7 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/smoke.test.js"
+    "test": "node test/smoke.test.js",
+    "test:e2e": "python3 test/e2e-keyboard.py"
   },
   "engines": {
     "node": ">=18"
