@@ -1,0 +1,366 @@
+{
+ "tree_lush": {
+  "src": "assets/tileset-hd/tree_lush.png",
+  "w": 98,
+  "h": 132,
+  "ax": 0.469,
+  "label": "무성한 큰 나무"
+ },
+ "stone_pillar": {
+  "src": "assets/tileset-hd/stone_pillar.png",
+  "w": 43,
+  "h": 68,
+  "ax": 0.57,
+  "label": "이끼 낀 돌기둥"
+ },
+ "cliff": {
+  "src": "assets/tileset-hd/cliff.png",
+  "w": 111,
+  "h": 132,
+  "ax": 0.5,
+  "label": "풀 덮인 절벽"
+ },
+ "flowers": {
+  "src": "assets/tileset-hd/flowers.png",
+  "w": 112,
+  "h": 61,
+  "ax": 0.482,
+  "label": "들꽃 무리"
+ },
+ "hex_grass": {
+  "src": "assets/tileset-hd/hex_grass.png",
+  "w": 142,
+  "h": 150,
+  "ax": 0.496,
+  "label": "육각 잔디 타일"
+ },
+ "hex_flowers": {
+  "src": "assets/tileset-hd/hex_flowers.png",
+  "w": 140,
+  "h": 150,
+  "ax": 0.5,
+  "label": "육각 꽃밭 타일"
+ },
+ "hex_moss": {
+  "src": "assets/tileset-hd/hex_moss.png",
+  "w": 140,
+  "h": 150,
+  "ax": 0.496,
+  "label": "육각 이끼 타일"
+ },
+ "academy": {
+  "src": "assets/tileset-hd/academy.png",
+  "w": 519,
+  "h": 560,
+  "ax": 0.646,
+  "label": "제국 아카데미"
+ },
+ "marble_tile": {
+  "src": "assets/tileset-hd/marble_tile.png",
+  "w": 300,
+  "h": 175,
+  "ax": 0.517,
+  "label": "대리석 바닥"
+ },
+ "stairs": {
+  "src": "assets/tileset-hd/stairs.png",
+  "w": 190,
+  "h": 150,
+  "ax": 0.382,
+  "label": "돌계단"
+ },
+ "dummy": {
+  "src": "assets/tileset-hd/dummy.png",
+  "w": 35,
+  "h": 58,
+  "ax": 0.486,
+  "label": "훈련 허수아비"
+ },
+ "weapon_rack": {
+  "src": "assets/tileset-hd/weapon_rack.png",
+  "w": 63,
+  "h": 88,
+  "ax": 0.643,
+  "label": "무기 걸이"
+ },
+ "colosseum": {
+  "src": "assets/tileset-hd/colosseum.png",
+  "w": 420,
+  "h": 350,
+  "ax": 0.485,
+  "label": "원형 투기장"
+ },
+ "academy_pillar": {
+  "src": "assets/tileset-hd/academy_pillar.png",
+  "w": 21,
+  "h": 66,
+  "ax": 0.5,
+  "label": "깃발 대리석 기둥"
+ },
+ "fountain": {
+  "src": "assets/tileset-hd/fountain.png",
+  "w": 141,
+  "h": 150,
+  "ax": 0.504,
+  "label": "중앙 분수대"
+ },
+ "bridge": {
+  "src": "assets/tileset-hd/bridge.png",
+  "w": 250,
+  "h": 214,
+  "ax": 0.404,
+  "label": "나무 다리"
+ },
+ "cart": {
+  "src": "assets/tileset-hd/cart.png",
+  "w": 95,
+  "h": 76,
+  "ax": 0.189,
+  "label": "짐수레"
+ },
+ "wheat": {
+  "src": "assets/tileset-hd/wheat.png",
+  "w": 165,
+  "h": 110,
+  "ax": 0.479,
+  "label": "밀밭"
+ },
+ "banner_a": {
+  "src": "assets/tileset-hd/banner_a.png",
+  "w": 29,
+  "h": 100,
+  "ax": 0.466,
+  "label": "푸른 깃발(소)"
+ },
+ "banner_b": {
+  "src": "assets/tileset-hd/banner_b.png",
+  "w": 29,
+  "h": 104,
+  "ax": 0.517,
+  "label": "푸른 깃발(대)"
+ },
+ "banner_c": {
+  "src": "assets/tileset-hd/banner_c.png",
+  "w": 28,
+  "h": 98,
+  "ax": 0.429,
+  "label": "푸른 깃발(중)"
+ },
+ "lantern_a": {
+  "src": "assets/tileset-hd/lantern_a.png",
+  "w": 27,
+  "h": 54,
+  "ax": 0.481,
+  "label": "등불(소)"
+ },
+ "lantern_b": {
+  "src": "assets/tileset-hd/lantern_b.png",
+  "w": 29,
+  "h": 58,
+  "ax": 0.5,
+  "label": "등불(대)"
+ },
+ "lantern_c": {
+  "src": "assets/tileset-hd/lantern_c.png",
+  "w": 26,
+  "h": 52,
+  "ax": 0.481,
+  "label": "등불(중)"
+ },
+ "signpost": {
+  "src": "assets/tileset-hd/signpost.png",
+  "w": 33,
+  "h": 62,
+  "ax": 0.47,
+  "label": "이정표"
+ },
+ "house_blue": {
+  "src": "assets/tileset-hd/house_blue.png",
+  "w": 237,
+  "h": 250,
+  "ax": 0.557,
+  "label": "푸른 지붕 집"
+ },
+ "house_red": {
+  "src": "assets/tileset-hd/house_red.png",
+  "w": 241,
+  "h": 250,
+  "ax": 0.552,
+  "label": "붉은 지붕 집"
+ },
+ "manor": {
+  "src": "assets/tileset-hd/manor.png",
+  "w": 430,
+  "h": 387,
+  "ax": 0.595,
+  "label": "쌍탑 저택"
+ },
+ "watchtower": {
+  "src": "assets/tileset-hd/watchtower.png",
+  "w": 77,
+  "h": 120,
+  "ax": 0.468,
+  "label": "돌 망루"
+ },
+ "windmill": {
+  "src": "assets/tileset-hd/windmill.png",
+  "w": 135,
+  "h": 185,
+  "ax": 0.674,
+  "label": "풍차"
+ },
+ "stall_red": {
+  "src": "assets/tileset-hd/stall_red.png",
+  "w": 112,
+  "h": 106,
+  "ax": 0.621,
+  "label": "붉은 천막 노점"
+ },
+ "stall_blue": {
+  "src": "assets/tileset-hd/stall_blue.png",
+  "w": 112,
+  "h": 105,
+  "ax": 0.625,
+  "label": "푸른 천막 노점"
+ },
+ "tree_broad": {
+  "src": "assets/tileset-hd/tree_broad.png",
+  "w": 97,
+  "h": 122,
+  "ax": 0.521,
+  "label": "활엽수"
+ },
+ "tree_fruit": {
+  "src": "assets/tileset-hd/tree_fruit.png",
+  "w": 98,
+  "h": 106,
+  "ax": 0.5,
+  "label": "열매 맺은 나무"
+ },
+ "wall_a": {
+  "src": "assets/tileset-hd/wall_a.png",
+  "w": 190,
+  "h": 164,
+  "ax": 0.139,
+  "label": "성벽(긴)"
+ },
+ "wall_b": {
+  "src": "assets/tileset-hd/wall_b.png",
+  "w": 190,
+  "h": 155,
+  "ax": 0.763,
+  "label": "성벽(짧은)"
+ },
+ "rocks": {
+  "src": "assets/tileset-hd/rocks.png",
+  "w": 96,
+  "h": 74,
+  "ax": 0.667,
+  "label": "돌무더기"
+ },
+ "bush_flower": {
+  "src": "assets/tileset-hd/bush_flower.png",
+  "w": 86,
+  "h": 47,
+  "ax": 0.331,
+  "label": "꽃 핀 덤불"
+ },
+ "fence": {
+  "src": "assets/tileset-hd/fence.png",
+  "w": 150,
+  "h": 126,
+  "ax": 0.067,
+  "label": "나무 울타리"
+ },
+ "barrel": {
+  "src": "assets/tileset-hd/barrel.png",
+  "w": 28,
+  "h": 40,
+  "ax": 0.482,
+  "label": "나무 통"
+ },
+ "barrel_small": {
+  "src": "assets/tileset-hd/barrel_small.png",
+  "w": 22,
+  "h": 32,
+  "ax": 0.5,
+  "label": "작은 나무 통"
+ },
+ "well": {
+  "src": "assets/tileset-hd/well.png",
+  "w": 69,
+  "h": 88,
+  "ax": 0.493,
+  "label": "돌 우물"
+ },
+ "crates": {
+  "src": "assets/tileset-hd/crates.png",
+  "w": 77,
+  "h": 80,
+  "ax": 0.838,
+  "label": "나무 상자"
+ },
+ "brazier": {
+  "src": "assets/tileset-hd/brazier.png",
+  "w": 35,
+  "h": 48,
+  "ax": 0.5,
+  "label": "화로"
+ },
+ "gate_arch": {
+  "src": "assets/tileset-hd/gate_arch.png",
+  "w": 147,
+  "h": 168,
+  "ax": 0.48,
+  "label": "아치 성문"
+ },
+ "gate_door": {
+  "src": "assets/tileset-hd/gate_door.png",
+  "w": 47,
+  "h": 68,
+  "ax": 0.138,
+  "label": "성문 문짝"
+ },
+ "gate_open": {
+  "src": "assets/tileset-hd/gate_open.png",
+  "w": 62,
+  "h": 88,
+  "ax": 0.935,
+  "label": "열린 성문"
+ },
+ "gate_small": {
+  "src": "assets/tileset-hd/gate_small.png",
+  "w": 140,
+  "h": 105,
+  "ax": 0.968,
+  "label": "작은 성문"
+ },
+ "ground_grass": {
+  "src": "assets/tileset-hd/ground_grass.png",
+  "w": 160,
+  "h": 160,
+  "ax": 0.5,
+  "label": "풀바닥"
+ },
+ "ground_cobble": {
+  "src": "assets/tileset-hd/ground_cobble.png",
+  "w": 160,
+  "h": 160,
+  "ax": 0.5,
+  "label": "조약돌 바닥"
+ },
+ "ground_dirt": {
+  "src": "assets/tileset-hd/ground_dirt.png",
+  "w": 160,
+  "h": 160,
+  "ax": 0.5,
+  "label": "흙바닥"
+ },
+ "ground_water": {
+  "src": "assets/tileset-hd/ground_water.png",
+  "w": 160,
+  "h": 160,
+  "ax": 0.5,
+  "label": "물바닥"
+ }
+}

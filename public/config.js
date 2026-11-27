@@ -27,6 +27,18 @@ function ringPts(cx, cy, rx, ry, n) {
   return pts;
 }
 
+/** Step 12 — 밭 한 칸에 깔 밀 그림 줄 — 2.4×1.9타일 간격으로 빈틈없이 깝니다. */
+function wheatField(x0, y0, x1, y1) {
+  const out = [];
+  let row = 0;
+  for (let y = y0; y <= y1; y += 1.9, row++) {
+    for (let x = x0 + (row % 2) * 1.2; x <= x1; x += 2.4) {
+      out.push({ look: 'v-crops', x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, s: 1.0, flat: true });
+    }
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------
  * Step 5 — 지역(맵) 두 곳: 초보자의 마을 ↔ 바람의 평원
  *
@@ -61,6 +73,8 @@ const REGIONS = {
       seed: 20261207,
       w: 94,
       h: 84,
+      // Step 12 — 고품질 타일셋(1~5단계): 바닥·건물·나무·소품을 시트 그림으로
+      art: 'hd',
       // 따뜻한 돌바닥과 짙은 풀빛 — 그림의 톤
       palette: {
         grass: [88, 140, 70], grassL: [104, 156, 80], grassD: [74, 122, 58],
@@ -179,35 +193,24 @@ const REGIONS = {
         { look: 'tree_small', x: 35.2, y: 48.6, s: 0.95 },
         /* 북서쪽 풍차 · 밭 · 울타리 · 수레 */
         { look: 'v-windmill', x: 20.0, y: 32.0, s: 1.15 },
-        { look: 'v-crops', x: 27.4, y: 26.0, s: 1.0, flat: true },
-        { look: 'v-crops', x: 27.4, y: 28.2, s: 1.0, flat: true },
-        { look: 'v-crops', x: 26.4, y: 33.6, s: 1.0, flat: true },
-        { look: 'v-crops', x: 26.4, y: 35.8, s: 1.0, flat: true },
-        { look: 'v-crops', x: 34.6, y: 28.0, s: 1.0, flat: true },
-        { look: 'v-crops', x: 34.6, y: 30.0, s: 1.0, flat: true },
-        { look: 'v-crops', x: 33.8, y: 34.8, s: 1.0, flat: true },
-        { look: 'v-crops', x: 33.8, y: 36.4, s: 0.95, flat: true },
-        { look: 'v-hay', x: 22.6, y: 39.4, s: 1.0 },
-        { look: 'v-hay', x: 25.6, y: 40.2, s: 0.9, flip: true },
-        { look: 'v-cart', x: 28.2, y: 39.4, s: 1.05 },
+        ...wheatField(25.2, 25.6, 30.0, 29.0),
+        ...wheatField(24.2, 33.0, 29.2, 36.6),
+        ...wheatField(32.6, 27.4, 37.2, 30.6),
+        ...wheatField(32.0, 34.2, 36.2, 36.6),
+        { look: 'v-hay', x: 22.6, y: 39.4, s: 0.85 },
+        { look: 'v-hay', x: 25.6, y: 40.2, s: 0.78, flip: true },
+        { look: 'v-cart', x: 28.4, y: 39.4, s: 1.1 },
         { look: 'v-barrel', x: 23.0, y: 41.8, s: 1.0 },
-        { look: 'v-crate', x: 36.6, y: 38.2, s: 1.0 },
-        { look: 'fence_long', x: 24.4, y: 30.4, s: 1.0 },
-        { look: 'fence_long', x: 26.0, y: 30.4, s: 1.0 },
-        { look: 'fence_long', x: 27.6, y: 30.4, s: 1.0 },
-        { look: 'fence_long', x: 29.2, y: 30.4, s: 1.0 },
-        { look: 'fence_long', x: 23.4, y: 37.9, s: 1.0 },
-        { look: 'fence_long', x: 25.0, y: 37.9, s: 1.0 },
-        { look: 'fence_long', x: 26.6, y: 37.9, s: 1.0 },
-        { look: 'fence_long', x: 28.2, y: 37.9, s: 1.0 },
-        { look: 'fence_long', x: 31.9, y: 32.1, s: 1.0 },
-        { look: 'fence_long', x: 33.5, y: 32.1, s: 1.0 },
-        { look: 'fence_long', x: 31.4, y: 25.1, s: 1.0, flip: true },
-        { look: 'fence_long', x: 31.4, y: 26.7, s: 1.0, flip: true },
-        { look: 'fence_long', x: 38.2, y: 27.3, s: 1.0, flip: true },
-        { look: 'fence_long', x: 38.2, y: 28.9, s: 1.0, flip: true },
+        { look: 'v-crate', x: 36.6, y: 38.2, s: 0.72 },
+        { look: 'fence_long', x: 24.8, y: 30.4, s: 0.8 },
+        { look: 'fence_long', x: 27.6, y: 30.4, s: 0.8 },
+        { look: 'fence_long', x: 23.8, y: 37.9, s: 0.8 },
+        { look: 'fence_long', x: 26.6, y: 37.9, s: 0.8 },
+        { look: 'fence_long', x: 32.7, y: 32.1, s: 0.72, flip: true },
+        { look: 'fence_long', x: 31.4, y: 25.9, s: 0.72, flip: true },
+        { look: 'fence_long', x: 38.2, y: 28.1, s: 0.72, flip: true },
         /* 북동쪽 대저택 앞마당 · 첨탑 */
-        { look: 'v-stairs', x: 64.4, y: 29.4, s: 1.15 },
+        { look: 'v-stairs', x: 64.4, y: 29.4, s: 0.95 },
         { look: 'v-banner', x: 60.2, y: 29.6, s: 1.0 },
         { look: 'v-banner', x: 68.6, y: 29.6, s: 1.0 },
         { look: 'v-flowerbed', x: 61.6, y: 30.2, s: 0.95, flat: true },
@@ -223,39 +226,39 @@ const REGIONS = {
         { look: 'v-stall-red', x: 63.5, y: 43.8, s: 1.0, flip: true },
         { look: 'v-stall', x: 65.3, y: 45.7, s: 1.0, flip: true },
         { look: 'v-stall-red', x: 67.1, y: 47.7, s: 1.0, flip: true },
-        { look: 'v-barrel', x: 64.6, y: 42.4, s: 0.95 },
-        { look: 'v-crate', x: 66.4, y: 46.6, s: 0.95 },
+        { look: 'v-barrel', x: 64.6, y: 42.4, s: 1.0 },
+        { look: 'v-crate', x: 66.4, y: 46.6, s: 0.72 },
         { look: 'v-barrel', x: 63.0, y: 35.2, s: 0.95 },
-        { look: 'v-crate', x: 68.2, y: 30.4, s: 0.95 },
+        { look: 'v-crate', x: 68.2, y: 30.4, s: 0.72 },
         { look: 'tree_small', x: 68.6, y: 42.8, s: 0.9 },
         /* 남동쪽 별 문양 수련 광장 */
-        { look: 'v-pillar-banner', x: 63.6, y: 51.0, s: 1.0 },
-        { look: 'v-pillar-banner', x: 76.4, y: 51.0, s: 1.0 },
-        { look: 'v-pillar-banner', x: 63.6, y: 57.0, s: 1.0 },
-        { look: 'v-pillar-banner', x: 76.4, y: 57.0, s: 1.0 },
+        { look: 'v-pillar-banner', x: 63.6, y: 51.0, s: 1.6 },
+        { look: 'v-pillar-banner', x: 76.4, y: 51.0, s: 1.6 },
+        { look: 'v-pillar-banner', x: 63.6, y: 57.0, s: 1.6 },
+        { look: 'v-pillar-banner', x: 76.4, y: 57.0, s: 1.6 },
         { look: 'v-flowerbed', x: 70.0, y: 47.4, s: 0.95, flat: true },
         { look: 'v-flowerbed', x: 70.0, y: 60.6, s: 0.95, flat: true },
         { look: 'tree_broad', x: 78.0, y: 48.8, s: 1.0 },
         /* 성문 · 망루 */
-        { look: 'v-gate', x: 47.0, y: 13.6, s: 1.25 },
-        { look: 'v-gate', x: 61.3, y: 66.4, s: 1.0 },
-        { look: 'v-tower', x: 54.1, y: 14.6, s: 1.05 },
-        { look: 'v-tower', x: 39.9, y: 14.6, s: 1.05 },
-        { look: 'v-tower', x: 23.0, y: 22.2, s: 1.0 },
-        { look: 'v-tower', x: 71.0, y: 22.2, s: 1.0 },
-        { look: 'v-tower', x: 15.1, y: 32.4, s: 1.0 },
-        { look: 'v-tower', x: 13.0, y: 42.0, s: 1.0 },
-        { look: 'v-tower', x: 15.1, y: 51.6, s: 1.0 },
-        { look: 'v-tower', x: 27.5, y: 64.9, s: 1.0 },
-        { look: 'v-tower', x: 55.8, y: 69.0, s: 1.05 },
-        { look: 'v-tower', x: 66.5, y: 64.9, s: 1.05 },
-        { look: 'v-tower', x: 71.0, y: 61.8, s: 1.0 },
-        { look: 'v-tower', x: 78.9, y: 51.6, s: 1.0 },
-        { look: 'v-tower', x: 81.0, y: 42.0, s: 1.0 },
-        { look: 'v-tower', x: 78.9, y: 32.4, s: 1.0 },
-        { look: 'v-stairs', x: 61.3, y: 69.2, s: 1.0 },
+        { look: 'v-gate', x: 47.0, y: 13.6, s: 1.5 },
+        { look: 'v-gate', x: 61.3, y: 66.4, s: 1.2 },
+        { look: 'v-tower', x: 54.1, y: 14.6, s: 1.25 },
+        { look: 'v-tower', x: 39.9, y: 14.6, s: 1.25 },
+        { look: 'v-tower', x: 23.0, y: 22.2, s: 1.2 },
+        { look: 'v-tower', x: 71.0, y: 22.2, s: 1.2 },
+        { look: 'v-tower', x: 15.1, y: 32.4, s: 1.2 },
+        { look: 'v-tower', x: 13.0, y: 42.0, s: 1.2 },
+        { look: 'v-tower', x: 15.1, y: 51.6, s: 1.2 },
+        { look: 'v-tower', x: 27.5, y: 64.9, s: 1.2 },
+        { look: 'v-tower', x: 55.8, y: 69.0, s: 1.25 },
+        { look: 'v-tower', x: 66.5, y: 64.9, s: 1.25 },
+        { look: 'v-tower', x: 71.0, y: 61.8, s: 1.2 },
+        { look: 'v-tower', x: 78.9, y: 51.6, s: 1.2 },
+        { look: 'v-tower', x: 81.0, y: 42.0, s: 1.2 },
+        { look: 'v-tower', x: 78.9, y: 32.4, s: 1.2 },
+        { look: 'v-stairs', x: 61.3, y: 69.2, s: 0.9 },
         /* 강 · 다리 */
-        { look: 'v-bridge-long', x: 63.0, y: 77.4, s: 1.0, flat: true, z: -4 },
+        { look: 'v-bridge-long', x: 63.0, y: 78.6, s: 1.25, flat: true, z: -4 },
         /* 길가 화초 · 덤불 */
         { look: 'bush_a', x: 33.4, y: 45.0, s: 0.95 },
         { look: 'bush_b', x: 51.0, y: 30.8, s: 0.9 },
@@ -330,6 +333,8 @@ const REGIONS = {
       seed: 20261127,
       w: 44,
       h: 38,
+      // Step 12 — 고품질 타일셋
+      art: 'hd',
       // 마을보다 볕에 바랜 풀빛 — 바람길은 밝은 흙빛
       palette: {
         grass: [108, 146, 78], grassL: [126, 164, 90], grassD: [92, 128, 66],
@@ -390,6 +395,8 @@ const REGIONS = {
       seed: 20261128,
       w: 40,
       h: 40,
+      // Step 12 — 고품질 타일셋
+      art: 'hd',
       plaza: { x: 20, y: 21, r: 8 },
       // 훈련장 — 광장 남쪽 돌마당 (허수아비가 서 있는 자리)
       stones: [
@@ -402,6 +409,23 @@ const REGIONS = {
         { x: 31, y: 13, w: 5, h: 4, kind: 'side' }      // 상점가
       ],
       steps: { x0: 16, x1: 24, y: 11 },
+      /* Step 12 — 고품질 소품: 광장 대리석 무늬 · 깃발 기둥 · 훈련장 · 길가 등불 */
+      props: [
+        { look: 'v-pillar-banner', x: 14.8, y: 17.4, s: 1.55 },
+        { look: 'v-pillar-banner', x: 25.2, y: 17.4, s: 1.55 },
+        { look: 'v-pillar-banner', x: 14.8, y: 24.6, s: 1.55 },
+        { look: 'v-pillar-banner', x: 25.2, y: 24.6, s: 1.55 },
+        { look: 'v-stairs', x: 20.0, y: 13.0, s: 0.85 },
+        { look: 'hd_weapon_rack', x: 23.4, y: 28.9, s: 1.25 },
+        { look: 'hd_lantern_b', x: 13.4, y: 20.0, s: 1.0, post: 34 },
+        { look: 'hd_lantern_b', x: 26.6, y: 20.0, s: 1.0, post: 34 },
+        { look: 'hd_signpost', x: 7.4, y: 22.4, s: 1.2 },
+        { look: 'v-barrel', x: 6.4, y: 30.6, s: 1.0 },
+        { look: 'v-crate', x: 7.6, y: 30.9, s: 0.7 },
+        { look: 'v-crate', x: 33.0, y: 18.8, s: 0.7 },
+        { look: 'hd_bush_flower', x: 30.2, y: 26.4, s: 0.9 },
+        { look: 'hd_bush_flower', x: 9.0, y: 14.2, s: 0.9 }
+      ],
       roads: [
         { x0: 0, y0: 20, x1: 13, y1: 23 },              // 서쪽 성문 → 광장
         { x0: 27, y0: 20, x1: 40, y1: 23 }              // 광장 → 동쪽 성문
@@ -434,6 +458,8 @@ const REGIONS = {
       seed: 20261129,
       w: 40,
       h: 34,
+      // Step 12 — 고품질 타일셋
+      art: 'hd',
       // 마을보다 짙은 숲빛 — 다만 길·풀·나무가 또렷하게 보이도록 너무 어둡지 않게
       palette: {
         grass: [80, 120, 78], grassL: [94, 136, 88], grassD: [64, 100, 64],
@@ -451,6 +477,21 @@ const REGIONS = {
       ],
       // 폐허 — 무너진 담장 안쪽에 벽화(RELICS)가 남아 있습니다
       ruins: { x: 26.0, y: 15.2, w: 5.6, h: 2.6 },
+      /* Step 12 — 고품질 소품: 이끼 낀 돌기둥·들꽃·이정표 */
+      props: [
+        { look: 'hd_stone_pillar', x: 23.4, y: 13.8, s: 1.25 },
+        { look: 'hd_stone_pillar', x: 28.8, y: 16.6, s: 1.05, flip: true },
+        { look: 'hd_stone_pillar', x: 24.6, y: 17.4, s: 0.8 },
+        { look: 'hd_flowers', x: 21.0, y: 20.4, s: 0.85, flat: true },
+        { look: 'hd_flowers', x: 30.4, y: 20.8, s: 0.8, flat: true },
+        { look: 'hd_flowers', x: 12.6, y: 22.4, s: 0.75, flat: true },
+        { look: 'hd_bush_flower', x: 18.0, y: 24.2, s: 0.95 },
+        { look: 'hd_bush_flower', x: 32.4, y: 23.0, s: 0.9 },
+        { look: 'hd_rocks', x: 15.0, y: 16.4, s: 0.75 },
+        { look: 'hd_rocks', x: 34.2, y: 17.2, s: 0.65 },
+        { look: 'hd_signpost', x: 7.6, y: 21.6, s: 1.15 },
+        { look: 'hd_lantern_a', x: 8.4, y: 18.4, s: 1.0, post: 34 }
+      ],
       trees: {
         border: true,
         // 폐허·NPC·성문 앞은 비워 둡니다
@@ -498,6 +539,8 @@ const REGIONS = {
       seed: 20261130,
       w: 40,
       h: 36,
+      // Step 12 — 고품질 타일셋(밤빛 틴트가 그림 위에 곱해집니다)
+      art: 'hd',
       // 늪지 — 밤/안개의 은은한 보랏빛·남색 톤 (레퍼런스: CONCEPT.md @dev_in_airforce)
       palette: {
         grass: [62, 70, 96], grassL: [76, 84, 112], grassD: [48, 55, 78],

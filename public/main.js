@@ -3740,6 +3740,24 @@
           .setAlpha(0.7)
           .setDepth(bottom.y - 2);
 
+        /* Step 12 — 고품질 건물 그림: 발자국(가로+세로) 폭에 맞춰 크기를 정하고,
+         * 바닥 가운데가 발자국의 가운데에 앉도록 그립니다. */
+        const hd = (typeof hdKey === 'function' && key.indexOf('art-hd_') === 0)
+          ? key.slice('art-hd_'.length) : null;
+        if (hd) {
+          const src = this.textures.get(key).getSourceImage();
+          const footW = (b.w + b.h) * this.view.A;
+          const k = b.artScale != null ? b.artScale : 0.95;
+          const sp = this.add.image(mid.x, bottom.y, key)
+            .setOrigin(0.5, 1)
+            .setScale((footW * k) / Math.max(1, src.width));
+          sp.setDepth(bottom.y);
+          this.buildingSprites = this.buildingSprites || [];
+          this.buildingSprites.push(sp);
+          if (b.flip) sp.setFlipX(true);
+          return;
+        }
+
         const sp = this.add.image(bottom.x, bottom.y, key);
         sp.setOrigin(b.w / (b.w + b.h), 1);
         sp.setDepth(bottom.y);
@@ -3833,10 +3851,13 @@
           continue;
         }
         const key = (typeof makePropTexture === 'function')
-          ? makePropTexture(this, p.look)
+          ? makePropTexture(this, p.look, p)
           : ((typeof sheetKey === 'function') ? sheetKey(this, p.look) : null);
         if (!key) continue;
         const c = this.view.center(p.x, p.y);
+        // Step 12 — 고품질 그림은 크기가 제각각이라 그림자도 그림 폭에 맞춥니다.
+        const hdProp = key.indexOf('art-hd_') === 0;
+        const hdW = hdProp ? this.textures.get(key).getSourceImage().width : 0;
         // Step 11 — p.z: 그림자·깊이 기준을 몇 타일 위/아래로 옮깁니다.
         // (긴 나무 다리처럼 그림은 아래쪽에 걸치고 앞뒤 깊이는 위쪽 끝에 두어야 하는 소품)
         const zc = p.z ? this.view.center(p.x, p.y + p.z) : c;
@@ -3852,10 +3873,17 @@
           continue;
         }
         this.add.image(c.x, c.y - 2, this.shadowKey)
-          .setScale(2.2 * (p.s || 1), 0.8 * (p.s || 1))
-          .setAlpha(0.34)
+          .setScale(hdProp ? (hdW * 0.9) / 28 : 2.2 * (p.s || 1),
+            hdProp ? (hdW * 0.36) / 12 : 0.8 * (p.s || 1))
+          .setAlpha(hdProp ? 0.3 : 0.34)
           .setDepth(zc.y - 2);
-        const img = this.add.image(c.x, c.y + 2, key)
+        // Step 12 — p.post: 등불처럼 장대에 매달린 소품은 장대를 세워 줍니다.
+        const lift = p.post || 0;
+        if (lift) {
+          this.add.rectangle(c.x, c.y + 2 - lift / 2, 4, lift, 0x6b4c2c).setDepth(zc.y + 1);
+          this.add.rectangle(c.x - 1, c.y + 2 - lift / 2, 2, lift, 0x8a6a42).setDepth(zc.y + 1);
+        }
+        const img = this.add.image(c.x, c.y + 2 - lift, key)
           .setOrigin(0.5, 1)
           .setScale(p.s || 1)
           .setDepth(zc.y + 2);
@@ -3882,16 +3910,26 @@
         const tx = plaza.x + Math.cos(a) * r;
         const ty = plaza.y + Math.sin(a) * r * 0.82;
         const c = this.view.center(tx, ty);
-        const glow = this.add.image(c.x, c.y - 22, 'fx-glow')
+        // Step 12 — 고품질 등불은 장대에 걸어 둡니다(공중에 뜨지 않게).
+        const hd = key.indexOf('art-hd_') === 0;
+        const lift = hd ? 34 : 14;
+        let post = null;
+        if (hd) {
+          post = this.add.rectangle(c.x, c.y - lift / 2, 4, lift, 0x6b4c2c)
+            .setDepth(c.y + 0.35);
+          this.add.rectangle(c.x, c.y - lift / 2, 2, lift, 0x8a6a42)
+            .setDepth(c.y + 0.35);
+        }
+        const glow = this.add.image(c.x, c.y - lift - 8, 'fx-glow')
           .setDepth(c.y + 0.4)
           .setScale(0.78)
           .setAlpha(0.22)
           .setBlendMode(Phaser.BlendModes.ADD);
-        const sp = this.add.image(c.x, c.y - 14, key)
+        const sp = this.add.image(c.x, c.y - lift, key)
           .setOrigin(0.5, 1)
           .setScale(1.15)
           .setDepth(c.y + 0.5);
-        this.lanterns.push({ sp, glow, t: Math.random() * 6.28 });
+        this.lanterns.push({ sp, glow, post, t: Math.random() * 6.28 });
         this.tweens.add({
           targets: [sp, glow],
           alpha: { from: 0.8, to: 1 },
@@ -4420,9 +4458,10 @@
         .setScale(1.1, 0.85)
         .setDepth(playerDepth(s.y) - 1);
 
+      // Step 12 — 새 캐릭터 그림은 도트가 촘촘해 조금 크게(1.2배) 그립니다.
       const sp = this.add.sprite(s.x, s.y, tex.idle)
         .setOrigin(0.5, 1)
-        .setScale(1)
+        .setScale(tex.walk4 ? 1.2 : 1)
         .setDepth(playerDepth(s.y));
 
       const label = this.add.text(s.x, s.y - 56, p.nickname, {
@@ -5005,6 +5044,12 @@
     heroTexFor(tex, dx, dy, walking, phase) {
       if (!tex) return null;
       const p = walking ? (((Math.floor(phase) % 4) + 4) % 4) : 0;
+      /* Step 12 — 새 캐릭터 시트: 아이들 + 걷기 3프레임을 4박자로 돌립니다
+       * (맏<발짝> → 지나가기 → 반대 발짝 → 지나가기) */
+      if (tex.walk4) {
+        const order = [0, 1, 2, 3, 2];
+        return tex.walk4[order[p + (walking ? 1 : 0)]] || tex.walk4[0];
+      }
       if (!tex.sheet) {
         return walking && p % 2 === 1 ? tex.step : tex.idle;
       }

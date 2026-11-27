@@ -111,6 +111,60 @@ function h3(a, b, c) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
+/* ─────────── Step 12 — 고품질 타일셋 ───────────
+ * 영무 님이 보내준 5장의 그림 시트에서 잘라 낸 PNG(tileset-hd)를 씁니다.
+ * 지역 설정 world.art === 'hd' 인 지역(1~5단계)만 바꾸고, 픽셀 그림이 더 맞는
+ * 2막 지역(6~8단계)은 예전 그림을 그대로 둡니다.
+ *   HD_LOOK : 예전 소품 이름 → 고품질 그림 이름(여러 개면 자리마다 골라 씀)
+ *   hdMode  : 이 지역이 고품질 그림을 쓰는가
+ *   hdArt   : 이 소품에 쓸 고품질 그림 키(없으면 null)
+ */
+const HD_LOOK = {
+  'v-fountain': ['fountain'],
+  'v-banner': ['banner_a', 'banner_b', 'banner_c'],
+  'v-flowerbed': ['flowers'],
+  'v-windmill': ['windmill'],
+  'v-crops': ['wheat'],
+  'v-hay': ['crates'],
+  'v-cart': ['cart'],
+  'v-barrel': ['barrel', 'barrel_small'],
+  'v-crate': ['crates'],
+  'v-stall': ['stall_blue'],
+  'v-stall-red': ['stall_red'],
+  'v-tower': ['watchtower'],
+  'v-gate': ['gate_arch'],
+  'v-stairs': ['stairs'],
+  'v-pillar-banner': ['academy_pillar'],
+  'v-bridge': ['bridge'],
+  'v-bridge-long': ['bridge'],
+  'tree_broad': ['tree_broad'],
+  'tree_small': ['tree_fruit'],
+  'bush_a': ['bush_flower'],
+  'plant_a': ['flowers'],
+  'plant_b': ['bush_flower'],
+  'rock_big': ['rocks'],
+  'dummy': ['dummy'],
+  'fence_long': ['fence'],
+  'fence_short': ['fence']
+};
+
+function hdMode(scene) {
+  const world = scene && scene.region && scene.region.world;
+  return !!(world && world.art === 'hd' && typeof hdKey === 'function');
+}
+
+/** 소품 하나에 쓸 고품질 그림 — 여러 장이면 자리(x·y)로 골라 반복을 줄입니다. */
+function hdArt(scene, look, p) {
+  if (!look) return null;
+  if (look.indexOf('hd_') === 0) return (typeof hdKey === 'function') ? hdKey(scene, look.slice(3)) : null;
+  if (!hdMode(scene)) return null;
+  const names = HD_LOOK[look];
+  if (!names || !names.length) return null;
+  const seed = p ? Math.abs(Math.round((p.x || 0) * 31 + (p.y || 0) * 17)) : 0;
+  const name = names[seed % names.length];
+  return (typeof hdKey === 'function') ? hdKey(scene, name) : null;
+}
+
 /* ─────────────────────────── 바닥 ─────────────────────────── */
 
 const GROUND_COLORS = {
@@ -167,15 +221,20 @@ function bakeGround(scene, world) {
   const WOODS = [C.woods, C.woodsL, C.woodsD];
 
   // Step 8c — 시트의 잔디·흙·돌·물 결(작은 패치 PNG)을 타일마다 이어 붙입니다.
+  // Step 12 — 고품질 지역은 새 시트의 네모 바닥 그림을 씁니다(가장자리를 피해 잘라 둠).
+  const HD = (world.cfg && world.cfg.art === 'hd');
   const PAT = {
-    grass: sheetPixels(scene, 'patch_grass'),
-    grassB: sheetPixels(scene, 'patch_grass_bright'),
-    grassD: sheetPixels(scene, 'patch_grass_dark'),
-    dirt: sheetPixels(scene, 'patch_dirt'),
-    stone: sheetPixels(scene, 'patch_stone'),
-    water: sheetPixels(scene, 'patch_water')
+    grass: HD ? sheetPixels(scene, 'hd_ground_grass') : sheetPixels(scene, 'patch_grass'),
+    grassB: HD ? sheetPixels(scene, 'hd_ground_grass') : sheetPixels(scene, 'patch_grass_bright'),
+    grassD: HD ? sheetPixels(scene, 'hd_ground_grass') : sheetPixels(scene, 'patch_grass_dark'),
+    dirt: HD ? sheetPixels(scene, 'hd_ground_dirt') : sheetPixels(scene, 'patch_dirt'),
+    stone: HD ? sheetPixels(scene, 'hd_ground_cobble') : sheetPixels(scene, 'patch_stone'),
+    water: HD ? sheetPixels(scene, 'hd_ground_water') : sheetPixels(scene, 'patch_water')
   };
   const hasPat = !!(PAT.grass && PAT.dirt && PAT.stone && PAT.water);
+  // 결을 읽을 때 타일마다 어긋나는 폭 — 고품질 그림은 넓게(160px)라 크게 흔들어도 안전
+  const PATCH_MASK = HD ? 127 : 63;
+  const PATCH_SHIFT = HD ? 7 : 6;
 
   /* Step 9 — 지역별 바닥 결·색조.
    *   ground.grass/path/stone/water/rock : 쓸 시트 결 패치('grass'·'grassD'·'dirt'·'stone'·'water')
@@ -385,7 +444,7 @@ function bakeGround(scene, world) {
           pat = gv === 0 ? (PAT_G.grassB || PAT_G.grass) : PAT_G.grass;
         }
         const off = h3(ti, tj, 41);
-        let col2 = samplePat(pat, px + (off & 63), py + ((off >> 6) & 63));
+        let col2 = samplePat(pat, px + (off & PATCH_MASK), py + ((off >> PATCH_SHIFT) & PATCH_MASK));
         // Step 9 — 지역 색조(곱하기) → 안개(섞기)
         if (GMUL) col2 = [col2[0] * GMUL[0], col2[1] * GMUL[1], col2[2] * GMUL[2]];
         if (GWASH) {
@@ -393,7 +452,9 @@ function bakeGround(scene, world) {
           col2 = [col2[0] * (1 - a) + GWASH[0] * a, col2[1] * (1 - a) + GWASH[1] * a, col2[2] * (1 - a) + GWASH[2] * a];
         }
         // Step 10 — 돌바닥은 시트 결 비중을 낮춰 이끼 잡티 없이 고르게 (무늬가 또렷이 읽히게)
-        const sheetW = groundKind === TILE.STONE ? GSHEET * 0.45 : GSHEET;
+        // Step 12 — 물도 조금 낮춰 마을 팔레트의 푸른빛이 살게 합니다
+        const sheetW = groundKind === TILE.STONE ? GSHEET * 0.45
+          : (groundKind === TILE.WATER ? GSHEET * 0.72 : GSHEET);
         // 시트 결(GSHEET) + 지금까지 계산한 명암·경계(나머지)를 섞어 이음매를 지웁니다.
         col = [
           Math.round(col2[0] * sheetW + col[0] * (1 - sheetW)),
@@ -430,6 +491,11 @@ function bakeGround(scene, world) {
 /* ─────────────────────────── 나무 ─────────────────────────── */
 
 function makeTreeTextures(scene) {
+  // Step 12 — 고품질 지역은 새 시트의 나무 세 그루 (활엽수 · 무성한 나무 · 열매 나무)
+  if (hdMode(scene)) {
+    const hd = ['tree_broad', 'tree_lush', 'tree_fruit'].map((n) => (typeof hdKey === 'function' ? hdKey(scene, n) : null));
+    if (hd.every(Boolean)) return hd;
+  }
   // Step 8c — 시트의 활엽수 · 측백나무 · 전나무
   const sheet = ['tree_broad', 'tree_cypress', 'tree_fir'].map((n) => sheetKey(scene, n));
   if (sheet.every(Boolean)) return sheet;
@@ -508,6 +574,11 @@ function makeTreeTextures(scene) {
 
 /** 쿼터뷰 바위 3종 — 길을 막는 지형 */
 function makeRockTextures(scene) {
+  // Step 12 — 고품질 지역은 새 시트의 돌무더기
+  if (hdMode(scene)) {
+    const hd = (typeof hdKey === 'function') ? hdKey(scene, 'rocks') : null;
+    if (hd) return [hd, hd, hd];
+  }
   // Step 8c — 시트의 바위(이끼 낀 바위 포함)
   const sheet = ['rock_big', 'rock_mossy', 'rock_big'].map((n) => sheetKey(scene, n));
   if (sheet.every(Boolean)) return sheet;
@@ -564,6 +635,11 @@ function makeRockTextures(scene) {
  */
 function makeGatePostTexture(scene) {
   const key = 'gate-post';
+  // Step 12 — 고품질 지역은 시트의 이끼 낀 돌기둥
+  if (hdMode(scene)) {
+    const hd = (typeof hdKey === 'function') ? hdKey(scene, 'stone_pillar') : null;
+    if (hd) return hd;
+  }
   // Step 8c — 시트의 룬 새긴 돌기둥을 성문 기둥으로
   const art = sheetKey(scene, 'ruin_column');
   if (art) return art;
@@ -603,6 +679,12 @@ function makeGatePostTexture(scene) {
  * 반 해상도로 그린 뒤 확대해 픽셀 느낌을 맞춥니다.
  */
 function makeBuildingTexture(scene, world, b, index) {
+  // Step 12 — 고품질 지역: 시트의 건물 그림을 그대로 씁니다(크기는 buildDecor가 맞춤).
+  if (hdMode(scene) && typeof hdKey === 'function') {
+    const pick = b.art || (b.kind === 'manor' ? 'manor' : (b.kind === 'hall' ? 'academy' : ((index % 2) ? 'house_red' : 'house_blue')));
+    const hd = hdKey(scene, pick);
+    if (hd) return hd;
+  }
   const key = 'bld-' + world.region.key + '-' + index;
   const view = world.view;
   const A = view.A;
@@ -944,6 +1026,18 @@ function drawHeroSprite(g, pal, gender, frame) {
 function makeCharTextures(scene, paletteIndex, gender) {
   const pal = CHAR_PALETTES[paletteIndex % CHAR_PALETTES.length];
   const sex = gender === 'female' ? 'female' : 'male';
+
+  /* Step 12 — 새 플레이어 캐릭터 시트: 3/4 앞모습 아이들 1 + 걷기 3프레임.
+   * 왼쪽으로 걸을 때는 main.js가 setFlipX로 그림을 뒤집습니다. */
+  if (typeof sheetKey === 'function') {
+    const ab = sex === 'female' ? 'f' : 'm';
+    const q = (n) => sheetKey(scene, 'hero2_' + n);
+    const walk4 = [q(ab + '_idle'), q(ab + '_walk1'), q(ab + '_walk2'), q(ab + '_walk3')];
+    if (walk4.every(Boolean)) {
+      return { idle: walk4[0], walk4, gender: sex, sheet: true };
+    }
+  }
+
   const set = sex === 'female'
     ? { idle: 'hero_female_front', step: 'hero_female_step', back: 'hero_female_back', side: 'hero_female_front' }
     : { idle: 'hero_male_front', step: 'hero_male_step', back: 'hero_male_back', side: 'hero_male_side' };
@@ -1011,16 +1105,19 @@ function walkShiftTexture(scene, srcKey, newKey, dx, dy) {
 function heroSpriteDataUrl(gender, paletteIndex) {
   const pal = CHAR_PALETTES[Math.abs(Number(paletteIndex) || 0) % CHAR_PALETTES.length];
   const sex = gender === 'female' ? 'female' : 'male';
+  // Step 12 — 새 시트의 아이들 그림(작은 도트를 3배로 키워 또렷하게)
   const art = (typeof sheetArtImage === 'function')
-    ? sheetArtImage(sex === 'female' ? 'hero_female_front' : 'hero_male_front')
+    ? (sheetArtImage('hero2_' + (sex === 'female' ? 'f' : 'm') + '_idle')
+      || sheetArtImage(sex === 'female' ? 'hero_female_front' : 'hero_male_front'))
     : null;
   if (art) {
+    const k = 3;
     const cv = document.createElement('canvas');
-    cv.width = art.naturalWidth;
-    cv.height = art.naturalHeight;
+    cv.width = art.naturalWidth * k;
+    cv.height = art.naturalHeight * k;
     const g2 = cv.getContext('2d');
     g2.imageSmoothingEnabled = false;
-    g2.drawImage(art, 0, 0);
+    g2.drawImage(art, 0, 0, cv.width, cv.height);
     return cv.toDataURL('image/png');
   }
   const canvas = document.createElement('canvas');
@@ -1879,6 +1976,11 @@ function makeRubbleTexture(scene) {
 /** 훈련장 허수아비 — 짚 몸통과 자루 머리, 밀짚모자. */
 function makeDummyTexture(scene) {
   const key = 'prop-dummy';
+  // Step 12 — 고품질 지역은 새 시트의 나무 허수아비
+  if (hdMode(scene)) {
+    const hd = (typeof hdKey === 'function') ? hdKey(scene, 'dummy') : null;
+    if (hd) return hd;
+  }
   // Step 8c — 시트 톤(검은 외곽선 + 밀짚·나무)에 맞춰 만든 허수아비
   const art = sheetKey(scene, 'dummy');
   if (art) return art;
@@ -1923,6 +2025,11 @@ function makeDummyTexture(scene) {
 
 /** 축제 등불 — 초보자의 마을 축제날 장식. */
 function makeLanternTexture(scene) {
+  // Step 12 — 고품질 지역은 시트의 등불
+  if (hdMode(scene)) {
+    const hd = (typeof hdKey === 'function') ? hdKey(scene, 'lantern_a') : null;
+    if (hd) return hd;
+  }
   const key = 'prop-lantern';
   return canvasTexture(scene, key, 20, 34, (g) => {
     const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * 2, y * 2, w * 2, h * 2); };
@@ -2383,41 +2490,49 @@ function makeWallTexture(scene) {
     const Bt = up(Bv, HH);
     const Tt = up(Tv, HH);
 
+    /* Step 12 — 고품질 시트의 베이지 돌빛에 맞춰 성벽을 다시 칠했습니다.
+     * (예전에는 흰빛이라 새 그림 옆에서 혼자 도드라졌습니다) */
     // 벽 몸통 (빛 받는 왼면 / 그늘 오른면)
-    poly([Lv, Bv, Bt, Lt], '#a8a08e');
-    poly([Bv, Rv, Rt, Bt], '#827b6e');
+    poly([Lv, Bv, Bt, Lt], '#b3a382');
+    poly([Bv, Rv, Rt, Bt], '#8f8167');
     // 성벽 위 길
-    poly([Lt, Tt, Rt, Bt], '#cdc5b2');
+    poly([Lt, Tt, Rt, Bt], '#c8b795');
     // 바깥쪽 난간 그늘 (먼 쪽 두 변)
-    poly([Lt, Tt, [Tt[0], Tt[1] + 4], [Lt[0], Lt[1] + 4]], 'rgba(0,0,0,0.10)');
+    poly([Lt, Tt, [Tt[0], Tt[1] + 4], [Lt[0], Lt[1] + 4]], 'rgba(90,74,52,0.16)');
 
     // 돌 줄눈 (앞면)
     for (let i = 1; i <= 3; i++) {
       const y = by - B - (HH * i) / 4;
-      px(3 + i * 2, y + 1, A - 6, 2, '#958d7d');
-      px(A + 3, y + 5, A - 6, 2, '#6d665b');
+      px(3 + i * 2, y + 1, A - 6, 2, 'rgba(96,80,56,0.34)');
+      px(A + 3, y + 5, A - 6, 2, 'rgba(74,60,42,0.38)');
     }
     for (let i = 0; i < 3; i++) {
       const t = 0.18 + i * 0.3;
-      px(3 + (A - 8) * t, by - B - 8, 2, HH * 0.42, '#9c9484');
-      px(A + 6 + (A - 10) * t, by - B - 12, 2, HH * 0.46, '#736c60');
+      px(3 + (A - 8) * t, by - B - 8, 2, HH * 0.42, 'rgba(112,94,68,0.26)');
+      px(A + 6 + (A - 10) * t, by - B - 12, 2, HH * 0.46, 'rgba(88,72,50,0.30)');
     }
+    // 벽 아래쪽 살짝 그늘 — 위·아래가 한 덩이로 읽히게
+    poly([Lv, Bv, up(Bv, 10), up(Lv, 10)], 'rgba(64,52,36,0.10)');
+    poly([Bv, Rv, up(Rv, 10), up(Bv, 10)], 'rgba(58,46,32,0.16)');
 
-    // 총안 — 먼 쪽 두 변에 낮은 돌을 드문드문 세웁니다
-    const merlon = (p, q, k) => {
-      const x = p[0] + (q[0] - p[0]) * k;
-      const y = p[1] + (q[1] - p[1]) * k;
-      px(x - 8, y - 12, 16, 13, '#c3bba8');
-      px(x - 8, y - 12, 16, 2, '#d9d1bd');
-      px(x + 4, y - 11, 3, 12, '#a09889');
+    // 난간(총안·마루) — 먼 쪽 두 변에 낮은 담을 올립니다 (한 칸씩 이어져 어색한 돌기둥이 없게)
+    const Cm = [A, by - B - 6];
+    const inw = (p, k) => [p[0] + (Cm[0] - p[0]) * k, p[1] + (Cm[1] - p[1]) * k];
+    const PH = 11;   // 난간 높이
+    const rail = (p, q, face, top) => {
+      poly([p, q, up(q, PH), up(p, PH)], face);
+      poly([up(p, PH), up(q, PH), up(inw(q, 0.16), PH), up(inw(p, 0.16), PH)], top);
     };
-    merlon(Lt, Tt, 0.5);
-    merlon(Tt, Rt, 0.5);
+    rail(Lt, Tt, '#a8987a', '#bfae8d');
+    rail(Tt, Rt, '#8a7d64', '#a99a7b');
+    // 난간 밑 그늘
+    poly([Lt, Tt, up(Tt, 3), up(Lt, 3)], 'rgba(70,58,40,0.16)');
+    poly([Tt, Rt, up(Rt, 3), up(Tt, 3)], 'rgba(60,48,32,0.22)');
 
     // 밑동 그늘
-    poly([Lv, Bv, up(Bv, 6), up(Lv, 6)], 'rgba(0,0,0,0.16)');
-    poly([Bv, Rv, up(Rv, 6), up(Bv, 6)], 'rgba(0,0,0,0.24)');
-  });
+    poly([Lv, Bv, up(Bv, 6), up(Lv, 6)], 'rgba(48,38,24,0.16)');
+    poly([Bv, Rv, up(Rv, 6), up(Bv, 6)], 'rgba(44,34,22,0.24)');
+  }, '#4a3f30');
 }
 
 /* ── 개별 건물·소품 그림 ── */
@@ -2969,8 +3084,10 @@ function makeVillagePropTexture(scene, look) {
   }
 }
 
-/** 소품 하나의 텍스처 — 시트 그림이 있으면 시트, 없으면 새로 그린 마을 그림 */
-function makePropTexture(scene, look) {
+/** 소품 하나의 텍스처 — 고품질 그림 → 시트 그림 → 새로 그린 마을 그림 순서 */
+function makePropTexture(scene, look, p) {
+  const hd = (typeof hdArt === 'function') ? hdArt(scene, look, p) : null;
+  if (hd) return hd;
   const art = (typeof sheetKey === 'function') ? sheetKey(scene, look) : null;
   if (art) return art;
   return makeVillagePropTexture(scene, look);

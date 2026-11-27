@@ -38,6 +38,15 @@ const SHEET_SPRITES = {
   'hero_male_front': 'assets/sprites/hero_male_front.png',
   'hero_male_side': 'assets/sprites/hero_male_side.png',
   'hero_male_step': 'assets/sprites/hero_male_step.png',
+  // Step 12 — 새 플레이어 캐릭터 시트(3/4 앞모습 · 걷기 3프레임)
+  'hero2_m_idle': 'assets/sprites/hero_m_idle.png',
+  'hero2_m_walk1': 'assets/sprites/hero_m_walk1.png',
+  'hero2_m_walk2': 'assets/sprites/hero_m_walk2.png',
+  'hero2_m_walk3': 'assets/sprites/hero_m_walk3.png',
+  'hero2_f_idle': 'assets/sprites/hero_f_idle.png',
+  'hero2_f_walk1': 'assets/sprites/hero_f_walk1.png',
+  'hero2_f_walk2': 'assets/sprites/hero_f_walk2.png',
+  'hero2_f_walk3': 'assets/sprites/hero_f_walk3.png',
   'monster_bird': 'assets/sprites/monster_bird.png',
   'monster_cat': 'assets/sprites/monster_cat.png',
   'monster_earth': 'assets/sprites/monster_earth.png',
@@ -79,6 +88,13 @@ const SHEET_SPRITES = {
   'tree_fir': 'assets/sprites/tree_fir.png',
   'tree_small': 'assets/sprites/tree_small.png'
 };
+
+/* 고품질 타일셋(Step 12) — hdset.js 목록을 'hd_<이름>' 으로 함께 올립니다.
+ * 그림 파일은 public/assets/tileset-hd/ 에 있고, 게임 타일 크기에 맞춰 미리 줄여 둡니다. */
+const HD_ART = (typeof HD_SET === 'object' && HD_SET) ? HD_SET : {};
+for (const hdName in HD_ART) {
+  SHEET_SPRITES['hd_' + hdName] = HD_ART[hdName].src;
+}
 
 const SheetArt = (function () {
   const images = {};
@@ -124,6 +140,17 @@ function preloadSheetArt(scene) {
     SHEET_QUEUED[key] = true;
     scene.load.image(key, SHEET_SPRITES[name]);
   }
+  // 고품질 그림은 부드럽게 줄여 그립니다(픽셀 그림과 달리 NEAREST면 계단이 크게 보임).
+  if (scene.load && scene.load.once) {
+    scene.load.once('complete', () => {
+      for (const hdName in HD_ART) {
+        try {
+          const tex = scene.textures.get('art-hd_' + hdName);
+          if (tex && tex.setFilter) tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+        } catch (_) { /* 필터를 못 바꿔도 그림은 그대로 나옵니다 */ }
+      }
+    });
+  }
   // 로드에 실패한 그림은 표시를 지워 다음 씬에서 다시 시도합니다.
   if (scene.load && scene.load.once) {
     scene.load.once('loaderror', (file) => { if (file && file.key) delete SHEET_QUEUED[file.key]; });
@@ -132,6 +159,16 @@ function preloadSheetArt(scene) {
 
 /** 이 씬에 시트 텍스처가 있으면 키('art-<이름>'), 없으면 null */
 function artKey(name) { return 'art-' + name; }
+
+/** 고품질 그림 키 — 이 씬에 없으면 null */
+function hdKey(scene, name) {
+  if (!name || !HD_ART[name]) return null;
+  try {
+    return scene && scene.textures && scene.textures.exists('art-hd_' + name) ? 'art-hd_' + name : null;
+  } catch (_) {
+    return null;
+  }
+}
 
 function hasArt(scene, name) {
   try {
