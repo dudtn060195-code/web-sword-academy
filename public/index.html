@@ -321,7 +321,12 @@
     font-size: 12.5px;
     line-height: 1.6;
     color: #a9b6c6;
+    word-break: keep-all;
   }
+
+  /* 카드 안 안내문은 단어 중간에서 끊기지 않게 */
+  #start .title-card .hint { word-break: keep-all; }
+  #start .title-card h1 { word-break: keep-all; }
 
   #start .title-card h1 { font-size: 21px; }
 
