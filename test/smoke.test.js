@@ -3009,8 +3009,114 @@ async function newCharacter(acc, name, gender) {
         }
       }
 
-    /* 콘솔 로그에 비밀번호·토큰이 남지 않았는지 (자식 프로세스 출력은 여기서 볼 수 없으므로
-     *  저장 파일 기준으로만 확인합니다 — 위 2번에서 이미 확인) */
+      /* ══════════ 2026-11-27 — 플레이 개선 8가지 ══════════
+       * 영무 님이 느낀 점 그대로: 걷는 모션 · 안개 몬스터→실체 · 클릭 이동 · 왼쪽 위
+       * 접속 표시 제거 · 지도 깨짐 · 단축키 · 인물 앞 레이어 · 성문 확인 후 이동. */
+      {
+        const fs2 = require('fs');
+        const html12 = await (await fetch(BASE + '/index.html')).text();
+        const main12 = await (await fetch(BASE + '/main.js')).text();
+        const tex12 = await (await fetch(BASE + '/textures.js')).text();
+        const world12 = require('../public/world.js');
+
+        /* ① 걷는 모션 — 4단계 발짝 그림과 몸 높낮이 */
+        assert.ok(tex12.includes('function mirrorTexture') && tex12.includes('function walkShiftTexture'),
+          '걷기 그림을 만드는 함수');
+        assert.ok(tex12.includes("step + '-alt'") && main12.includes('const phase = Math.floor(this.animT / 0.13) % 4'),
+          '4단계 걷기 순환');
+        assert.ok(main12.includes('const lift = phase % 2 === 1 ? 3 : 0'), '발짝마다 몸이 들림');
+        assert.ok(main12.includes('footDust'), '발밑 먼지');
+        ok('① 걷는 모션 — 4단계 발짝 · 몸 들림/기움 · 발밑 먼지', 'front/step/step-alt · side-step ×2 · back-step ×2');
+
+        /* ② 안개형 필드 몬스터 → 전투에서 실체 */
+        assert.ok(tex12.includes('function makeMistFormTexture'), '안개 형체 그림');
+        assert.ok(main12.includes('makeMistFormTexture(this, def.look, def.element)'), '필드는 안개 그림');
+        assert.ok(main12.includes('mistBurst') && main12.includes('materializeMonster'),
+          '조우 연출 · 전투 실체 등장');
+        assert.ok(main12.includes('makeBattleLookTexture') && tex12.includes('function makeBattleLookTexture'),
+          '전투는 원래 몬스터 그림(실체)');
+        ok('② 몬스터 — 필드는 안개 형체, 부딪히면 안개가 터지고 전투에서 실체 등장',
+          'mist-* · mistBurst · materializeMonster');
+
+        /* ③ 클릭 이동 + 길찾기 (A*) */
+        const vw = world12.buildWorld(REGIONS.village);
+        const gate = REGIONS.village.portals[0];
+        const road = world12.findPath(vw, 45.8, 45.4, gate.x, gate.y);
+        assert.ok(road.length > 0, '마을 스폰 → 북문 길');
+        assert.ok(road.every((p) => world12.isWalkable(vw, p.x, p.y)), '길의 모든 지점을 걸을 수 있음');
+        assert.ok(road.length < 60, '길이 곧게 줄어듦(' + road.length + '칸)');
+        assert.deepStrictEqual(world12.findPath(vw, 45.8, 45.4, 45.8, 45.4), [], '제자리 클릭은 빈 길');
+        // 막힌 자리(성벽)를 누르면 가까운 걸을 수 있는 칸으로
+        const wallSpot = (() => {
+          for (const p of vw.wallPieces) return p;
+          return null;
+        })();
+        if (wallSpot) {
+          const near = world12.findPath(vw, 45.8, 45.4, wallSpot.x + 0.5, wallSpot.y + 0.5);
+          assert.ok(near.length > 0, '막힌 자리 클릭 → 가까운 빈 칸');
+          const last = near[near.length - 1];
+          assert.ok(world12.isWalkable(vw, last.x, last.y), '도착지는 걸을 수 있는 곳');
+        }
+        assert.ok(main12.includes('clickMove(px, py)') && main12.includes('pathStep()'), '클릭 이동 · 경로 따라가기');
+        assert.ok(main12.includes('showClickMarker') && main12.includes('clearClickMarker'), '목표 표시');
+        assert.ok(main12.includes('tryStep') && main12.includes('Math.PI / 2'), '끼임 방지(옆으로 비켜서기)');
+        assert.ok(main12.includes('if (this.press && p.id === this.press.id && !this.press.joy)'),
+          '끌면 조이스틱 · 살짝 탭하면 클릭 이동');
+        ok('③ 클릭 이동 — A* 길찾기 · 목표 표시 · 끼임 방지 · 탭/드래그 구분',
+          '스폰→북문 ' + road.length + '칸 · WASD는 그대로');
+
+        /* ④ 왼쪽 위 '접속 중' 제거 */
+        assert.ok(!html12.includes('id="topbar"'), 'topbar 없음');
+        assert.ok(!/id="status" class="chip"/.test(html12), '상태 배지 없음');
+        assert.ok(html12.includes('id="status" class="sr-only"'), '상태 값은 숨김 요소로 유지(설정 창에서 확인)');
+        assert.ok(main12.includes("ui.setStatus('접속 중', 'ok')"), '연결 상태 값은 그대로 기록');
+        ok('④ 왼쪽 위 접속 표시 제거 — 화면에는 안 보이고 설정 창에서만 확인', 'sr-only');
+
+        /* ⑤ 지도 깨짐 — 숨은 상태에서 그려 늘어나던 문제 */
+        assert.ok(main12.includes('if (cssW < 32 || cssH < 24) return;'), '숨은 캔버스에는 그리지 않음');
+        assert.ok(main12.includes('if (cssW < 60 || cssH < 30) return;'), '대륙 지도도 같은 보호');
+        const openSheetBody = main12.slice(main12.indexOf('function openSheet(name)'), main12.indexOf('function toggleSheet(name)'));
+        assert.ok(openSheetBody.indexOf("node.classList.add('show')") < openSheetBody.indexOf('renderMapModal()'),
+          '보이게 한 뒤에 지도를 그림');
+        assert.ok(main12.includes('el.mapCanvas.style.width = Math.round(w)'), '지도 칸을 비율에 맞춰 잡음');
+        assert.ok(!main12.includes('Number(canvas.dataset.cssw) || 160'), '옛 기본 크기(160) 제거');
+        ok('⑤ 지도 수정 — 숨은 창에서 그리지 않고, 보인 뒤 비율대로 다시 그림', '지역 지도·대륙 지도');
+
+        /* ⑥ 단축키 */
+        assert.ok(main12.includes("if (k === 'm') { e.preventDefault(); toggleSheet('map'); }"), 'M 지도');
+        assert.ok(main12.includes("else if (k === 'i') { e.preventDefault(); toggleSheet('item'); }"), 'I 아이템');
+        assert.ok(main12.includes("else if (k === 'c' || k === 'p')"), 'C/P 내정보');
+        assert.ok(main12.includes("else if (k === 'o') { e.preventDefault(); toggleSheet('settings'); }"), 'O 설정');
+        assert.ok(main12.includes('toggleQuestByKey'), 'Q 퀘스트 접기');
+        assert.ok(main12.includes('const KEY_TAP_MS = 180') && main12.includes('keyup'),
+          'S는 짧게 눌렀을 때만 기술 창(길게 누르면 아래로 걷기)');
+        assert.ok(main12.includes('isTypingTarget'), '채팅 입력 중에는 단축키를 먹지 않음');
+        for (const [keyLabel, id] of [['C', 'menu-info'], ['S', 'menu-skill'], ['I', 'menu-item'], ['O', 'menu-settings']]) {
+          assert.ok(new RegExp('id="' + id + '"[^>]*>[^<]*<span class="kh">' + keyLabel).test(html12),
+            id + ' 단축키 안내');
+        }
+        ok('⑥ 단축키 — M·S·I·C·O·Q·Esc + HUD에 키 표시', '내정보 C · 기술 S · 아이템 I · 설정 O');
+
+        /* ⑦ 인물을 가장 앞 레이어에 */
+        assert.ok(main12.includes('const PLAYER_DEPTH = 600000'), '인물 전용 깊이');
+        assert.ok(main12.includes('v.sp.setDepth(playerDepth(y))') && main12.includes('v.label.setDepth(playerDepth(y) + 0.5)'),
+          '이름표까지 함께 앞으로');
+        assert.ok(!/v\.sp\.setDepth\(y\);/.test(main12), '옛 깊이(y) 사용 없음');
+        ok('⑦ 인물이 건물에 가려지지 않음 — 인물·이름표가 배경보다 앞 깊이', 'PLAYER_DEPTH 600000');
+
+        /* ⑧ 성문 — 확인 후 이동 */
+        assert.ok(html12.includes('id="portal-ask"') && html12.includes('id="portal-cancel"'), '확인 문구·취소 버튼');
+        assert.ok(html12.includes('이동하시겠습니까'), '문구');
+        const portalBody = main12.slice(main12.indexOf('updatePortals() {'), main12.indexOf('hidePortalPrompt() {'));
+        assert.ok(!portalBody.includes('this.enterPortal(pt)'), '가까이 가도 저절로 넘어가지 않음');
+        assert.ok(portalBody.includes('portalDismissed'), '취소하면 다시 묻지 않음');
+        assert.ok(main12.includes('cancelPortal()') && main12.includes("el.portalCancel.addEventListener"),
+          '취소 버튼');
+        assert.ok(main12.includes("withRo(near.label) + ' 이동하시겠습니까?'"), '○○로 이동하시겠습니까?');
+        ok('⑧ 성문 — "○○로 이동하시겠습니까?" 확인 뒤 이동 · 취소하면 걸어 나갈 때까지 머묾',
+          'portal-ask · portal-go · portal-cancel');
+      }
+
 
     c4.close();
     c3.close();

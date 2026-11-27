@@ -206,19 +206,6 @@
 
   #hud.hidden { display: none; }
 
-  #topbar {
-    position: absolute;
-    top: calc(10px + env(safe-area-inset-top));
-    left: calc(10px + env(safe-area-inset-left));
-    right: calc(10px + env(safe-area-inset-right));
-    display: flex;
-    gap: 6px;
-    row-gap: 6px;
-    align-items: flex-start;
-    justify-content: space-between;
-    flex-wrap: wrap;
-  }
-
   /* Step 5 — 지역 · 레벨 · HP · 경험치 */
   .hud-left {
     display: flex;
@@ -423,7 +410,7 @@
     #status { display: none; }
   }
 
-  /* ── Step 5 — 성문 안내 (가까이 가면 보이는 버튼) ── */
+  /* ── 성문 안내 — 가까이 가면 '이동하시겠습니까?' 확인을 받습니다 (2026-11-27) ── */
   #portal-prompt {
     position: absolute;
     left: 50%;
@@ -439,30 +426,65 @@
 
   #portal-prompt.hidden { display: none; }
 
-  #portal-go {
+  .pp-card {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 14px 9px;
+    background: var(--px-panel);
+    border: 2px solid var(--px-gold);
+    box-shadow: 0 0 0 2px var(--px-dark), 0 8px 22px rgba(0, 0, 0, 0.5);
+    animation: npcPop 0.18s ease-out;
+  }
+
+  .pp-ask {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: #fff6d8;
+    text-shadow: 0 1px 0 #241a08;
+    white-space: nowrap;
+  }
+
+  .pp-btns { display: flex; gap: 6px; }
+
+  #portal-go,
+  #portal-cancel {
     pointer-events: auto;
     font-family: inherit;
     font-size: 13px;
     font-weight: 800;
-    padding: 9px 15px;
-    border-radius: 999px;
-    color: #12210f;
-    background: linear-gradient(180deg, #d6f0c4, #93c47d);
-    border: 1px solid #ecf9e0;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    padding: 8px 18px;
+    border-radius: 0;
     cursor: pointer;
-    animation: npcPop 0.22s ease-out;
   }
 
-  #portal-go:active { filter: brightness(0.95); }
+  #portal-go {
+    color: #12210f;
+    background: linear-gradient(180deg, #d6f0c4, #93c47d);
+    border: 2px solid #ecf9e0;
+    box-shadow: 0 0 0 2px var(--px-dark), 0 3px 0 #2a2418;
+  }
+
+  #portal-cancel {
+    color: #efe6c9;
+    background: linear-gradient(180deg, #2b3a30 0%, #131d18 100%);
+    border: 2px solid #5b4a26;
+    box-shadow: 0 0 0 2px var(--px-dark), 0 3px 0 rgba(0, 0, 0, 0.4);
+  }
+
+  #portal-go:active,
+  #portal-cancel:active { transform: translateY(2px); filter: brightness(0.97); }
 
   .pp-hint {
-    font-size: 11px;
-    color: #efe6c9;
+    font-size: 10.5px;
+    color: #cfd8c6;
     background: rgba(8, 16, 13, 0.72);
-    border: 1px solid rgba(120, 190, 140, 0.35);
-    border-radius: 999px;
-    padding: 3px 9px;
+    border: 1px solid rgba(201, 162, 74, 0.4);
+    padding: 2px 8px;
   }
 
   /* ── 전투 UI ── */
@@ -2001,6 +2023,26 @@
   .ch-menu button:active { transform: translateY(3px); box-shadow: 0 0 0 2px var(--px-dark); }
   .ch-menu button.on { color: #1b1405; background: linear-gradient(180deg, #ffe9a8 0%, #c9a24a 100%); border-color: #fff6d8; }
 
+  /* 2026-11-27 — 단축키 안내 배지 (내정보 C · 기술 S · 아이템 I · 설정 O) */
+  .ch-menu .kh {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 3px;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 13px;
+    letter-spacing: 0.02em;
+    color: #f3e6bb;
+    background: rgba(0, 0, 0, 0.42);
+    border: 1px solid #6b5a30;
+  }
+
+  .ch-menu button.on .kh { color: #2a2109; background: rgba(255, 255, 255, 0.45); border-color: #8a6a22; }
+
+  @media (max-width: 600px) {
+    .ch-menu .kh { display: none; }
+  }
+
   /* 하단 밴드 안의 채팅 — 캐릭터 HUD·조이스틱과 겹치지 않게 남는 자리에 */
   #bottom-bar #chat-form {
     position: static;
@@ -2231,32 +2273,19 @@
   .qh-bar > i { border-radius: 0; }
   .qh-ready { border-radius: 0; }
 
-  /* 상단 왼쪽에는 연결 상태만 남깁니다 */
-  #topbar {
-    left: calc(8px + env(safe-area-inset-left));
-    right: auto;
-    top: calc(8px + env(safe-area-inset-top));
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    flex-wrap: nowrap;
-  }
-
-  #topbar .chip {
-    border-radius: 0;
-    border: 2px solid var(--px-line);
-    background: rgba(5, 9, 7, 0.86);
-    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6);
-    font-size: 10.5px;
-    padding: 3px 8px;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-
-  #topbar .chip.btn {
-    font-size: 10.5px;
-    padding: 3px 8px;
-    color: #efe6c9;
+  /* 2026-11-27 — 왼쪽 위 연결 상태 배지는 없앴습니다(설정 창에서만 확인).
+     화면에는 읽히지 않고 값만 남겨 두는 자리입니다. */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 
   /* 전투 중에는 필드 HUD를 숨깁니다 */
@@ -2632,9 +2661,10 @@
   .map-sub b { color: var(--px-gold-l); font-size: 10.5px; }
   .map-sub::before { content: ''; width: 4px; height: 10px; background: var(--px-gold); box-shadow: 0 0 0 1px #241a08; }
   #world-map-wrap { padding: 4px; background: #08100d; border: 2px solid var(--px-line); box-shadow: 0 0 0 2px var(--px-dark); }
-  #world-map-canvas { display: block; width: 100%; height: 150px; image-rendering: pixelated; }
+  /* 2026-11-27 — 지도 그림은 실제 비율을 지키고(늘어남 없음), 칸 크기는 화면에 맞춰 다시 그립니다. */
+  #world-map-canvas { display: block; width: 100%; height: auto; aspect-ratio: 520 / 150; image-rendering: pixelated; }
   #map-canvas-wrap { padding: 4px; background: #08100d; border: 2px solid var(--px-line); box-shadow: 0 0 0 2px var(--px-dark); }
-  #map-canvas { display: block; width: 100%; height: 300px; }
+  #map-canvas { display: block; width: 100%; height: auto; aspect-ratio: 94 / 84; max-height: min(48vh, 380px); image-rendering: pixelated; }
   .map-route { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
   .route-step { font-size: 9.5px; padding: 2px 6px; border: 1px solid #4e3f1e; color: #93a08f; background: #0b120f; }
   .route-step.now { color: #1b1405; background: var(--px-gold); border-color: #fff6d8; font-weight: 800; }
@@ -2684,8 +2714,10 @@
     #npc-dialog .nd-text { font-size: 12.5px; min-height: 48px; }
 
     .item-grid { grid-template-columns: repeat(5, 1fr); }
-    #world-map-canvas { height: 112px; }
-    #map-canvas { height: 210px; }
+    /* 2026-11-27 — 지도 팝업 속 지도도 화면에 맞춰 (늘어나지 않게) */
+    #map-modal .sheet-card { width: 100%; }
+    #world-map-canvas { max-height: 112px; }
+    #map-canvas { max-height: min(38vh, 240px); }
   }
 
   /* ── 낮은 화면(아이폰 가로 844×390) ── */
@@ -2702,8 +2734,8 @@
     .ch-name { min-width: 52px; padding: 0 7px; font-size: 11px; }
     .ch-stat { font-size: 8.5px; }
     #side-panel #quest-list { max-height: 26vh; }
-    #world-map-canvas { height: 96px; }
-    #map-canvas { height: 170px; }
+    #world-map-canvas { max-height: 96px; }
+    #map-canvas { max-height: min(30vh, 170px); }
   }
 
   @media (max-height: 470px) {
@@ -2817,9 +2849,9 @@
 </div>
 
 <div id="hud" class="hidden">
-  <div id="topbar">
-    <div class="chip" id="status">연결 중</div>
-  </div>
+  <!-- 2026-11-27 — 왼쪽 위 '접속 중' 표시는 화면에서 뺐습니다.
+       연결 상태 값은 설정 창(접속 상태)에서만 보여 줍니다. -->
+  <span id="status" class="sr-only" aria-hidden="true"></span>
 
   <!-- 오른쪽 위 — 맵이름 · 실시간 미니맵 · 퀘스트(장면) / 서브퀘 2줄 -->
   <div id="side-panel">
@@ -2867,9 +2899,15 @@
   <div id="relic-prompt" class="hidden">
     <button id="relic-inspect" type="button">🔍 폐허의 벽화 조사하기</button>
   </div>
-  <div id="portal-prompt" class="hidden">
-    <button id="portal-go" type="button"><span id="portal-label">바람의 평원으로 →</span></button>
-    <span class="pp-hint">성문 안으로 들어가면 넘어갑니다</span>
+  <div id="portal-prompt" class="hidden" role="dialog" aria-live="polite" aria-labelledby="portal-ask">
+    <div class="pp-card">
+      <p class="pp-ask" id="portal-ask">바람의 평원으로 이동하시겠습니까?</p>
+      <div class="pp-btns">
+        <button id="portal-go" type="button"><span id="portal-label">이동</span></button>
+        <button id="portal-cancel" type="button">취소</button>
+      </div>
+      <span class="pp-hint">이동을 누르면 넘어갑니다 · 취소하거나 걸어 나가면 그대로 머뭅니다</span>
+    </div>
   </div>
 
   <!-- 왼쪽 아래 — 원형 캐릭터 HUD(3겹 게이지) + 하단 메뉴 바 (+ 채팅) -->
@@ -2889,10 +2927,10 @@
         <div class="ch-bar">
           <span class="ch-name" id="hud-name">—</span>
           <div class="ch-menu">
-            <button id="menu-info" type="button">내정보</button>
-            <button id="menu-skill" type="button">기술</button>
-            <button id="menu-item" type="button">아이템</button>
-            <button id="menu-settings" type="button">설정</button>
+            <button id="menu-info" type="button" title="내정보 (C)">내정보<span class="kh">C</span></button>
+            <button id="menu-skill" type="button" title="기술 (S)">기술<span class="kh">S</span></button>
+            <button id="menu-item" type="button" title="아이템 (I)">아이템<span class="kh">I</span></button>
+            <button id="menu-settings" type="button" title="설정 (O)">설정<span class="kh">O</span></button>
           </div>
         </div>
       </div>
@@ -3060,10 +3098,12 @@
       </div>
       <div class="sheet-note">
         <b>조작 안내</b><br>
-        PC — <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 방향키로 이동, <kbd>E</kbd>로 말 걸기<br>
-        모바일 — 화면을 끌면 그 자리에 조이스틱, 사람을 탭하면 말 걸기<br>
+        이동 — 바닥을 클릭하면 그 자리로 걸어갑니다 (표시된 목표점까지)<br>
+        키보드 — <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 방향키로도 걷기, <kbd>E</kbd>로 말 걸기<br>
+        단축키 — <kbd>M</kbd>지도 · <kbd>S</kbd>기술 · <kbd>I</kbd>아이템 · <kbd>C</kbd>내정보 · <kbd>O</kbd>설정 · <kbd>Q</kbd>퀘스트 접기 · <kbd>Esc</kbd>닫기<br>
+        모바일 — 화면을 끌면 그 자리에 조이스틱, 살짝 탭하면 그 자리로 이동<br>
         채팅 — 아래 입력창에 쓰고 Enter<br>
-        성문 안으로 걸어 들어가면 다음 지역으로 넘어갑니다.
+        성문 앞에서는 <b>이동</b>을 눌러야 다음 지역으로 넘어갑니다.
       </div>
     </div>
   </div>

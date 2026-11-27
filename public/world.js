@@ -377,8 +377,178 @@ function isWalkable(world, x, y) {
   return true;
 }
 
+/** 한 타일(칸 중심)로 걸어갈 수 있는가 */
+function tileWalkable(world, tx, ty) {
+  return isWalkable(world, tx + 0.5, ty + 0.5);
+}
+
+/** 두 점 사이를 곧장 걸어갈 수 있는가 — 0.25타일 간격으로 확인합니다. */
+function walkLine(world, ax, ay, bx, by) {
+  const len = Math.hypot(bx - ax, by - ay);
+  const steps = Math.max(1, Math.ceil(len / 0.25));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    if (!isWalkable(world, ax + (bx - ax) * t, ay + (by - ay) * t)) return false;
+  }
+  return true;
+}
+
+/**
+ * 찾은 길을 짧게 — 지금 자리에서 곧장 걸어갈 수 있는 뒤쪽 갈래점은 지웁니다.
+ * (칸마다 꿈틀거리지 않고 곧게 걷게, 그리고 모서리에 끼이는 일도 줄어듭니다)
+ */
+function smoothPath(world, sx, sy, pts) {
+  if (pts.length < 2) return pts;
+  const out = [];
+  let curX = sx;
+  let curY = sy;
+  let i = 0;
+  while (i < pts.length) {
+    let pick = i;
+    for (let j = pts.length - 1; j > i; j--) {
+      if (walkLine(world, curX, curY, pts[j].x, pts[j].y)) { pick = j; break; }
+    }
+    out.push(pts[pick]);
+    curX = pts[pick].x;
+    curY = pts[pick].y;
+    i = pick + 1;
+  }
+  return out;
+}
+
+/**
+ * 클릭 이동용 길찾기 — A*(8방향)로 타일 길을 찾고, 곧게 걸을 수 있는 곳은
+ * 중간 지점을 지워 짧게 만듭니다. 돌려주는 값은 타일 좌표(칸 중심) 목록입니다.
+ *
+ *  · 목표 칸이 막혀 있으면(건물·물 등) 가까운 걸을 수 있는 칸으로 바꿉니다.
+ *  · 대각선으로 좁은 틈을 비집고 지나가지 않게 양옆 칸도 확인합니다.
+ */
+function findPath(world, sx, sy, tx, ty) {  if (!world || !world.grid) return [];
+  const W = world.W;
+  const H = world.H;
+  const clampTile = (v, max) => Math.max(0, Math.min(max - 1, Math.round(v)));
+
+  let gx = clampTile(tx, W);
+  let gy = clampTile(ty, H);
+  if (!tileWalkable(world, gx, gy)) {
+    // 목표가 막힌 자리면 주변에서 가장 가까운 걸을 수 있는 칸을 찾습니다 (반경 3칸까지)
+    let best = null;
+    let bestD = Infinity;
+    for (let r = 1; r <= 3 && !best; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const nx = gx + dx;
+          const ny = gy + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          if (!tileWalkable(world, nx, ny)) continue;
+          const d = Math.hypot(nx - gx, ny - gy);
+          if (d < bestD) { bestD = d; best = [nx, ny]; }
+        }
+      }
+    }
+    if (!best) return [];
+    gx = best[0];
+    gy = best[1];
+  }
+
+  const startX = clampTile(sx, W);
+  const startY = clampTile(sy, H);
+  const start = { x: startX, y: startY };
+  if (startX === gx && startY === gy) return [];
+
+  const idx = (x, y) => y * W + x;
+  const open = [];                       // 간단한 이진 힙
+  const push = (node) => {
+    open.push(node);
+    let i = open.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (open[p].f <= open[i].f) break;
+      const tmp = open[p]; open[p] = open[i]; open[i] = tmp;
+      i = p;
+    }
+  };
+  const pop = () => {
+    const top = open[0];
+    const last = open.pop();
+    if (open.length && last) {
+      open[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < open.length && open[l].f < open[m].f) m = l;
+        if (r < open.length && open[r].f < open[m].f) m = r;
+        if (m === i) break;
+        const tmp = open[m]; open[m] = open[i]; open[i] = tmp;
+        i = m;
+      }
+    }
+    return top;
+  };
+
+  const gScore = new Float32Array(W * H).fill(Infinity);
+  const cameFrom = new Int32Array(W * H).fill(-1);
+  const closed = new Uint8Array(W * H);
+  const h = (x, y) => {
+    const dx = Math.abs(x - gx);
+    const dy = Math.abs(y - gy);
+    return (dx + dy) + (Math.SQRT2 - 2) * Math.min(dx, dy);
+  };
+
+  gScore[idx(startX, startY)] = 0;
+  push({ x: startX, y: startY, f: h(startX, startY) });
+
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  let guard = 0;
+  while (open.length && guard++ < 40000) {
+    const cur = pop();
+    const ci = idx(cur.x, cur.y);
+    if (closed[ci]) continue;
+    closed[ci] = 1;
+
+    if (cur.x === gx && cur.y === gy) {
+      // 길을 역으로 되짚어 시작 칸을 뺀 목록을 만듭니다
+      const out = [];
+      let k = ci;
+      while (k !== -1) {
+        out.push({ x: (k % W) + 0.5, y: Math.floor(k / W) + 0.5 });
+        k = cameFrom[k];
+      }
+      out.reverse();
+      out.shift();
+      return smoothPath(world, sx, sy, out);
+    }
+
+    for (const [dx, dy] of DIRS) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const ni = idx(nx, ny);
+      if (closed[ni]) continue;
+      if (!tileWalkable(world, nx, ny)) continue;
+      // 대각선은 양옆 칸이 모두 열려 있어야 합니다(벽 모서리로 파고들지 않게)
+      if (dx && dy) {
+        if (!tileWalkable(world, cur.x + dx, cur.y) || !tileWalkable(world, cur.x, cur.y + dy)) continue;
+      }
+      const step = (dx && dy) ? Math.SQRT2 : 1;
+      const tentative = gScore[ci] + step;
+      if (tentative >= gScore[ni]) continue;
+      gScore[ni] = tentative;
+      cameFrom[ni] = ci;
+      push({ x: nx, y: ny, f: tentative + h(nx, ny) });
+    }
+  }
+  return [];
+}
+
 /* Node(테스트·지도 검증)에서도 지역 지도를 만들 수 있게 내보냅니다.
  * 브라우저에서는 module이 없어 그냥 지나갑니다. */
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { TW, TH, TILE, BLOCKED, buildWorld, isWalkable, mulberry32, hashStr, segDist };
+  module.exports = {
+    TW, TH, TILE, BLOCKED, buildWorld, isWalkable, findPath, walkLine, tileWalkable, smoothPath,
+    mulberry32, hashStr, segDist
+  };
 }

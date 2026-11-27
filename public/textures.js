@@ -938,7 +938,9 @@ function drawHeroSprite(g, pal, gender, frame) {
   }
 }
 
-/** 게임용 캐릭터 텍스처 — 성별마다 앞·뒤·옆 그림과 걷기 프레임(Step 8c 시트) */
+/** 게임용 캐릭터 텍스처 — 성별마다 앞·뒤·옆 그림과 걷기 프레임(Step 8c 시트)
+ *  2026-11-27 — 걷기 4단계를 위해 한 발짝 그림의 좌우 반전(stepAlt)과
+ *  옆·뒤 그림의 다리 흔들기 프레임(sideStep/sideStepAlt 등)을 함께 만듭니다. */
 function makeCharTextures(scene, paletteIndex, gender) {
   const pal = CHAR_PALETTES[paletteIndex % CHAR_PALETTES.length];
   const sex = gender === 'female' ? 'female' : 'male';
@@ -948,8 +950,18 @@ function makeCharTextures(scene, paletteIndex, gender) {
 
   if (sheetKey(scene, set.idle)) {
     const art = (n) => (n && sheetKey(scene, n)) || artKey(set.idle);
+    const idle = art(set.idle);
+    const step = art(set.step);
+    const back = art(set.back);
+    const side = art(set.side);
     return {
-      idle: art(set.idle), step: art(set.step), back: art(set.back), side: art(set.side),
+      idle, step, back, side,
+      // 두 번째 발짝 — 시트에 없는 방향은 다리만 1px 밀어 만듭니다
+      stepAlt: mirrorTexture(scene, step, step + '-alt'),
+      sideStep: walkShiftTexture(scene, side, side + '-step', 1, 1),
+      sideStepAlt: walkShiftTexture(scene, side, side + '-step2', -1, 0),
+      backStep: walkShiftTexture(scene, back, back + '-step', 1, 1),
+      backStepAlt: walkShiftTexture(scene, back, back + '-step2', -1, 0),
       gender: sex, sheet: true
     };
   }
@@ -963,6 +975,33 @@ function makeCharTextures(scene, paletteIndex, gender) {
   }
 
   return { idle: keys[0], step: keys[1], back: keys[0], side: keys[0], gender: sex, sheet: false };
+}
+
+/** 그림 키를 좌우로 뒤집은 텍스처 — 발을 바꾸는 두 번째 발짝 */
+function mirrorTexture(scene, srcKey, newKey) {
+  if (!srcKey) return null;
+  if (scene.textures.exists(newKey)) return newKey;
+  const src = scene.textures.get(srcKey).getSourceImage();
+  return canvasTexture(scene, newKey, src.width, src.height, (g) => {
+    g.translate(src.width, 0);
+    g.scale(-1, 1);
+    g.drawImage(src, 0, 0);
+  });
+}
+
+/** 그림의 다리 부분만 dx·dy 픽셀 밀어 만든 걷기 프레임 — 옆·뒤를 걷는 느낌 */
+function walkShiftTexture(scene, srcKey, newKey, dx, dy) {
+  if (!srcKey) return null;
+  if (scene.textures.exists(newKey)) return newKey;
+  const src = scene.textures.get(srcKey).getSourceImage();
+  const w = src.width;
+  const h = src.height;
+  const legY = Math.round(h * 0.62);
+  return canvasTexture(scene, newKey, w, h, (g) => {
+    g.drawImage(src, 0, 0);
+    g.clearRect(0, legY, w, h - legY);
+    g.drawImage(src, 0, legY, w, h - legY, dx, legY + dy, w, h - legY);
+  });
 }
 
 /**
@@ -2140,6 +2179,98 @@ function makeRelicTextureFor(scene, look) {
     g.imageSmoothingEnabled = false;
     const img = scene.textures.get(art).getSourceImage();
     g.drawImage(img, 16, 6, 96, 64);
+  });
+}
+
+/* ─────────── 2026-11-27 — 필드의 몬스터는 '안개 형체' ───────────
+ * 필드에서는 안개·그림자 덩어리로만 떠다니고(모습은 흐릿한 실루엣),
+ * 부딪혀 전투로 들어가면 그때 실체(원래 몬스터 그림)가 또렷하게 나타납니다.
+ * 그래서 필드 그림은 원본을 안개빛 실루엣으로만 쓰고 눈빛만 살짝 남깁니다.
+ */
+function makeMistFormTexture(scene, look, element) {
+  const el = ELEMENT_LOOK[element] ? element : 'earth';
+  const t = ELEMENT_LOOK[el].cloud;
+  const key = 'mist-' + (look || 'el-' + el);
+  if (scene.textures.exists(key)) return key;
+  const art = (look && sheetKey(scene, look)) || sheetKey(scene, 'monster_' + el);
+  const W = 128;
+  const H = 92;
+
+  return canvasTexture(scene, key, W, H, (g) => {
+    g.imageSmoothingEnabled = false;
+    const blob = (cx, cy, rx, ry, color) => {
+      g.fillStyle = color;
+      g.beginPath();
+      g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      g.fill();
+    };
+
+    // 1) 발밑에 납작하게 퍼지는 안개
+    const base = g.createRadialGradient(W / 2, H - 14, 4, W / 2, H - 14, 58);
+    base.addColorStop(0, 'rgba(' + t.light + ',0.30)');
+    base.addColorStop(0.55, 'rgba(' + t.mid + ',0.16)');
+    base.addColorStop(1, 'rgba(' + t.dark + ',0)');
+    g.fillStyle = base;
+    g.beginPath();
+    g.ellipse(W / 2, H - 14, 58, 15, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // 2) 몸통을 감싸는 안개 덩어리 — 테두리가 흔들리며 피어오르는 모양
+    const halo = g.createRadialGradient(W / 2, H - 40, 6, W / 2, H - 40, 50);
+    halo.addColorStop(0, 'rgba(' + t.light + ',0.26)');
+    halo.addColorStop(0.55, 'rgba(' + t.mid + ',0.16)');
+    halo.addColorStop(1, 'rgba(' + t.mid + ',0)');
+    g.fillStyle = halo;
+    g.beginPath();
+    g.ellipse(W / 2, H - 40, 50, 38, 0, 0, Math.PI * 2);
+    g.fill();
+
+    blob(W / 2 - 18, H - 30, 20, 15, 'rgba(' + t.mid + ',0.30)');
+    blob(W / 2 + 20, H - 32, 18, 14, 'rgba(' + t.mid + ',0.28)');
+    blob(W / 2, H - 40, 26, 19, 'rgba(' + t.light + ',0.30)');
+    blob(W / 2 - 30, H - 22, 14, 9, 'rgba(' + t.mid + ',0.30)');
+    blob(W / 2 + 32, H - 24, 13, 9, 'rgba(' + t.mid + ',0.30)');
+
+    // 3) 흐릿한 실루엣 — 실물 그림을 안개빛 한 색으로만
+    if (art) {
+      const src = scene.textures.get(art).getSourceImage();
+      const sw = 86;
+      const sh = 58;
+      const sx = Math.round((W - sw) / 2);
+      const sy = H - 18 - sh;
+      const sil = document.createElement('canvas');
+      sil.width = sw;
+      sil.height = sh;
+      const sg = sil.getContext('2d');
+      sg.imageSmoothingEnabled = false;
+      sg.drawImage(src, 0, 0, src.width, src.height, 0, 0, sw, sh);
+      sg.globalCompositeOperation = 'source-in';
+      sg.fillStyle = 'rgba(' + t.light + ',1)';
+      sg.fillRect(0, 0, sw, sh);
+      // 안개처럼 번지게 — 살짝씩 어긋나게 여러 번 찍습니다 (색은 옅게, 기운만 남게)
+      g.globalAlpha = 0.10;
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-2, 1], [2, -1]]) g.drawImage(sil, sx + dx, sy + dy);
+      g.globalAlpha = 0.26;
+      g.drawImage(sil, sx, sy);
+      g.globalAlpha = 1;
+      // 몸 가운데는 조금 짙은 안개로 부피감
+      blob(sx + sw * 0.5, sy + sh * 0.58, sw * 0.3, sh * 0.34, 'rgba(' + t.mid + ',0.20)');
+      blob(sx + sw * 0.5, sy + sh * 0.42, sw * 0.2, sh * 0.2, 'rgba(' + t.inner + ',0.16)');
+
+      // 4) 안개 사이의 눈빛 두 점 (실체가 아니어도 '무언가 있다'가 읽히게)
+      g.fillStyle = 'rgba(' + t.eye + ',0.95)';
+      g.fillRect(sx + Math.round(sw * 0.37), sy + Math.round(sh * 0.30), 4, 4);
+      g.fillRect(sx + Math.round(sw * 0.55), sy + Math.round(sh * 0.30), 4, 4);
+    }
+
+    // 5) 위로 피어오르는 김 — 얇은 자락
+    g.fillStyle = 'rgba(' + t.light + ',0.16)';
+    g.fillRect(W / 2 - 26, H - 62, 16, 2);
+    g.fillRect(W / 2 + 10, H - 68, 20, 2);
+    g.fillRect(W / 2 - 6, H - 74, 12, 2);
+    g.fillStyle = 'rgba(' + t.mid + ',0.14)';
+    g.fillRect(W / 2 - 34, H - 50, 12, 2);
+    g.fillRect(W / 2 + 24, H - 54, 10, 2);
   });
 }
 

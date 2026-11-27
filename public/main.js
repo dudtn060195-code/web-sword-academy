@@ -45,6 +45,12 @@
     return r.name;
   }
 
+  /* 2026-11-27 — 캐릭터를 가장 앞 레이어에 그립니다.
+   * 건물·나무·소품 소옆을 지나가도 인물이 가려지지 않게, 사람은 배경 그림보다
+   * 높은 깊이에 두고 서로 사이에서는 발끼리(y) 순서로 겹립니다. */
+  const PLAYER_DEPTH = 600000;
+  const playerDepth = (screenY) => PLAYER_DEPTH + screenY;
+
   const el = {
     start: document.getElementById('start'),
     loginForm: document.getElementById('login-form'),
@@ -137,6 +143,8 @@
     portalPrompt: document.getElementById('portal-prompt'),
     portalLabel: document.getElementById('portal-label'),
     portalGo: document.getElementById('portal-go'),
+    portalCancel: document.getElementById('portal-cancel'),
+    portalAsk: document.getElementById('portal-ask'),
     log: document.getElementById('log'),
     chatForm: document.getElementById('chat-form'),
     chatInput: document.getElementById('chat-input'),
@@ -1069,8 +1077,11 @@
   function drawMapCanvas(canvas, world, opts) {
     if (!canvas || !world) return;
     const o = opts || {};
-    const cssW = canvas.clientWidth || Number(canvas.dataset.cssw) || 160;
-    const cssH = canvas.clientHeight || Number(canvas.dataset.cssh) || 130;
+    const cssW = canvas.clientWidth || Number(canvas.dataset.cssw) || 0;
+    const cssH = canvas.clientHeight || Number(canvas.dataset.cssh) || 0;
+    // 2026-11-27 — 숨겨진 창(폭 0)에서는 그리지 않습니다.
+    // 예전에는 기본값 160×130으로 그려 둔 그림을 큰 상자에 늘려 씌워 지도가 깨져 보였습니다.
+    if (cssW < 32 || cssH < 24) return;
     const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
     const W = Math.max(32, Math.round(cssW * dpr));
     const H = Math.max(32, Math.round(cssH * dpr));
@@ -1087,7 +1098,6 @@
     const s = Math.min((W - pad * 2) / world.W, (H - pad * 2) / world.H);
     const ox = (W - world.W * s) / 2;
     const oy = (H - world.H * s) / 2;
-    const cell = Math.max(1, Math.ceil(s));
 
     /* Step 11 — 지형(수천 칸 사각형)은 한 번만 그려 두고, 260ms마다 도는 미니맵은
      * 그 그림을 복사한 뒤 점(성문·구름·내 캐릭터)만 다시 찍습니다.
@@ -1109,7 +1119,12 @@
           const t = world.grid[y * world.W + x];
           og.fillStyle = COL[t] || COL[0];
           if (t === 0 && ((x + y) & 1)) og.fillStyle = shadeHex(COL[0], -14);
-          og.fillRect(Math.round(ox + x * s), Math.round(oy + y * s), cell, cell);
+          // 2026-11-27 — 칸을 '딱 맞게' 채워 이음매·번짐 없이 또렷하게
+          const x0 = Math.round(ox + x * s);
+          const x1 = Math.round(ox + (x + 1) * s);
+          const y0 = Math.round(oy + y * s);
+          const y1 = Math.round(oy + (y + 1) * s);
+          og.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
         }
       }
       // 지도 테두리
@@ -1155,12 +1170,14 @@
     }
 
     if (o.labels) {
-      const fs = Math.max(9, Math.round(9 * dpr));
+      // 2026-11-27 — 글자 크기를 지도 칸 크기에 맞춰 잡습니다(늘어난 지도에서 글자가 거대해지는 문제)
+      const fs = Math.max(11 * dpr, Math.min(14 * dpr, Math.round(s * 2.6)));
       g.font = fs + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
       g.textBaseline = 'middle';
       const placed = [];
       const label = (text, p, color, align) => {
         const tw = g.measureText(text).width;
+        if (tw > W * 0.44) return;                       // 지도를 덮을 만큼 긴 이름은 생략
         let x = p.x + (6 * dpr);
         if (align === 'right') x = p.x - tw - (6 * dpr);
         x = Math.max(2, Math.min(W - tw - 2, x));
@@ -1217,8 +1234,10 @@
   function drawContinentCanvas() {
     const canvas = el.worldMapCanvas;
     if (!canvas || typeof CONTINENT_NODES === 'undefined') return;
-    const cssW = canvas.clientWidth || 360;
-    const cssH = canvas.clientHeight || 150;
+    const cssW = canvas.clientWidth || Number(canvas.dataset.cssw) || 0;
+    const cssH = canvas.clientHeight || Number(canvas.dataset.cssh) || 0;
+    // 2026-11-27 — 숨은 창(폭 0)에서는 그리지 않습니다(늘어나 깨져 보이던 원인)
+    if (cssW < 60 || cssH < 30) return;
     const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
     const W = Math.max(80, Math.round(cssW * dpr));
     const H = Math.max(48, Math.round(cssH * dpr));
@@ -1276,29 +1295,45 @@
       }
     }
 
-    const px = Math.max(4, Math.round(4 * dpr));
+    const px = Math.max(9 * dpr, Math.round(W * 0.024));
     CONTINENT_ROUTE.forEach((key, i) => {
       if (!REGIONS[key] || !CONTINENT_NODES[key]) return;
       const p = node(key);
       const now = key === net.mapId;
-      const size = now ? px * 2 : px * 1.5;
+      const size = now ? px * 1.5 : px;
+      // 2026-11-27 — 지역 번호를 네모 안에 넣어 읽기 쉽게(밖으로 삐져나와 겹치던 문제)
       g.fillStyle = now ? '#ffe6a0' : '#c9a24a';
       g.fillRect(Math.round(p.x - size / 2), Math.round(p.y - size / 2), Math.round(size), Math.round(size));
       g.strokeStyle = now ? '#fff8e0' : '#241a08';
       g.lineWidth = Math.max(1, dpr);
       g.strokeRect(Math.round(p.x - size / 2) + 0.5, Math.round(p.y - size / 2) + 0.5, Math.round(size) - 1, Math.round(size) - 1);
-      // 번호
-      g.font = 'bold ' + Math.max(8, Math.round(9 * dpr)) + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+      g.font = 'bold ' + Math.max(8 * dpr, Math.round(px * 0.82)) + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillStyle = now ? '#ffe6a0' : '#9a8d70';
-      g.fillText(String(i + 1), p.x, p.y + Math.round(11 * dpr));
+      g.fillStyle = now ? '#2a2109' : '#1b1405';
+      g.fillText(String(i + 1), p.x, p.y + Math.round(0.5 * dpr));
       if (now) {
         g.strokeStyle = 'rgba(255, 230, 160, 0.9)';
         g.lineWidth = Math.max(1, dpr);
         g.strokeRect(Math.round(p.x - size), Math.round(p.y - size), Math.round(size * 2), Math.round(size * 2));
       }
     });
+
+    // 지금 지역 이름 — 대륙 지도 오른쪽 위에 (지역 표시와 겹치지 않게)
+    if (CONTINENT_NODES[net.mapId]) {
+      const region = REGIONS[net.mapId] || REGIONS[DEFAULT_MAP];
+      const fs = Math.max(9, Math.round(10 * dpr));
+      g.font = 'bold ' + fs + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+      g.textAlign = 'right';
+      g.textBaseline = 'middle';
+      const tw = g.measureText(region.name).width;
+      const tx = W - tw - 6 * dpr;
+      const ty = Math.max(fs, Math.round(10 * dpr));
+      g.fillStyle = 'rgba(4, 8, 6, 0.82)';
+      g.fillRect(tx - 3 * dpr, ty - fs * 0.7, tw + 6 * dpr, fs * 1.4);
+      g.fillStyle = '#ffe9a8';
+      g.fillText(region.name, tx, ty);
+    }
 
     g.textAlign = 'left';
     g.fillStyle = 'rgba(147, 160, 143, 0.9)';
@@ -1309,7 +1344,22 @@
   /** 지도 팝업 — 대륙 지도 + 지금 지역 지도 + 세계 동선 */
   function renderMapModal() {
     const world = miniWorldFor(net.mapId);
-    if (el.mapCanvas && world) drawMapCanvas(el.mapCanvas, world, { me: true, clouds: true, labels: true });
+    // 2026-11-27 — 지역 지도 칸은 지역마다 다릅니다. 상자 크기를 지도 비율에 맞춰 직접 잡아
+    // 늘어나지도, 옆에 빈 자리가 크게 남지도 않게 합니다.
+    if (el.mapCanvas && world) {
+      const wrap = el.mapCanvas.parentElement;
+      const avail = Math.max(120, (wrap ? wrap.clientWidth : 520) - 8);
+      const ratio = world.W / world.H;
+      const maxH = Math.max(150, Math.min(window.innerHeight * 0.44, 360));
+      let w = avail;
+      let h = w / ratio;
+      if (h > maxH) { h = maxH; w = h * ratio; }
+      el.mapCanvas.style.width = Math.round(w) + 'px';
+      el.mapCanvas.style.height = Math.round(h) + 'px';
+      el.mapCanvas.style.aspectRatio = world.W + ' / ' + world.H;
+      el.mapCanvas.style.margin = '0 auto';
+      drawMapCanvas(el.mapCanvas, world, { me: true, clouds: true, labels: true });
+    }
     drawContinentCanvas();
     if (el.mapRegionName) {
       const region = REGIONS[net.mapId] || REGIONS[DEFAULT_MAP];
@@ -1470,14 +1520,21 @@
     if (!node) return;
     closeSheets(true);
     net.sheetOpen = name;
+    // 2026-11-27 — 먼저 보이게(show) 해야 지도 캔버스의 실제 크기를 잴 수 있습니다.
+    // (예전에는 숨은 상태에서 그려 160×130 짜리 그림이 늘어나 지도가 깨져 보였습니다)
+    node.classList.add('show');
     if (name === 'info') renderInfoSheet();
     else if (name === 'skill') renderSkillSheet();
     else if (name === 'item') renderItemSheet();
     else if (name === 'settings') renderSettingsSheet();
     else if (name === 'map') renderMapModal();
-    node.classList.add('show');
     const btn = { info: el.menuInfo, skill: el.menuSkill, item: el.menuItem, settings: el.menuSettings }[name];
     if (btn) btn.classList.add('on');
+    // 레이아웃이 끝난 뒤 한 번 더 — 첫 프레임에는 캔버스 폭이 0일 수 있습니다.
+    if (name === 'map') {
+      window.requestAnimationFrame(() => { if (net.sheetOpen === 'map') renderMapModal(); });
+      window.setTimeout(() => { if (net.sheetOpen === 'map') renderMapModal(); }, 180);
+    }
     syncFieldLock();
   }
 
@@ -2852,6 +2909,14 @@
       sc.enterPortal(sc.portalNear);
     });
   }
+  // 2026-11-27 — 성문 안내는 '이동'을 눌러야 넘어갑니다. '취소'는 그 성문을 벗어날 때까지 다시 묻지 않습니다.
+  if (el.portalCancel) {
+    el.portalCancel.addEventListener('click', () => {
+      const sc = net.scene;
+      if (sc && typeof sc.cancelPortal === 'function') sc.cancelPortal();
+      else if (el.portalPrompt) el.portalPrompt.classList.add('hidden');
+    });
+  }
 
   /* ════════════ Step 6 — NPC 대화 · 퀘스트 HUD ════════════ */
 
@@ -3202,7 +3267,7 @@
   if (el.menuSkill) el.menuSkill.addEventListener('click', () => toggleSheet('skill'));
   if (el.menuItem) el.menuItem.addEventListener('click', () => toggleSheet('item'));
   if (el.menuSettings) el.menuSettings.addEventListener('click', () => toggleSheet('settings'));
-  if (el.minimapOpen) el.minimapOpen.addEventListener('click', () => openSheet('map'));
+  if (el.minimapOpen) el.minimapOpen.addEventListener('click', () => toggleSheet('map'));
 
   for (const sheetName of SHEET_NAMES) {
     const node = sheetByName(sheetName);
@@ -3215,7 +3280,65 @@
   }
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && net.sheetOpen) closeSheets();
+    if (e.key === 'Escape') {
+      if (net.sheetOpen) { closeSheets(); return; }
+      if (net.jobOpen) { closeJobPanel(); return; }
+      if (el.npcDialog && !el.npcDialog.classList.contains('hidden')) { closeDialog(); return; }
+      if (el.relicPanel && !el.relicPanel.classList.contains('hidden')) { closeRelicPanel(false); return; }
+      if (el.portalPrompt && !el.portalPrompt.classList.contains('hidden') && net.scene) {
+        net.scene.cancelPortal();
+      }
+    }
+  });
+
+  /* ════════════ 2026-11-27 — 단축키 ════════════
+   * M 지도 · S 기술 · I 아이템 · C(또는 P) 내정보 · O 설정 · Q 퀘스트 접기 · Esc 닫기
+   * · 채팅·입력창에 글을 쓰는 중에는 글자를 가로채지 않습니다.
+   * · S는 아래로 걷는 키(WASD)와 겹치므로, 아주 짧게(180ms 이내) 눌렀다 뗄 때만
+   *   기술 창을 열고, 길게 누르면 그대로 아래로 걷습니다.
+   */
+  const KEY_TAP_MS = 180;
+  let sPressedAt = 0;
+
+  function isTypingTarget(t) {
+    if (!t) return false;
+    const tag = (t.tagName || '').toUpperCase();
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!t.isContentEditable;
+  }
+
+  function toggleQuestByKey() {
+    const open = !(el.questHud && el.questHud.classList.contains('open'));
+    setQuestHudOpen(open);
+    writeQuestOpen(open);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!net.joined) return;
+    if (isTypingTarget(e.target)) return;
+    // NPC 대화·혼잣말 같은 창이 떠 있으면 단축키를 받지 않습니다(먼저 닫아야 함).
+    if (el.npcDialog && !el.npcDialog.classList.contains('hidden')) return;
+    if (el.relicPanel && !el.relicPanel.classList.contains('hidden')) return;
+    if (net.jobOpen) return;
+    const k = String(e.key || '').toLowerCase();
+    if (k === 's') {
+      sPressedAt = Date.now();       // 뗄 때 짧게 눌렀는지 보고 기술 창을 엽니다
+      return;
+    }
+    if (k === 'm') { e.preventDefault(); toggleSheet('map'); }
+    else if (k === 'i') { e.preventDefault(); toggleSheet('item'); }
+    else if (k === 'c' || k === 'p') { e.preventDefault(); toggleSheet('info'); }
+    else if (k === 'o') { e.preventDefault(); toggleSheet('settings'); }
+    else if (k === 'q') { e.preventDefault(); toggleQuestByKey(); }
+  });
+
+  document.addEventListener('keyup', (e) => {
+    if (!sPressedAt) return;
+    if (isTypingTarget(e.target)) { sPressedAt = 0; return; }
+    if (String(e.key || '').toLowerCase() !== 's') return;
+    const quick = Date.now() - sPressedAt <= KEY_TAP_MS;
+    sPressedAt = 0;
+    if (quick && net.joined) toggleSheet('skill');
   });
 
   /* 미니맵·원형 게이지는 화면 크기·회전이 바뀌면 다시 그립니다 */
@@ -3223,6 +3346,8 @@
     layoutHud();
     drawHudRing();
     drawMinimap();
+    // 지도 창이 열려 있으면 그 안의 지도도 새 크기로 다시
+    if (net.sheetOpen === 'map') window.requestAnimationFrame(() => { if (net.sheetOpen === 'map') renderMapModal(); });
   });
 
   /* 실시간 미니맵 — 내 위치·몬스터 구름이 조금씩 움직입니다 */
@@ -3423,8 +3548,16 @@
       this.clouds = new Map();
       this.lastSent = { x: -1, y: -1, f: 1 };
       this.joy = { active: false, ox: 0, oy: 0, vx: 0, vy: 0, pointerId: null };
+      this.press = null;
+      this.path = [];
+      this.pathIdx = 0;
+      this.clickTarget = null;
+      this.clickMarker = null;
+      this.clickMarkerDot = null;
+      this.lastWalkPhase = -1;
       this.portalArmed = {};
       this.portalNear = null;
+      this.portalDismissed = {};
 
       const cam = this.cameras.main;
       cam.setBackgroundColor('#0b1411');
@@ -3963,9 +4096,11 @@
           .setAlpha(isProp ? 0.34 : 0.4);
         const texKey = isProp
           ? makeDummyTexture(this)
-          : (this.cloudLookTexture(def.look) || this.cloudTextures[def.element] || this.cloudTextures.earth);
+          : ((typeof makeMistFormTexture === 'function'
+            ? makeMistFormTexture(this, def.look, def.element)
+            : null) || this.cloudTextures[def.element] || this.cloudTextures.earth);
         const body = this.add.image(0, 0, texKey)
-          .setOrigin(0.5, isProp ? 1 : 0.89)
+          .setOrigin(0.5, isProp ? 1 : 0.86)
           .setScale(isProp ? 1.15 : 1)
           .setAlpha(1);
         // Step 9 — 늪기운·서리빛(그림에 곱하는 색)
@@ -3990,6 +4125,12 @@
     cloudLookTexture(look) {
       if (!look || look === 'dummy' || typeof makeCloudLookTexture !== 'function') return null;
       return makeCloudLookTexture(this, look);
+    }
+
+    /** 안개 형체 — 필드의 몬스터는 안개로 떠다니고, 실체는 전투에서만 보입니다 (2026-11-27) */
+    cloudMistTexture(def) {
+      if (typeof makeMistFormTexture !== 'function') return null;
+      return makeMistFormTexture(this, def.look, def.element);
     }
 
     applyCloudStates(states) {
@@ -4040,7 +4181,10 @@
         v.shadow.setDepth(8990);
         v.body.setPosition(s.x, s.y + 2 + bobY * 0.4);
         v.body.setDepth(9000 + Math.round(s.y));
-        v.body.setAlpha(1);
+        // 2026-11-27 — 안개가 천천히 숨쉬듯 흔들리고 옅어집니다 (실체 전의 흐릿한 기운)
+        const pulse = Math.sin(v.bob * 1.15);
+        v.body.setAlpha(0.78 + pulse * 0.10);
+        v.body.setScale(1 + pulse * 0.035, 1 - pulse * 0.022);
       }
       this.cloudTick = (this.cloudTick + 1) % 6;
       if (this.cloudTick === 0) this.refreshCloudState();
@@ -4071,11 +4215,46 @@
           this.cloudArmed[v.def.id] = false;
           this.cloudAttempt[v.def.id] = now;
           this.battleBlockUntil = now + 800;
+          this.mistBurst(v);
           if (net.socket && net.socket.connected && net.joined) {
             net.socket.emit('battle:start', { cloudId: v.def.id });
           }
           return;
         }
+      }
+    }
+
+    /** 조우 순간 — 안개가 사방으로 터지며 '무언가 나온다'를 보여 줍니다 (실체는 전투에서) */
+    mistBurst(v) {
+      if (!v || v.isProp) return;
+      const s = this.view.center(v.x, v.y);
+      const ring = this.add.ellipse(s.x, s.y, 26, 14, 0xd8e6ff, 0)
+        .setStrokeStyle(3, 0xd8e6ff, 0.9)
+        .setDepth(9200);
+      this.tweens.add({
+        targets: ring,
+        scaleX: 2.6,
+        scaleY: 2.6,
+        alpha: 0,
+        duration: 340,
+        ease: 'Cubic.easeOut',
+        onComplete: () => ring.destroy()
+      });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const puff = this.add.ellipse(s.x, s.y - 8, 12, 8, 0xd8e6ff, 0.34)
+          .setDepth(9199);
+        this.tweens.add({
+          targets: puff,
+          x: s.x + Math.cos(a) * 22,
+          y: s.y - 8 + Math.sin(a) * 12,
+          alpha: 0,
+          scaleX: 1.8,
+          scaleY: 1.8,
+          duration: 300,
+          ease: 'Sine.easeOut',
+          onComplete: () => puff.destroy()
+        });
       }
     }
 
@@ -4126,12 +4305,12 @@
 
       const shadow = this.add.image(s.x, s.y - 2, this.shadowKey)
         .setScale(1.1, 0.85)
-        .setDepth(s.y - 1);
+        .setDepth(playerDepth(s.y) - 1);
 
       const sp = this.add.sprite(s.x, s.y, tex.idle)
         .setOrigin(0.5, 1)
         .setScale(1)
-        .setDepth(s.y);
+        .setDepth(playerDepth(s.y));
 
       const label = this.add.text(s.x, s.y - 56, p.nickname, {
         fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
@@ -4139,13 +4318,13 @@
         color: '#f6eed6',
         stroke: '#151109',
         strokeThickness: 4
-      }).setOrigin(0.5, 1).setDepth(s.y + 0.5);
+      }).setOrigin(0.5, 1).setDepth(playerDepth(s.y) + 0.5);
 
       if (p.facing < 0) sp.setFlipX(true);
       this.updateCount();
 
       const elBadge = this.makeElementBadge(p.element);
-      if (elBadge) elBadge.setPosition(s.x + label.width / 2 + 3, s.y - 56).setDepth(s.y + 0.55);
+      if (elBadge) elBadge.setPosition(s.x + label.width / 2 + 3, s.y - 56).setDepth(playerDepth(s.y) + 0.55);
 
       return {
         tex, sp, shadow, label, elBadge,
@@ -4192,11 +4371,12 @@
       v.sp.setPosition(x, y);
       v.shadow.setPosition(x, y - 2);
       v.label.setPosition(x, y - 56);
-      v.sp.setDepth(y);
-      v.shadow.setDepth(y - 1);
-      v.label.setDepth(y + 0.5);
-      if (v.elBadge) v.elBadge.setPosition(x + v.label.width / 2 + 3, y - 56).setDepth(y + 0.55);
-      if (v.badge) v.badge.setPosition(x - 2, y - 80).setDepth(y + 0.6);
+      // 2026-11-27 — 인물은 배경 그림(건물·나무)보다 앞쪽 깊이에 둡니다.
+      v.sp.setDepth(playerDepth(y));
+      v.shadow.setDepth(playerDepth(y) - 1);
+      v.label.setDepth(playerDepth(y) + 0.5);
+      if (v.elBadge) v.elBadge.setPosition(x + v.label.width / 2 + 3, y - 56).setDepth(playerDepth(y) + 0.55);
+      if (v.badge) v.badge.setPosition(x - 2, y - 80).setDepth(playerDepth(y) + 0.6);
     }
 
     setPlayerInBattle(id, flag) {
@@ -4216,7 +4396,7 @@
             color: '#ffd98a',
             stroke: '#241a08',
             strokeThickness: 4
-          }).setOrigin(0.5, 1).setDepth(v.sy + 0.6);
+          }).setOrigin(0.5, 1).setDepth(playerDepth(v.sy) + 0.6);
           this.tweens.add({ targets: v.badge, scale: { from: 0.6, to: 1 }, duration: 180 });
         }
       } else if (v.badge) {
@@ -4270,6 +4450,7 @@
       this.portalArmed = {};
       this.portalBlockUntil = serverNow() + B.mapEnterCooldownMs;
       this.portalNear = null;
+      this.portalDismissed = {};
       if (el.portalPrompt) el.portalPrompt.classList.add('hidden');
 
       // 이 지역 NPC의 퀘스트 표시(! · ? · 회색 ?)를 서버가 준 대로 다시 그립니다.
@@ -4329,47 +4510,60 @@
       if (el.count) el.count.textContent = this.region.name + ' · 접속 ' + n + '명';
     }
 
-    /* ── 성문(포탈) — 가까이 가면 저쪽 지역으로 넘어갑니다 (Step 5) ── */
+    /* ── 성문(포탈) — 가까이 가면 "○○로 이동하시겠습니까?"를 묻고, '이동'을 누를 때만 넘어갑니다 (2026-11-27) ── */
     updatePortals() {
       const portalList = this.region.portals || [];
       if (!portalList.length || !this.me || this.inBattle || this.locked) {
-        if (this.portalNear) {
-          this.portalNear = null;
-          if (el.portalPrompt) el.portalPrompt.classList.add('hidden');
-        }
+        this.hidePortalPrompt();
         return;
       }
       const now = serverNow();
+      const inCooldown = now < (this.portalBlockUntil || 0);
       let near = null;
       for (const pt of portalList) {
         const d = Math.hypot(this.me.x - pt.x, this.me.y - pt.y);
-        // 성문이 보이는 범위(안내 버튼)
-        if (d <= 3.6 && !near) near = pt;
-        // 성문을 지나온 직후에는 그 자리에서 되돌아가지 않도록, 한 번 벗어나야 다시 열립니다.
-        if (d > pt.r + 0.8) {
-          this.portalArmed[pt.id] = true;
-          continue;
-        }
-        if (!this.portalArmed[pt.id]) continue;
-        if (now < (this.portalBlockUntil || 0)) continue;
-        if (d > pt.r) continue;
-        this.portalArmed[pt.id] = false;
-        this.portalBlockUntil = now + 1500;
-        this.enterPortal(pt);
+        if (d <= pt.r + 1.1 && !near) near = pt;
+        // 성문을 완전히 벗어나면 '취소'해 둔 기억을 지웁니다 (다시 물어봅니다)
+        if (d > pt.r + 1.6) delete this.portalDismissed[pt.id];
+      }
+
+      if (!near) {
+        this.portalNear = null;
+        this.hidePortalPrompt();
         return;
       }
-      if ((near && near.id) !== (this.portalNear && this.portalNear.id)) {
-        this.portalNear = near;
-        if (el.portalPrompt) {
-          el.portalPrompt.classList.toggle('hidden', !near);
-          if (near && el.portalLabel) el.portalLabel.textContent = withRo(near.label) + ' →';
-        }
+      // 막 넘어온 직후 · '취소'를 누른 성문은 걸어 나갈 때까지 다시 묻지 않습니다.
+      if (inCooldown || this.portalDismissed[near.id]) {
+        if (this.portalNear) this.hidePortalPrompt();
+        this.portalNear = null;
+        return;
       }
+      if (this.portalNear && this.portalNear.id === near.id) return;
+
+      this.portalNear = near;
+      if (el.portalAsk) el.portalAsk.textContent = withRo(near.label) + ' 이동하시겠습니까?';
+      if (el.portalLabel) el.portalLabel.textContent = '이동';
+      if (el.portalPrompt) el.portalPrompt.classList.remove('hidden');
+    }
+
+    hidePortalPrompt() {
+      if (this.portalNear) this.portalNear = null;
+      if (el.portalPrompt) el.portalPrompt.classList.add('hidden');
+    }
+
+    /** 안내에서 '취소' — 이 성문을 벗어날 때까지 다시 묻지 않습니다. */
+    cancelPortal() {
+      const pt = this.portalNear;
+      if (pt) this.portalDismissed[pt.id] = true;
+      this.hidePortalPrompt();
+      ui.log('이동을 취소했습니다. 성문 앞에서 걸어 나가면 다시 물어봅니다.', 'system');
     }
 
     enterPortal(pt) {
+      if (!pt) return;
       if (!net.socket || !net.socket.connected || !net.joined) return;
-      if (this.portalNear && el.portalPrompt) el.portalPrompt.classList.add('hidden');
+      this.hidePortalPrompt();
+      this.cancelClickMove(true);
       this.send(true);                       // 서버가 보는 내 위치를 먼저 맞춰 둡니다
       net.socket.emit('map:enter', { to: pt.to });
     }
@@ -4380,6 +4574,8 @@
         this.joy.active = false;
         this.joy.vx = 0;
         this.joy.vy = 0;
+        this.press = null;
+        if (this.path && this.path.length) this.cancelClickMove(true);
       }
     }
 
@@ -4431,7 +4627,10 @@
           }
         }
 
-        this.joy.active = true;
+        // 2026-11-27 — 이동은 '누른 자리로 걸어가기'가 기본입니다.
+        // 끌면(12px 이상) 그 자리에 조이스틱이 생기고, 살짝 놓으면 클릭 이동입니다.
+        this.press = { x: p.x, y: p.y, id: p.id, joy: false, at: this.time.now };
+        this.joy.active = false;
         this.joy.pointerId = p.id;
         this.joy.ox = p.x;
         this.joy.oy = p.y;
@@ -4440,11 +4639,24 @@
       });
 
       this.input.on('pointermove', (p) => {
+        if (this.press && p.id === this.press.id && !this.press.joy) {
+          if (Math.hypot(p.x - this.press.x, p.y - this.press.y) > 12) {
+            this.press.joy = true;
+            this.cancelClickMove(true);
+            this.joy.active = true;
+          }
+        }
         if (!this.joy.active || p.id !== this.joy.pointerId) return;
         this.applyJoy(p.x, p.y);
       });
 
       const endJoy = (p) => {
+        const press = this.press;
+        if (press && (!p || p.id === undefined || p.id === press.id)) {
+          this.press = null;
+          // 끌지 않고 살짝 눌렀다 놓으면 — 그 자리로 걸어갑니다
+          if (!press.joy && p && p.id !== undefined) this.clickMove(p.x, p.y);
+        }
         if (!this.joy.active) return;
         if (p && p.id !== undefined && p.id !== this.joy.pointerId) return;
         this.joy.active = false;
@@ -4520,18 +4732,29 @@
     step(dt) {
       let ix = 0;
       let iy = 0;
+      let fromKeys = false;
 
       if (!this.inputLocked()) {
         const k = this.keys;
-        if (k.left.isDown || k.a.isDown) ix -= 1;
-        if (k.right.isDown || k.d.isDown) ix += 1;
-        if (k.up.isDown || k.w.isDown) iy -= 1;
-        if (k.down.isDown || k.s.isDown) iy += 1;
+        if (k.left.isDown || k.a.isDown) { ix -= 1; fromKeys = true; }
+        if (k.right.isDown || k.d.isDown) { ix += 1; fromKeys = true; }
+        if (k.up.isDown || k.w.isDown) { iy -= 1; fromKeys = true; }
+        if (k.down.isDown || k.s.isDown) { iy += 1; fromKeys = true; }
       }
 
-      if (this.joy.active && Math.hypot(this.joy.vx, this.joy.vy) > 0.16) {
+      const joyOn = this.joy.active && Math.hypot(this.joy.vx, this.joy.vy) > 0.16;
+
+      // 2026-11-27 — 키보드·조이스틱을 잡으면 클릭 이동 목표는 바로 접습니다.
+      if ((fromKeys || joyOn) && this.path && this.path.length) this.cancelClickMove(true);
+      if (joyOn) {
         ix = this.joy.vx;
         iy = this.joy.vy;
+      } else if (!fromKeys && this.path && this.path.length) {
+        const dir = this.pathStep();
+        if (dir) {
+          ix = dir.x;
+          iy = dir.y;
+        }
       }
 
       let len = Math.hypot(ix, iy);
@@ -4550,8 +4773,37 @@
         const dtx = ((svx / this.view.A) + (svy / this.view.B)) * 0.5 * dt;
         const dty = ((svy / this.view.B) - (svx / this.view.A)) * 0.5 * dt;
 
-        if (isWalkable(this.world, me.x + dtx, me.y)) me.x += dtx;
-        if (isWalkable(this.world, me.x, me.y + dty)) me.y += dty;
+        let stepped = this.tryStep(dtx, dty);
+        // 2026-11-27 — 클릭 이동 중 모서리에 끼면 옆으로 비켜서고, 그래도 막히면 길을 다시 찾습니다.
+        if (!stepped && this.path && this.path.length) {
+          for (const ang of [Math.PI / 2, -Math.PI / 2, Math.PI / 4, -Math.PI / 4]) {
+            const ca = Math.cos(ang);
+            const sa = Math.sin(ang);
+            const rx = ix * ca - iy * sa;
+            const ry = ix * sa + iy * ca;
+            const rdtx = ((rx * SPEED / this.view.A) + (ry * SPEED / this.view.B)) * 0.5 * dt;
+            const rdty = ((ry * SPEED / this.view.B) - (rx * SPEED / this.view.A)) * 0.5 * dt;
+            if (this.tryStep(rdtx, rdty)) { stepped = true; break; }
+          }
+          this.stuckT = stepped ? 0 : (this.stuckT || 0) + dt;
+          if (this.stuckT > 0.7) {
+            this.stuckT = 0;
+            const tgt = this.clickTarget || this.path[this.path.length - 1];
+            const again = (typeof findPath === 'function')
+              ? findPath(this.world, me.x, me.y, tgt.x, tgt.y)
+              : [];
+            if (again.length) {
+              this.path = again;
+              this.pathIdx = 0;
+              this.stuckTries = 0;
+            } else if ((this.stuckTries = (this.stuckTries || 0) + 1) > 1) {
+              this.cancelClickMove(false);
+              ui.log('여기서는 더 걸어갈 수 없습니다.', 'system');
+            }
+          }
+        } else if (stepped) {
+          this.stuckT = 0;
+        }
 
         const sdx = dtx - dty;
         if (Math.abs(sdx) > 1e-6) me.facing = sdx > 0 ? 1 : -1;
@@ -4562,14 +4814,30 @@
         this.placeVisual(me, s.x, s.y);
         me.sp.setFlipX(me.facing < 0);
 
+        // 2026-11-27 — 걷는 모션: 4단계 발짝(디딤·들어올림)과 몸 높낮이를 함께 씁니다.
         this.animT += dt;
-        me.sp.setTexture(this.heroTexFor(me.tex, ix, iy, true, Math.floor(this.animT / 0.17)));
+        const phase = Math.floor(this.animT / 0.13) % 4;
+        me.sp.setTexture(this.heroTexFor(me.tex, ix, iy, true, phase));
+        const lift = phase % 2 === 1 ? 3 : 0;
+        const lean = phase % 2 === 1 ? (me.facing < 0 ? -1 : 1) : 0;
+        me.sp.y = s.y - lift;
+        me.sp.x = s.x + lean;
+        me.shadow.setScale(1.1 - lift * 0.02, 0.85 - lift * 0.022);
+        if (phase % 2 === 1 && phase !== this.lastWalkPhase) this.footDust(s.x, s.y);
+        this.lastWalkPhase = phase;
       } else {
         if (this.moving) me.sp.setTexture(this.heroTexFor(me.tex, 0, 1, false, 0));
         // Step 8b — 서 있을 때의 숨쉬기: 몸이 1픽셀 오르내리고 그림자가 따라 줄어듭니다.
+        const s = this.view.center(me.x, me.y);
+        me.sx = s.x;
+        me.sy = s.y;
         const breath = Math.sin(this.time.now / 560) * 1.1;
-        me.sp.y = me.sy + breath;
+        me.sp.x = s.x;
+        me.sp.y = s.y + breath;
+        me.shadow.setPosition(s.x, s.y - 2);
         me.shadow.setScale(1.1, 0.85 - breath * 0.02);
+        me.label.setPosition(s.x, s.y - 56);
+        if (me.elBadge) me.elBadge.setPosition(s.x + me.label.width / 2 + 3, s.y - 56);
       }
 
       if (this.moving !== moving) {
@@ -4579,6 +4847,15 @@
 
       this.sendT += dt;
       if (moving && this.sendT >= SEND_INTERVAL) this.send(false);
+    }
+
+    /** 한 걸음 — 막힌 축은 그대로 두고 열린 축으로만 밀어 부딪힘을 피합니다. */
+    tryStep(dtx, dty) {
+      const me = this.me;
+      let moved = false;
+      if (dtx && isWalkable(this.world, me.x + dtx, me.y)) { me.x += dtx; moved = true; }
+      if (dty && isWalkable(this.world, me.x, me.y + dty)) { me.y += dty; moved = true; }
+      return moved;
     }
 
     send(force) {
@@ -4598,17 +4875,168 @@
 
     /**
      * Step 8c — 이동 방향에 맞는 캐릭터 그림(앞·뒤·옆).
+     * 2026-11-27 — 4단계 걷기: 0·2는 디딤(두 발 모임), 1·3은 좌·우 발짝입니다.
      * 시트 그림이 없으면 예전처럼 대기/걷기 두 프레임만 돌립니다.
      */
     heroTexFor(tex, dx, dy, walking, phase) {
       if (!tex) return null;
+      const p = walking ? (((Math.floor(phase) % 4) + 4) % 4) : 0;
       if (!tex.sheet) {
-        return walking && phase % 2 === 1 ? tex.step : tex.idle;
+        return walking && p % 2 === 1 ? tex.step : tex.idle;
       }
       const vertical = Math.abs(dy) > Math.abs(dx) + 1e-6;
-      if (vertical && dy < 0 && tex.back) return tex.back;
-      if (!vertical && tex.side) return tex.side;
-      return walking && phase % 2 === 1 && tex.step ? tex.step : tex.idle;
+      if (vertical && dy < 0 && tex.back) {
+        if (p === 1) return tex.backStep || tex.back;
+        if (p === 3) return tex.backStepAlt || tex.back;
+        return tex.back;
+      }
+      if (!vertical && tex.side) {
+        if (p === 1) return tex.sideStep || tex.side;
+        if (p === 3) return tex.sideStepAlt || tex.side;
+        return tex.side;
+      }
+      if (p === 1) return tex.step || tex.idle;
+      if (p === 3) return tex.stepAlt || tex.step || tex.idle;
+      return tex.idle;
+    }
+
+    /** 한 발짝마다 발밑에 작게 먼지가 퍼집니다 (걷는 느낌) */
+    footDust(x, y) {
+      if (!this.add || (typeof fxOn === 'function' && !fxOn())) return;
+      const p = this.add.ellipse(x, y - 1, 10, 4, 0xe6ecd8, 0.26)
+        .setDepth(playerDepth(y) - 2);
+      this.tweens.add({
+        targets: p,
+        alpha: 0,
+        scaleX: 1.9,
+        scaleY: 1.5,
+        y: y - 4,
+        duration: 330,
+        ease: 'Sine.easeOut',
+        onComplete: () => p.destroy()
+      });
+    }
+
+    /* 2026-11-27 — 클릭 이동 (기본 이동) — 바닥을 누르면 그 자리까지 걸어갑니다.
+     * 길은 world.js의 findPath(A*)가 찾고, 막힌 자리를 누르면 가까운 빈 자리로,
+     * 걷는 중 막히면 좌우로 비켜서는 식(축별 이동)으로 부딪히지 않습니다. */
+    clickMove(px, py) {
+      const me = this.me;
+      if (!me || this.locked || this.inBattle) return;
+      const wp = this.cameras.main.getWorldPoint(px, py);
+      const tile = this.view.toTile(wp.x, wp.y);
+      const path = (typeof findPath === 'function')
+        ? findPath(this.world, me.x, me.y, tile.x, tile.y)
+        : [];
+      if (!path.length) {
+        if (isWalkable(this.world, tile.x, tile.y)) {
+          // 같은 칸 — 곧장 그 자리로
+          this.path = [{ x: tile.x, y: tile.y }];
+          this.pathIdx = 0;
+        } else {
+          this.cancelClickMove(true);
+          ui.log('그 자리로는 걸어갈 수 없습니다.', 'system');
+          return;
+        }
+      } else {
+        this.path = path;
+        this.pathIdx = 0;
+      }
+      // 마지막 지점은 누른 그 자리에 (걸을 수 있으면)
+      if (isWalkable(this.world, tile.x, tile.y) &&
+          walkLine(this.world, this.path[this.path.length - 1].x, this.path[this.path.length - 1].y, tile.x, tile.y)) {
+        this.path[this.path.length - 1] = { x: tile.x, y: tile.y };
+      }
+      this.clickTarget = { x: tile.x, y: tile.y, sx: wp.x, sy: wp.y };
+      this.showClickMarker(wp.x, wp.y);
+      sfx('click');
+    }
+
+    /** 클릭한 자리에 작게 목표 표시를 띄웁니다 (걷는 동안 잔잔하게 떨림) */
+    showClickMarker(wx, wy) {
+      if (this.clickMarker) { this.clickMarker.destroy(); this.clickMarker = null; }
+      const ring = this.add.ellipse(wx, wy, 20, 10, 0x000000, 0).setDepth(500001);
+      ring.setStrokeStyle(2, 0xffe9a8, 0.95);
+      const dot = this.add.ellipse(wx, wy, 5, 3, 0xffe9a8, 0.9).setDepth(500001);
+      this.clickMarker = ring;
+      this.clickMarkerDot = dot;
+      this.tweens.add({
+        targets: ring,
+        scaleX: 1.35,
+        scaleY: 1.35,
+        alpha: { from: 1, to: 0.45 },
+        duration: 520,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+    }
+
+    clearClickMarker() {
+      if (this.clickMarker) { this.tweens.killTweensOf(this.clickMarker); this.clickMarker.destroy(); this.clickMarker = null; }
+      if (this.clickMarkerDot) { this.clickMarkerDot.destroy(); this.clickMarkerDot = null; }
+    }
+
+    /** 목표점에 닿았거나 취소했을 때 */
+    cancelClickMove(silent) {
+      this.path = [];
+      this.pathIdx = 0;
+      this.clickTarget = null;
+      this.stuckT = 0;
+      this.stuckTries = 0;
+      this.noProgress = 0;
+      this.bestDist = Infinity;
+      this.clearClickMarker();
+      if (!silent && this.me) this.send(true);
+    }
+
+    /** 지금 가야 할 갈래점 방향을 화면 방향(ix, iy)으로 돌려줍니다. */
+    pathStep() {
+      const me = this.me;
+      if (!me || !this.path || !this.path.length) return null;
+      let wp = this.path[this.pathIdx];
+      let guard = 0;
+      while (wp && guard++ < 8) {
+        const dx = wp.x - me.x;
+        const dy = wp.y - me.y;
+        if (Math.hypot(dx, dy) > 0.24) break;
+        this.pathIdx++;
+        wp = this.path[this.pathIdx];
+        this.bestDist = Infinity;
+        this.noProgress = 0;
+      }
+      if (!wp) { this.cancelClickMove(false); return null; }
+      const dx = wp.x - me.x;
+      const dy = wp.y - me.y;
+      const dist = Math.hypot(dx, dy);
+
+      // 2026-11-27 — 갈래점에 가까워지지 않는 채로 1초가 지나면 길을 다시 찾습니다.
+      // (모서리에 끼어 빙빙 도는 것을 막고, 두 번 다시 찾아도 안 되면 멈춥니다)
+      this.noProgress = (this.noProgress || 0) + (1 / 60);
+      if (dist < (this.bestDist == null ? Infinity : this.bestDist) - 0.02) {
+        this.bestDist = dist;
+        this.noProgress = 0;
+      } else if (this.noProgress > 1.0) {
+        this.noProgress = 0;
+        this.bestDist = Infinity;
+        this.stuckTries = (this.stuckTries || 0) + 1;
+        const tgt = this.clickTarget || this.path[this.path.length - 1];
+        const again = (typeof findPath === 'function') ? findPath(this.world, me.x, me.y, tgt.x, tgt.y) : [];
+        if (again.length && this.stuckTries < 3) {
+          this.path = again;
+          this.pathIdx = 0;
+          return this.pathStep();
+        }
+        this.cancelClickMove(false);
+        ui.log('여기서는 더 걸어갈 수 없습니다.', 'system');
+        return null;
+      }
+
+      // 타일 방향 → 화면 방향 (쿼터뷰)
+      const sx = (dx - dy) * this.view.A;
+      const sy = (dx + dy) * this.view.B;
+      const l = Math.hypot(sx, sy) || 1;
+      return { x: sx / l, y: sy / l };
     }
 
     updateRemotes(dt) {
@@ -4619,13 +5047,18 @@
         this.placeVisual(v, v.sx, v.sy);
         const dist = Math.hypot(v.tx - v.sx, v.ty - v.sy);
         if (dist > 1.5) {
-          v.sp.setTexture(this.heroTexFor(v.tex, v.tx - v.sx, v.ty - v.sy, true, Math.floor(this.time.now / 170)));
+          const phase = Math.floor(this.time.now / 130) % 4;
+          v.sp.setTexture(this.heroTexFor(v.tex, v.tx - v.sx, v.ty - v.sy, true, phase));
+          const lift = phase % 2 === 1 ? 3 : 0;
+          v.sp.y = v.sy - lift;
+          v.sp.x = v.sx + (phase % 2 === 1 ? (v.facing < 0 ? -1 : 1) : 0);
           v.shadow.setScale(1.1, 0.85);
         } else {
           const idleKey = this.heroTexFor(v.tex, 0, 1, false, 0);
           if (v.sp.texture.key !== idleKey) v.sp.setTexture(idleKey);
           // Step 8b — 다른 사람도 서 있을 때 천천히 숨쉬는 것처럼 보입니다.
           const breath = Math.sin(this.time.now / 560 + v.sx * 0.013) * 1.0;
+          v.sp.x = v.sx;
           v.sp.y = v.sy + breath;
           v.shadow.setScale(1.1, 0.85 - breath * 0.02);
         }
@@ -4668,6 +5101,10 @@
       this.cameras.main.fadeIn(220, 8, 12, 10);
       net.battleScene = this;
       battleUI.relayout();   // 이미 게이지가 차 있던 경우(재접속 등)를 위한 재배치
+
+      // 2026-11-27 — 필드의 안개 형체가 부딪히면, 전투 화면에서 실체가 안개 속에서 나타납니다.
+      // (자리·크기가 정해진 layout() 뒤에 해야 안개가 몬스터 위에 정확히 겹칩니다)
+      if (this.launchData.look !== 'dummy') this.materializeMonster();
 
       this.onResize = () => this.layout();
       this.scale.on('resize', this.onResize);
@@ -4717,6 +5154,38 @@
       this.statusSig = '';
       this.monStatusList = [];
       this.playerStatusList = [];
+    }
+
+    /** 몬스터 실체 등장 — 안개가 걷히며 색이 돌아옵니다 */
+    materializeMonster() {
+      if (!this.monSprite) return;
+      this.monSprite.setAlpha(0);
+      this.tweens.add({
+        targets: this.monSprite,
+        alpha: 1,
+        duration: 460,
+        delay: 140,
+        ease: 'Sine.easeOut'
+      });
+      const kx = this.monSprite.scaleX;
+      const ky = this.monSprite.scaleY;
+      const fog = this.add.image(this.monSprite.x, this.monSprite.y, this.monSprite.texture.key)
+        .setOrigin(0.5, 1)
+        .setScale(kx, ky)
+        .setTint(0xcfe0ff)
+        .setAlpha(0.6)
+        .setDepth(this.monSprite.depth - 1);
+      this.tweens.add({
+        targets: fog,
+        alpha: 0,
+        scaleX: kx * 1.3,
+        scaleY: ky * 1.2,
+        y: fog.y - 14,
+        duration: 640,
+        delay: 60,
+        ease: 'Sine.easeOut',
+        onComplete: () => fog.destroy()
+      });
     }
 
     // 몬스터가 천천히 떠 있는 연출 (트윈 대신 매 프레임 — 화면 회전·크기 변경과 충돌하지 않게)
