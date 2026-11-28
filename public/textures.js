@@ -1298,50 +1298,44 @@ function heroSpriteDataUrl(gender, paletteIndex) {
 /* ─────────────────────────── 그림자 ─────────────────────────── */
 
 function makeShadowTexture(scene) {
-  return canvasTexture(scene, 'shadow', 28, 12, (g) => {
-    const grd = g.createRadialGradient(14, 6, 1, 14, 6, 14);
-    grd.addColorStop(0, 'rgba(0,0,0,0.42)');
-    grd.addColorStop(0.6, 'rgba(0,0,0,0.22)');
-    grd.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = grd;
-    g.beginPath();
-    g.ellipse(14, 6, 14, 6, 0, 0, Math.PI * 2);
-    g.fill();
+  return canvasTexture(scene, 'shadow', 40, 20, (g) => {
+    castShadowCanvas(g, 40, 20);
   });
 }
 
 /* ─────────── 2026-11-28 — 바닥에 드리우는 그림자(ground shadow) ───────────
  * 빛은 화면 왼쪽 위에서 오른쪽 아래로 비스듬히 들어옵니다.
- * 그래서 물체 그림자는 발밑 한가운데가 아니라 '오른쪽 아래로 살짝 비껴' 깔리고,
- * 오른쪽으로 길게 번지는 꼬리를 가집니다. 그림자 그림 한 장을 크게 그려 두고
- * 물체 크기에 맞춰 늘려 씁니다(건물·나무·소품·사람 모두 같은 방향).
+ * 그림 한 장의 **접지점**(AT: 가로 0.34 · 세로 0.38)이 물체가 땅에 닿는 자리입니다.
+ * main.js의 addGroundShadow가 이 점을 물체 발밑에 놓으므로, 발밑은 진하고
+ * 몸통·꼬리가 오른쪽 아래 바닥으로 뚜렷하게 뻗어 나갑니다.
+ * 색은 살짝 푸른 흑색이라 초록 잔디·회색 돌바닥·나무 마루 위에서 모두 그림자로 읽힙니다.
  *   shadow-cast    큰 물체(건물·나무·소품)용 160×80
  *   shadow-cast-s  사람·작은 소품용 44×22
  */
-function castShadowCanvas(g, w, h) {
-  // 본체 — 왼쪽 위에 몰린 부드러운 덩어리
-  const cx = w * 0.40;
-  const cy = h * 0.40;
-  const core = g.createRadialGradient(cx, cy, 1, cx, cy, w * 0.44);
-  core.addColorStop(0, 'rgba(0,0,0,0.50)');
-  core.addColorStop(0.55, 'rgba(0,0,0,0.26)');
-  core.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = core;
-  g.beginPath();
-  g.ellipse(cx, cy, w * 0.42, h * 0.32, 0, 0, Math.PI * 2);
-  g.fill();
+const SHADOW_ANCHOR = { x: 0.34, y: 0.38 };
 
-  // 꼬리 — 오른쪽 아래로 길게 끌리는 옅은 그림자
-  const tx = w * 0.64;
-  const ty = h * 0.64;
-  const tail = g.createRadialGradient(tx, ty, 1, tx, ty, w * 0.36);
-  tail.addColorStop(0, 'rgba(0,0,0,0.34)');
-  tail.addColorStop(0.5, 'rgba(0,0,0,0.15)');
-  tail.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = tail;
-  g.beginPath();
-  g.ellipse(tx, ty, w * 0.32, h * 0.26, 0, 0, Math.PI * 2);
-  g.fill();
+function castShadowCanvas(g, w, h) {
+  const RGB = '20,30,52';          // 살짝 푸른 흑색
+  /* 타원 하나를 (cx, cy) 중심·반지름 (rx, ry)로 칠합니다.
+   * 원형 그라디언트를 세로로 눌러 그려 어떤 비율에서도 가장자리가 뭉개지지 않습니다. */
+  const blob = (cx, cy, rx, ry, a0, a1) => {
+    g.save();
+    g.translate(cx, cy);
+    g.scale(1, ry / rx);
+    const grd = g.createRadialGradient(0, 0, 1, 0, 0, rx);
+    grd.addColorStop(0, 'rgba(' + RGB + ',' + a0 + ')');
+    grd.addColorStop(0.70, 'rgba(' + RGB + ',' + a1 + ')');
+    grd.addColorStop(1, 'rgba(' + RGB + ',0)');
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(0, 0, rx, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  };
+  // 꼬리(가장 멀리) → 몸통 → 접지(발밑) 순서로 겹칩니다
+  blob(w * 0.78, h * 0.74, w * 0.24, h * 0.26, 0.50, 0.26);
+  blob(w * 0.56, h * 0.55, w * 0.28, h * 0.30, 0.78, 0.46);
+  blob(w * SHADOW_ANCHOR.x, h * SHADOW_ANCHOR.y, w * 0.23, h * 0.26, 1.0, 0.72);
 }
 
 function makeCastShadowTextures(scene) {

@@ -184,6 +184,10 @@ SHOTS = [
     ("sdo-08b-canyon", "canyon", 20.0, 19.0, 0.9),
     ("sdo-09b-frost-peak", "frost_peak", 20.0, 20.0, 0.9),
     ("sdo-10b-frozen-ruins", "frozen_ruins", 19.0, 17.0, 0.9),
+    ("sdo-16-village-farm", "village", 20.0, 22.0, 1.15),
+    ("sdo-17-village-farm-close", "village", 21.5, 21.0, 1.85),
+    ("sdo-18-village-shadows", "village", 26.0, 34.0, 1.8),
+    ("sdo-19-academy-shadows", "academy", 44.0, 38.0, 1.8),
 ]
 
 

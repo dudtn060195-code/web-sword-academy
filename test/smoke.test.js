@@ -2916,7 +2916,7 @@ async function newCharacter(acc, name, gender) {
           assert.deepStrictEqual(R10.world.plaza, { x: 31, y: 27.6, r: 6.2 }, '가운데 분수 광장');
           assert.strictEqual(R10.world.plazaCross, false, '광장 십자길은 그리지 않음');
           assert.deepStrictEqual(R10.world.starPaving, [{ x: 43.5, y: 33, r: 3.9 }], '별 문양 수련 광장');
-          assert.strictEqual(R10.world.plots.length, 4, '북서쪽 밭 네 블록');
+          assert.strictEqual(R10.world.plots.length, 3, '북서쪽 밭 세 블록 (농가 앞마당 이랑은 걷어냄)');
           assert.ok(R10.world.streams.length >= 1, '남쪽으로 흐르는 강');
           assert.ok(R10.world.bridges.length >= 1, '강을 건너는 다리');
           assert.strictEqual(R10.world.walls.length, 1, '성벽 한 줄');
@@ -2925,7 +2925,7 @@ async function newCharacter(acc, name, gender) {
           assert.deepStrictEqual(R10.portals.map((p) => p.to), ['plains', 'village_house', 'village_inn']);
           assert.deepStrictEqual(R10.world.gates.map((g) => g.label), ['바람의 평원 →', '남문 · 강가']);
           ok('2026-11-28 설정 — 62×56 아담한 성곽 마을 · 분수 광장 · 남북 성문',
-            '성벽 + 성문 2 · 별 광장 · 밭 4블록 · 강 · 다리');
+            '성벽 + 성문 2 · 별 광장 · 밭 3블록 · 강 · 다리');
         }
 
         /* ── 성벽: 벽 타일 · 그림 조각 · 통행 ── */
@@ -3762,17 +3762,17 @@ async function newCharacter(acc, name, gender) {
         assert.ok(tex18.includes("'shadow-cast'") && tex18.includes("'shadow-cast-s'"), '큰 그림자 · 사람 그림자');
         assert.ok(main18.includes('addGroundShadow'), '그림자 놓는 함수');
         const uses = [
-          ['건물', 'this.addGroundShadow(mid.x, mid.y'],
-          ['나무', 'this.addGroundShadow(c.x, c.y + 1, 54'],
-          ['바위', 'this.addGroundShadow(c.x + jx, c.y + 1, 56'],
-          ['성벽', 'this.addGroundShadow(c.x, c.y, 52'],
-          ['소품', 'this.addGroundShadow(c.x, c.y, Math.max(18'],
-          ['성문 기둥', 'this.addGroundShadow(c.x, c.y, 26'],
-          ['유물', 'this.addGroundShadow(c.x, c.y + 12, 88'],
-          ['등불', 'this.addGroundShadow(c.x, c.y + 1, 18'],
-          ['NPC', "this.add.image(s.x + 3, s.y + 1, this.shadowCast.small)"],
-          ['사람', "this.add.image(s.x + 3, s.y + 1, this.shadowCast.small)"],
-          ['몬스터 안개', 'this.add.image(0, 6, this.shadowCast.small)']
+          ['건물', 'this.addGroundShadow(bottom.x, bottom.y'],
+          ['나무', 'this.addGroundShadow(c.x, c.y + 1, 60'],
+          ['바위', 'this.addGroundShadow(c.x + jx, c.y + 1, 60'],
+          ['성벽', 'this.addGroundShadow(c.x, c.y, 56'],
+          ['소품', 'this.addGroundShadow(c.x, c.y, Math.min(300, Math.max(18'],
+          ['성문 기둥', 'this.addGroundShadow(c.x, c.y, 30'],
+          ['유물', 'this.addGroundShadow(c.x, c.y + 12, 92'],
+          ['등불', 'this.addGroundShadow(c.x, c.y + 1, 22'],
+          ['NPC', "this.add.image(s.x + 6, s.y + 8, this.shadowCast.small)"],
+          ['사람', "this.add.image(s.x + 6, s.y + 8, this.shadowCast.small)"],
+          ['몬스터 안개', 'this.add.image(0, 10, this.shadowCast.small)']
         ];
         for (const [name, needle] of uses) {
           assert.ok(main18.includes(needle), name + ' 그림자');
@@ -3781,8 +3781,8 @@ async function newCharacter(acc, name, gender) {
         assert.ok(main18.includes('depth: bottom.y - 2'), '건물 그림자 < 건물');
         assert.ok(main18.includes('placeCharShadow'), '사람 그림자 위치·크기');
         // 빛 방향 — 그림자는 오른쪽 아래로 비켜 깔림(모든 호출이 같은 부호)
-        assert.ok(main18.includes('x + w * (o.dx != null ? o.dx : 0.10)'), '오른쪽으로 비키는 기본값');
-        assert.ok(main18.includes('y + h * (o.dy != null ? o.dy : 0.20)'), '아래로 비키는 기본값');
+        assert.ok(main18.includes('x + w * (o.dx != null ? o.dx : 0.08)'), '오른쪽으로 비키는 기본값');
+        assert.ok(main18.includes('y + h * (o.dy != null ? o.dy : 0.14)'), '아래로 비키는 기본값');
         // 실내 바닥 무늬(양탄자·발판)는 사람 발을 가리지 않게 바닥 바로 위
         assert.ok(main18.includes('? -9200 : zc.y - 6'), '실내 깔개는 바닥 위 고정 깊이');
         assert.ok(main18.includes('bakeIndoorGround'), '실내 나무 마루 바닥');

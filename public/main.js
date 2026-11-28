@@ -3779,22 +3779,25 @@
     }
 
     /* 2026-11-28 — 바닥에 드리우는 그림자 한 장.
-     * (x, y)는 물체가 바닥에 닿는 자리(발밑)입니다. 그림자는 빛과 반대로 오른쪽 아래로
-     * 살짝 비껴 깔리고, 물체보다 낮은 깊이에 두어 앞에 선 사람·물체에 자연스럽게 가립니다.
+     * (x, y)는 물체가 바닥에 닿는 자리(발밑)입니다. 그림자 그림의 접지점
+     * (textures.js SHADOW_ANCHOR 0.34·0.38)이 그 자리에 오고, 몸통·꼬리가
+     * 오른쪽 아래 바닥으로 뻗어 나갑니다. 물체보다 낮은 깊이에 두어 물체 밑에서
+     * 나온 것처럼 보입니다.
      *   w     그림자 폭(px) — 물체 밑면 너비
      *   opts.h      그림자 높이 비율(기본 0.5)
-     *   opts.dx/dy  발밑에서 오른쪽·아래로 비키는 정도(폭·높이 비율)
+     *   opts.dx/dy  발밑에서 오른쪽·아래로 더 비키는 정도(폭·높이 비율)
      *   opts.alpha  진하기 · opts.depth  깊이 */
     addGroundShadow(x, y, w, opts) {
       const o = opts || {};
       const h = w * (o.h != null ? o.h : 0.5);
       const img = this.add.image(
-        x + w * (o.dx != null ? o.dx : 0.10),
-        y + h * (o.dy != null ? o.dy : 0.20),
+        x + w * (o.dx != null ? o.dx : 0.08),
+        y + h * (o.dy != null ? o.dy : 0.14),
         this.shadowCast.wide
       )
+        .setOrigin(0.34, 0.38)
         .setDisplaySize(w, h)
-        .setAlpha(o.alpha != null ? o.alpha : 0.34)
+        .setAlpha(o.alpha != null ? o.alpha : 0.52)
         .setDepth(o.depth != null ? o.depth : (y - 1));
       if (o.flip) img.setFlipX(true);
       return img;
@@ -3804,8 +3807,9 @@
     placeCharShadow(shadow, x, y, k) {
       if (!shadow) return;
       const m = k == null ? 1 : k;
-      shadow.setPosition(x + 3, y + 1);
-      shadow.setDisplaySize(36 * m, 17 * m);
+      shadow.setOrigin(0.34, 0.38);
+      shadow.setPosition(x + 6 * m, y + 8 * m);
+      shadow.setDisplaySize(40 * m, 20 * m);
     }
 
     /* 2026-11-28 — 실내 맵의 벽 그림. 바닥 바로 위(깊이 -9500)에 한 장으로 깔아,
@@ -3834,11 +3838,15 @@
         const bottom = this.view.corner(b.x + b.w, b.y + b.h);
         const mid = this.view.center(b.x + b.w / 2, b.y + b.h / 2);
 
-        /* 2026-11-28 — 건물이 바닥에서 뜨지 않게, 밑면보다 살짝 크게 오른쪽 아래로
-         * 비켜 깔리는 바닥 그림자. (그림자 < 건물·사람 깊이) */
+        /* 2026-11-28 — 건물이 바닥에서 뜨지 않게, 앞쪽 발치(바닥에 닿는 모서리)에서
+         * 오른쪽 아래 바닥으로 그림자가 뻗어 나갑니다. 그림자의 접지점을 발치에서
+         * 아래·오른쪽으로 밀어 두어야 건물 그림에 가리지 않고 바닥에 드러납니다.
+         * (그림자 < 건물·사람 깊이) */
         const footW = (b.w + b.h) * this.view.A;
-        this.addGroundShadow(mid.x, mid.y, footW * 1.04, {
-          h: 0.58, alpha: 0.42, depth: bottom.y - 2, dx: 0.05, dy: 0.14
+        // 너무 큰 건물(본관·콜로세움)의 그림자는 밑면을 다 덮으면 넓고 옅게 번져 보이지 않으므로
+        // 폭을 340px로 묶어 발치에 진하게 앉히고, 꼬리만 바닥으로 뻗게 합니다.
+        this.addGroundShadow(bottom.x, bottom.y, Math.min(footW * 1.02, 340), {
+          h: 0.46, alpha: 0.50, depth: bottom.y - 2, dx: 0.26, dy: 0.34
         });
 
         /* Step 12 — 고품질 건물 그림: 발자국(가로+세로) 폭에 맞춰 크기를 정하고,
@@ -3866,7 +3874,7 @@
 
       for (const t of this.world.trees) {
         const c = this.view.center(t.x + 0.5, t.y + 0.5);
-        this.addGroundShadow(c.x, c.y + 1, 54 * t.s, { h: 0.5, alpha: 0.32, depth: c.y + 1, dx: 0.16, dy: 0.16 });
+        this.addGroundShadow(c.x, c.y + 1, 60 * t.s, { h: 0.5, alpha: 0.46, depth: c.y + 1, dx: 0.26, dy: 0.45 });
         const tree = this.add.image(c.x, c.y + 4, this.treeKeys[t.v])
           .setOrigin(0.5, 1)
           .setScale(t.s * 0.8)
@@ -3882,7 +3890,7 @@
           const c = this.view.center(r.x + 0.5, r.y + 0.5);
           const jx = ((r.x * 37 + r.y * 61) % 11) - 5;
           const jy = ((r.x * 53 + r.y * 17) % 7) - 3;
-          this.addGroundShadow(c.x + jx, c.y + 1, 56 * r.s, { h: 0.48, alpha: 0.34, depth: c.y + 1, dx: 0.16, dy: 0.18 });
+          this.addGroundShadow(c.x + jx, c.y + 1, 60 * r.s, { h: 0.5, alpha: 0.44, depth: c.y + 1, dx: 0.24, dy: 0.42 });
           const rk = rockLook === 'mossy' ? this.rockKeys[1] : this.rockKeys[r.v];
           const img = this.add.image(c.x + jx, c.y + 3 + jy, rk)
             .setOrigin(0.5, 1)
@@ -3912,7 +3920,7 @@
       for (const p of pieces) {
         const c = this.view.center(p.x + 0.5, p.y + 0.5);
         // 2026-11-28 — 성벽도 바닥에 그림자를 드리웁니다 (안쪽·오른쪽 아래로 옅게)
-        this.addGroundShadow(c.x, c.y, 52, { h: 0.42, alpha: 0.16, depth: c.y + this.view.B - 0.5, dx: 0.12, dy: 0.2 });
+        this.addGroundShadow(c.x, c.y, 56, { h: 0.46, alpha: 0.32, depth: c.y + this.view.B - 0.5, dx: 0.20, dy: 0.36 });
         const img = this.add.image(c.x, c.y + this.view.B, key)
           .setOrigin(0.5, 1)
           .setDepth(c.y + this.view.B);
@@ -3973,8 +3981,8 @@
           this.props.push(flat);
           continue;
         }
-        this.addGroundShadow(c.x, c.y, Math.max(18, this.textures.get(key).getSourceImage().width * (p.s || 1) * (hdProp ? 0.9 : 0.82)),
-          { h: 0.5, alpha: (this.region.world && this.region.world.indoor) ? 0.42 : (hdProp ? 0.32 : 0.34), depth: zc.y - 2, dx: 0.12, dy: 0.14 });
+        this.addGroundShadow(c.x, c.y, Math.min(300, Math.max(18, this.textures.get(key).getSourceImage().width * (p.s || 1) * (hdProp ? 1.0 : 0.9))),
+          { h: 0.48, alpha: (this.region.world && this.region.world.indoor) ? 0.50 : 0.46, depth: zc.y - 2, dx: 0.24, dy: 0.40 });
         // Step 12 — p.post: 등불처럼 장대에 매달린 소품은 장대를 세워 줍니다.
         const lift = p.post || 0;
         if (lift) {
@@ -4031,7 +4039,7 @@
           .setScale(1.15)
           .setDepth(c.y + 0.5);
         // 2026-11-28 — 등불 장대 발밑에도 그림자
-        this.addGroundShadow(c.x, c.y + 1, 18, { h: 0.45, alpha: 0.26, depth: c.y + 0.3 });
+        this.addGroundShadow(c.x, c.y + 1, 22, { h: 0.46, alpha: 0.36, depth: c.y + 0.3, dx: 0.22, dy: 0.40 });
         this.lanterns.push({ sp, glow, post, t: Math.random() * 6.28 });
         this.tweens.add({
           targets: [sp, glow],
@@ -4059,7 +4067,7 @@
           const posts = [[g.x, g.y - 1.75], [g.x, g.y + 1.75]];
           for (const [px, py] of posts) {
             const c = this.view.center(px, py);
-            this.addGroundShadow(c.x, c.y, 26, { h: 0.5, alpha: 0.3, depth: c.y - 1 });
+            this.addGroundShadow(c.x, c.y, 30, { h: 0.46, alpha: 0.42, depth: c.y - 1, dx: 0.22, dy: 0.38 });
             const sp = this.add.image(c.x, c.y + 2, postKey)
               .setOrigin(0.5, 1)
               .setScale(0.9)
@@ -4106,7 +4114,7 @@
         ];
         for (const s of spots) {
           const c = this.view.center(s.x, s.y);
-          this.addGroundShadow(c.x, c.y - 2, 92, { h: 0.46, alpha: 0.3, depth: c.y - 2, dx: 0.12, dy: 0.14 });
+          this.addGroundShadow(c.x, c.y - 2, 96, { h: 0.46, alpha: 0.42, depth: c.y - 2, dx: 0.22, dy: 0.38 });
           this.add.image(c.x, c.y, wallKey)
             .setOrigin(0.5, 1).setScale(1.0).setFlipX(s.flip).setDepth(c.y);
         }
@@ -4120,7 +4128,7 @@
       const list = (typeof relicsForMap === 'function') ? relicsForMap(this.region.key) : [];
       for (const r of list) {
         const c = this.view.center(r.x, r.y);
-        this.addGroundShadow(c.x, c.y + 12, 88, { h: 0.45, alpha: 0.32, depth: c.y + 11, dx: 0.12, dy: 0.12 });
+        this.addGroundShadow(c.x, c.y + 12, 92, { h: 0.46, alpha: 0.44, depth: c.y + 11, dx: 0.22, dy: 0.38 });
         // Step 9 — 유물마다 그림이 다릅니다(벽화 · 진흙에 잠긴 갑옷)
         const relicKey = (typeof makeRelicTextureFor === 'function')
           ? makeRelicTextureFor(this, r.look)
@@ -4264,9 +4272,10 @@
         const s = this.view.center(cfg.x, cfg.y);
         const key = makeNpcTexture(this, cfg.look);
 
-        const shadow = this.add.image(s.x + 3, s.y + 1, this.shadowCast.small)
-          .setDisplaySize(30, 14)
-          .setAlpha(0.34)
+        const shadow = this.add.image(s.x + 6, s.y + 8, this.shadowCast.small)
+          .setOrigin(0.34, 0.38)
+          .setDisplaySize(40, 20)
+          .setAlpha(0.48)
           .setDepth(s.y - 1);
         const sp = this.add.sprite(s.x, s.y, key)
           .setOrigin(0.5, 1)
@@ -4358,9 +4367,10 @@
         const root = this.add.container(0, 0);
         // Step 7 — 훈련장 허수아비는 구름이 아니라 땅에 서 있는 소품입니다(look: 'dummy').
         const isProp = def.look === 'dummy';
-        const shadow = this.add.image(0, 6, this.shadowCast.small)
-          .setDisplaySize(isProp ? 46 : 52, isProp ? 20 : 24)
-          .setAlpha(isProp ? 0.30 : 0.36);
+        const shadow = this.add.image(0, 10, this.shadowCast.small)
+          .setOrigin(0.34, 0.38)
+          .setDisplaySize(isProp ? 54 : 60, isProp ? 26 : 30)
+          .setAlpha(isProp ? 0.44 : 0.48);
         const texKey = isProp
           ? makeDummyTexture(this)
           : ((typeof makeMistFormTexture === 'function'
@@ -4438,13 +4448,13 @@
         const bobY = Math.sin(v.bob * 0.85) * 3.5;
         if (v.isProp) {
           // 땅에 박혀 있는 소품은 흔들리지 않습니다.
-          v.shadow.setPosition(s.x, s.y + 1);
+          v.shadow.setPosition(s.x + 4, s.y + 6);
           v.shadow.setDepth(s.y - 1);
           v.body.setPosition(s.x, s.y + 3);
           v.body.setDepth(s.y + 3);
           continue;
         }
-        v.shadow.setPosition(s.x, s.y + 4);
+        v.shadow.setPosition(s.x + 8, s.y + 10);
         v.shadow.setDepth(8990);
         v.body.setPosition(s.x, s.y + 2 + bobY * 0.4);
         v.body.setDepth(9000 + Math.round(s.y));
@@ -4574,9 +4584,10 @@
       const tex = makeCharTextures(this, palIdx, gender);
       const s = this.view.center(p.x, p.y);
 
-      const shadow = this.add.image(s.x + 3, s.y + 1, this.shadowCast.small)
-        .setDisplaySize(36, 17)
-        .setAlpha(0.36)
+      const shadow = this.add.image(s.x + 6, s.y + 8, this.shadowCast.small)
+        .setOrigin(0.34, 0.38)
+        .setDisplaySize(40, 20)
+        .setAlpha(0.48)
         .setDepth(playerDepth(s.y) - 1);
 
       // Step 12 — 새 캐릭터 그림은 도트가 촘촘해 조금 크게(1.2배) 그립니다.
@@ -5360,7 +5371,7 @@
           const lift = phase % 2 === 1 ? 3 : 0;
           v.sp.y = v.sy - lift;
           v.sp.x = v.sx + (phase % 2 === 1 ? (v.facing < 0 ? -1 : 1) : 0);
-          v.shadow.setDisplaySize(36, 17);
+          v.shadow.setDisplaySize(40, 20);
         } else {
           const idleKey = this.heroTexFor(v.tex, 0, 1, false, 0);
           if (v.sp.texture.key !== idleKey) v.sp.setTexture(idleKey);
