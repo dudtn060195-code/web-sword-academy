@@ -648,33 +648,37 @@ const REGIONS = {
       trees: { border: false, clusters: [] },
       stones: [{ x: 11.6, y: 10.3, r: 1.7 }],
       blockers: [
-        { x: 1, y: 2, w: 2, h: 3 },     // 침대
-        { x: 6, y: 1, w: 2, h: 1 },     // 책장
-        { x: 1, y: 7, w: 1, h: 1 },     // 벽난로
-        { x: 5, y: 6, w: 2, h: 1 },     // 탁자
-        { x: 4, y: 6, w: 1, h: 1 },     // 의자
-        { x: 7, y: 6, w: 1, h: 1 },     // 의자
-        { x: 10, y: 2, w: 1, h: 1 },    // 상자
-        { x: 9, y: 3, w: 1, h: 1 },     // 궤짝
-        { x: 3, y: 9, w: 1, h: 1 },     // 화분
-        { x: 11, y: 6, w: 1, h: 1 }     // 등잔
+        { x: 2, y: 2, w: 2, h: 3 },      // 침대
+        { x: 6, y: 1, w: 1, h: 1 },      // 책장
+        { x: 10, y: 1, w: 1, h: 1 },     // 벽난로
+        { x: 4, y: 5, w: 2, h: 1 },      // 책상
+        { x: 6, y: 6, w: 1, h: 1 },      // 의자
+        { x: 9, y: 5, w: 1, h: 1 },      // 탁자
+        { x: 9, y: 6, w: 1, h: 1 },      // 걸상
+        { x: 11, y: 7, w: 1, h: 1 },     // 안락의자
+        { x: 3, y: 7, w: 1, h: 1 },      // 촛대
+        { x: 2, y: 9, w: 1, h: 1 },      // 상자
+        { x: 4, y: 10, w: 1, h: 1 }      // 화분
       ],
+      /* 2026-11-28 — 실내 가구도 영무 님이 뽑은 고품질 그림(hd_in_*)으로.
+       * w: 화면에서의 그림 폭(px). 그림 원본이 커서 크기를 이 값으로 맞춥니다. */
       props: [
-        { look: 'in-rug', x: 7.6, y: 8.6, s: 0.92, flat: true },
+        { look: 'in-rug', x: 7.4, y: 8.4, s: 0.92, flat: true },
         { look: 'in-mat', x: 11.6, y: 10.3, s: 1.0, flat: true },
-        { look: 'in-bed', x: 2.0, y: 5.2, s: 0.98 },
-        { look: 'in-shelf', x: 6.9, y: 2.2, s: 0.9 },
-        { look: 'in-fireplace', x: 1.5, y: 8.2, s: 0.95 },
-        { look: 'in-desk', x: 6.0, y: 7.2, s: 0.95 },
-        { look: 'in-chair', x: 4.6, y: 7.2, s: 0.9, flip: true },
-        { look: 'in-chair', x: 7.6, y: 7.2, s: 0.9 },
-        { look: 'in-crate', x: 10.5, y: 3.1, s: 0.95 },
-        { look: 'in-chest', x: 9.5, y: 4.1, s: 0.95 },
-        { look: 'in-plant', x: 3.5, y: 10.1, s: 0.95 },
-        { look: 'in-lamp', x: 11.5, y: 7.1, s: 1.0 },
-        { look: 'in-books', x: 4.2, y: 5.6, s: 0.9 },
-        { look: 'fx-glow', glow: true, x: 1.9, y: 7.4, s: 1.1, alpha: 0.24, color: 0xffa85c },
-        { look: 'fx-glow', glow: true, x: 11.5, y: 5.6, s: 0.8, alpha: 0.18, color: 0xffc46a }
+        { look: 'hd_in_bed', x: 2.6, y: 3.4, w: 96 },
+        { look: 'hd_in_bookcase', x: 6.4, y: 1.5, w: 54 },
+        { look: 'hd_in_fireplace_tall', x: 10.3, y: 1.6, w: 74 },
+        { look: 'hd_in_desk', x: 5.0, y: 5.0, w: 86 },
+        { look: 'hd_in_chair', x: 6.9, y: 5.9, w: 34, flip: true },
+        { look: 'hd_in_table', x: 9.2, y: 5.0, w: 76 },
+        { look: 'hd_in_stool', x: 9.2, y: 6.3, w: 28 },
+        { look: 'hd_in_armchair', x: 11.3, y: 7.4, w: 46 },
+        { look: 'hd_in_candle_stand', x: 3.4, y: 7.4, w: 24 },
+        { look: 'hd_in_oil_lamp', x: 8.2, y: 9.5, w: 30 },
+        { look: 'hd_crates', x: 2.2, y: 9.5, w: 42 },
+        { look: 'plant_a', x: 4.2, y: 10.2, s: 0.8 },
+        { look: 'fx-glow', glow: true, x: 10.3, y: 3.2, s: 1.1, alpha: 0.24, color: 0xffa85c },
+        { look: 'fx-glow', glow: true, x: 3.4, y: 7.8, s: 0.8, alpha: 0.18, color: 0xffc46a }
       ]
     },
     spawn: [[9.8, 7.8], [8.8, 8.6], [10.6, 7.2], [9.2, 9.0]],
@@ -704,48 +708,50 @@ const REGIONS = {
       trees: { border: false, clusters: [] },
       stones: [{ x: 13.6, y: 11.3, r: 1.8 }],
       blockers: [
-        { x: 9, y: 2, w: 4, h: 1 },     // 카운터
-        { x: 13, y: 2, w: 2, h: 1 },    // 책장
-        { x: 4, y: 3, w: 2, h: 1 },     // 탁자 1
-        { x: 3, y: 3, w: 1, h: 1 },
-        { x: 6, y: 3, w: 1, h: 1 },
-        { x: 3, y: 6, w: 2, h: 1 },     // 탁자 2
-        { x: 2, y: 6, w: 1, h: 1 },
-        { x: 5, y: 6, w: 1, h: 1 },
-        { x: 7, y: 7, w: 2, h: 1 },     // 탁자 3
-        { x: 6, y: 7, w: 1, h: 1 },
-        { x: 9, y: 7, w: 1, h: 1 },
+        { x: 9, y: 2, w: 2, h: 1 },     // 카운터(긴 탁자)
+        { x: 11, y: 2, w: 2, h: 1 },
+        { x: 13, y: 2, w: 1, h: 1 },    // 책장
+        { x: 4, y: 4, w: 1, h: 1 },     // 탁자 1
+        { x: 3, y: 5, w: 1, h: 1 },
+        { x: 5, y: 5, w: 1, h: 1 },
+        { x: 4, y: 7, w: 1, h: 1 },     // 탁자 2
+        { x: 3, y: 8, w: 1, h: 1 },
+        { x: 5, y: 8, w: 1, h: 1 },
+        { x: 7, y: 9, w: 1, h: 1 },     // 탁자 3
+        { x: 6, y: 10, w: 1, h: 1 },
+        { x: 8, y: 10, w: 1, h: 1 },
         { x: 14, y: 6, w: 1, h: 1 },    // 통
         { x: 14, y: 7, w: 1, h: 1 },
         { x: 14, y: 8, w: 1, h: 1 },
         { x: 1, y: 9, w: 1, h: 1 },     // 벽난로
         { x: 12, y: 9, w: 1, h: 1 },    // 상자
-        { x: 15, y: 4, w: 1, h: 1 }     // 등잔
+        { x: 15, y: 5, w: 1, h: 1 }     // 등잔
       ],
+      /* 2026-11-28 — 카운터·탁자·걸상·통을 고품질 그림(hd_in_* · hd_barrel)으로 */
       props: [
-        { look: 'in-rug', x: 11.8, y: 8.6, s: 0.95, flat: true },
+        { look: 'in-rug', x: 11.6, y: 8.6, s: 0.95, flat: true },
         { look: 'in-mat', x: 13.6, y: 11.3, s: 1.0, flat: true },
-        { look: 'in-counter', x: 11.0, y: 3.2, s: 0.98 },
-        { look: 'in-shelf', x: 13.9, y: 3.1, s: 0.92 },
-        { look: 'in-desk', x: 5.0, y: 4.2, s: 0.92 },
-        { look: 'in-stool', x: 3.5, y: 4.1, s: 0.9 },
-        { look: 'in-stool', x: 6.5, y: 4.1, s: 0.9, flip: true },
-        { look: 'in-desk', x: 4.0, y: 7.2, s: 0.92 },
-        { look: 'in-stool', x: 2.5, y: 7.1, s: 0.9 },
-        { look: 'in-stool', x: 5.5, y: 7.1, s: 0.9, flip: true },
-        { look: 'in-desk', x: 8.0, y: 8.2, s: 0.92 },
-        { look: 'in-stool', x: 6.5, y: 8.1, s: 0.9 },
-        { look: 'in-stool', x: 9.5, y: 8.1, s: 0.9, flip: true },
-        { look: 'in-barrel', x: 14.5, y: 6.1, s: 1.0 },
-        { look: 'in-barrel', x: 14.5, y: 7.1, s: 1.0 },
-        { look: 'in-barrel', x: 14.5, y: 8.1, s: 1.0 },
-        { look: 'in-fireplace', x: 1.5, y: 10.2, s: 0.95 },
-        { look: 'in-crate', x: 12.5, y: 10.1, s: 0.95 },
-        { look: 'in-lamp', x: 15.5, y: 5.1, s: 1.0 },
-        { look: 'in-sack', x: 7.2, y: 4.6, s: 0.95 },
-        { look: 'in-books', x: 10.2, y: 6.4, s: 0.85 },
-        { look: 'fx-glow', glow: true, x: 1.9, y: 9.4, s: 1.05, alpha: 0.22, color: 0xffa85c },
-        { look: 'fx-glow', glow: true, x: 15.5, y: 3.7, s: 0.8, alpha: 0.18, color: 0xffc46a }
+        { look: 'hd_in_table', x: 9.9, y: 2.4, w: 92 },
+        { look: 'hd_in_table', x: 12.1, y: 2.4, w: 92 },
+        { look: 'hd_in_bookcase', x: 13.9, y: 1.6, w: 52 },
+        { look: 'hd_in_table', x: 4.0, y: 4.0, w: 74 },
+        { look: 'hd_in_stool', x: 3.0, y: 5.0, w: 26 },
+        { look: 'hd_in_stool', x: 5.0, y: 5.0, w: 26, flip: true },
+        { look: 'hd_in_table', x: 4.0, y: 7.0, w: 74 },
+        { look: 'hd_in_stool', x: 3.0, y: 8.0, w: 26 },
+        { look: 'hd_in_stool', x: 5.0, y: 8.0, w: 26, flip: true },
+        { look: 'hd_in_table', x: 7.0, y: 9.0, w: 74 },
+        { look: 'hd_in_stool', x: 6.0, y: 10.0, w: 26 },
+        { look: 'hd_in_stool', x: 8.0, y: 10.0, w: 26, flip: true },
+        { look: 'hd_barrel', x: 14.4, y: 6.3, w: 26 },
+        { look: 'hd_barrel', x: 14.4, y: 7.3, w: 26 },
+        { look: 'hd_barrel_small', x: 14.4, y: 8.3, w: 22 },
+        { look: 'hd_in_fireplace_small', x: 1.6, y: 9.9, w: 66 },
+        { look: 'hd_crates', x: 12.4, y: 10.0, w: 40 },
+        { look: 'hd_in_stand_lamp', x: 15.0, y: 5.2, w: 24 },
+        { look: 'hd_in_candle_triple', x: 10.2, y: 6.4, w: 40 },
+        { look: 'fx-glow', glow: true, x: 1.9, y: 9.2, s: 1.05, alpha: 0.22, color: 0xffa85c },
+        { look: 'fx-glow', glow: true, x: 15.0, y: 4.6, s: 0.8, alpha: 0.18, color: 0xffc46a }
       ]
     },
     spawn: [[11.4, 8.4], [10.2, 9.2], [12.2, 8.0], [9.6, 10.0]],
@@ -777,43 +783,50 @@ const REGIONS = {
       blockers: [
         { x: 1, y: 2, w: 1, h: 3 },     // 책장(왼벽)
         { x: 1, y: 6, w: 1, h: 3 },
-        { x: 5, y: 1, w: 2, h: 1 },     // 책장(뒷벽)
-        { x: 9, y: 1, w: 2, h: 1 },
-        { x: 13, y: 1, w: 2, h: 1 },
+        { x: 5, y: 1, w: 1, h: 1 },     // 책장(뒷벽)
+        { x: 7, y: 1, w: 1, h: 1 },
+        { x: 9, y: 1, w: 1, h: 1 },
+        { x: 11, y: 1, w: 1, h: 1 },
+        { x: 13, y: 1, w: 1, h: 1 },
+        { x: 15, y: 1, w: 1, h: 1 },
         { x: 6, y: 6, w: 2, h: 1 },     // 열람탁자 1
         { x: 5, y: 6, w: 1, h: 1 },
         { x: 8, y: 6, w: 1, h: 1 },
         { x: 10, y: 8, w: 2, h: 1 },    // 열람탁자 2
         { x: 9, y: 8, w: 1, h: 1 },
-        { x: 12, y: 8, w: 1, h: 1 },
-        { x: 3, y: 2, w: 1, h: 1 },     // 사다리
-        { x: 3, y: 11, w: 1, h: 1 },    // 지구의
-        { x: 16, y: 6, w: 1, h: 1 },    // 등잔
+        { x: 14, y: 11, w: 1, h: 1 },   // 안락의자
+        { x: 3, y: 11, w: 1, h: 1 },    // 촛대
+        { x: 16, y: 6, w: 1, h: 1 },    // 스탠드 램프
         { x: 4, y: 12, w: 1, h: 1 },    // 화분
-        { x: 15, y: 9, w: 1, h: 1 }     // 궤짝
+        { x: 15, y: 5, w: 1, h: 1 }     // 궤짝
       ],
+      /* 2026-11-28 — 책장·책상·의자·안락의자·촛대를 고품질 그림(hd_in_*)으로 */
       props: [
         { look: 'in-rug', x: 9.0, y: 10.6, s: 1.0, flat: true },
         { look: 'in-mat', x: 15.6, y: 12.3, s: 1.0, flat: true },
-        { look: 'in-shelf', x: 1.7, y: 3.0, s: 1.0 },
-        { look: 'in-shelf', x: 1.7, y: 9.0, s: 1.0 },
-        { look: 'in-shelf', x: 6.0, y: 2.2, s: 1.0 },
-        { look: 'in-shelf', x: 10.0, y: 2.2, s: 1.0 },
-        { look: 'in-shelf', x: 14.0, y: 2.2, s: 1.0 },
-        { look: 'in-desk', x: 7.0, y: 7.2, s: 0.95 },
-        { look: 'in-chair', x: 5.6, y: 7.2, s: 0.9, flip: true },
-        { look: 'in-chair', x: 8.6, y: 7.2, s: 0.9 },
-        { look: 'in-desk', x: 11.0, y: 9.2, s: 0.95 },
-        { look: 'in-chair', x: 9.6, y: 9.2, s: 0.9, flip: true },
-        { look: 'in-chair', x: 12.6, y: 9.2, s: 0.9 },
-        { look: 'in-ladder', x: 3.2, y: 3.4, s: 0.95 },
+        { look: 'hd_in_bookcase', x: 1.7, y: 3.2, w: 56 },
+        { look: 'hd_in_bookcase', x: 1.7, y: 6.2, w: 56 },
+        { look: 'hd_in_bookcase', x: 1.7, y: 9.2, w: 56 },
+        { look: 'hd_in_bookcase', x: 5.2, y: 1.5, w: 56 },
+        { look: 'hd_in_bookcase', x: 7.2, y: 1.5, w: 56 },
+        { look: 'hd_in_bookcase', x: 9.2, y: 1.5, w: 56 },
+        { look: 'hd_in_bookcase', x: 11.2, y: 1.5, w: 56 },
+        { look: 'hd_in_bookcase', x: 13.2, y: 1.5, w: 56 },
+        { look: 'hd_in_bookcase', x: 15.2, y: 1.5, w: 56 },
+        { look: 'hd_in_desk', x: 6.8, y: 6.4, w: 86 },
+        { look: 'hd_in_chair', x: 5.2, y: 6.6, w: 32, flip: true },
+        { look: 'hd_in_chair', x: 8.4, y: 6.6, w: 32 },
+        { look: 'hd_in_desk', x: 11.2, y: 8.4, w: 86 },
+        { look: 'hd_in_chair', x: 9.8, y: 8.6, w: 32, flip: true },
+        { look: 'hd_in_armchair', x: 14.2, y: 10.8, w: 46 },
+        { look: 'hd_in_candle_stand', x: 3.4, y: 10.8, w: 24 },
+        { look: 'hd_in_stand_lamp', x: 16.4, y: 6.2, w: 24 },
+        { look: 'in-ladder', x: 3.2, y: 2.4, s: 0.95 },
         { look: 'in-globe', x: 3.5, y: 12.1, s: 1.0 },
-        { look: 'in-lamp', x: 16.5, y: 7.1, s: 1.05 },
-        { look: 'in-plant', x: 4.4, y: 13.1, s: 0.9 },
-        { look: 'in-chest', x: 15.5, y: 10.1, s: 0.95 },
-        { look: 'in-books', x: 12.4, y: 5.4, s: 0.9 },
-        { look: 'in-books', x: 4.6, y: 7.8, s: 0.85 },
-        { look: 'fx-glow', glow: true, x: 16.5, y: 5.6, s: 0.9, alpha: 0.2, color: 0xffc46a }
+        { look: 'hd_in_oil_lamp', x: 9.0, y: 9.4, w: 28 },
+        { look: 'plant_a', x: 4.4, y: 13.1, s: 0.9 },
+        { look: 'hd_crates', x: 15.4, y: 5.2, w: 40 },
+        { look: 'fx-glow', glow: true, x: 16.4, y: 5.4, s: 0.9, alpha: 0.2, color: 0xffc46a }
       ]
     },
     spawn: [[13.0, 9.6], [12.0, 10.4], [14.0, 9.2], [13.6, 11.0]],
@@ -843,35 +856,44 @@ const REGIONS = {
       trees: { border: false, clusters: [] },
       stones: [{ x: 12.6, y: 10.3, r: 1.7 }],
       blockers: [
-        { x: 8, y: 2, w: 3, h: 1 },     // 카운터
-        { x: 2, y: 1, w: 2, h: 1 },     // 선반
-        { x: 12, y: 1, w: 2, h: 1 },
-        { x: 1, y: 5, w: 1, h: 1 },     // 상자
-        { x: 1, y: 6, w: 1, h: 1 },
-        { x: 14, y: 5, w: 1, h: 1 },
-        { x: 3, y: 8, w: 1, h: 1 },     // 자루
+        { x: 8, y: 2, w: 2, h: 1 },     // 카운터(긴 탁자)
+        { x: 10, y: 2, w: 2, h: 1 },
+        { x: 12, y: 1, w: 1, h: 1 },    // 진열 책장
+        { x: 3, y: 1, w: 1, h: 1 },     // 검 거치대
+        { x: 5, y: 1, w: 1, h: 1 },
+        { x: 1, y: 3, w: 1, h: 1 },     // 방패·배너 거치대
+        { x: 2, y: 5, w: 1, h: 2 },     // 갑옷 스탠드
+        { x: 5, y: 4, w: 1, h: 1 },     // 허수아비
+        { x: 13, y: 4, w: 1, h: 1 },    // 마법 수정
+        { x: 1, y: 6, w: 1, h: 1 },     // 상자
+        { x: 1, y: 7, w: 1, h: 1 },
         { x: 6, y: 6, w: 2, h: 1 },     // 탁자
-        { x: 5, y: 6, w: 1, h: 1 },
-        { x: 13, y: 8, w: 1, h: 1 },    // 등잔
-        { x: 4, y: 3, w: 1, h: 1 }      // 통
+        { x: 5, y: 7, w: 1, h: 1 },     // 의자
+        { x: 13, y: 8, w: 1, h: 1 },    // 스탠드 램프
+        { x: 4, y: 9, w: 1, h: 1 }      // 통
       ],
+      /* 2026-11-28 — 무기·갑옷 거치대와 마법 수정까지 고품질 그림(hd_in_*)으로 */
       props: [
         { look: 'in-rug', x: 8.5, y: 9.0, s: 0.9, flat: true },
         { look: 'in-mat', x: 12.6, y: 10.3, s: 1.0, flat: true },
-        { look: 'in-counter', x: 9.0, y: 3.2, s: 0.95 },
-        { look: 'in-shelf', x: 2.9, y: 2.2, s: 0.95 },
-        { look: 'in-shelf', x: 12.9, y: 2.2, s: 0.95 },
-        { look: 'in-crate', x: 1.5, y: 6.1, s: 0.95 },
-        { look: 'in-crate', x: 1.5, y: 7.1, s: 0.95 },
-        { look: 'in-crate', x: 14.5, y: 6.1, s: 0.95 },
-        { look: 'in-sack', x: 3.5, y: 9.1, s: 0.95 },
-        { look: 'in-desk', x: 7.0, y: 7.2, s: 0.92 },
-        { look: 'in-chair', x: 5.6, y: 7.2, s: 0.9, flip: true },
-        { look: 'in-lamp', x: 13.5, y: 9.1, s: 1.0 },
-        { look: 'in-barrel', x: 4.5, y: 4.1, s: 1.0 },
-        { look: 'in-books', x: 10.4, y: 6.6, s: 0.85 },
-        { look: 'in-chest', x: 6.4, y: 10.2, s: 0.9 },
-        { look: 'fx-glow', glow: true, x: 13.5, y: 7.7, s: 0.85, alpha: 0.18, color: 0xffc46a }
+        { look: 'hd_in_table', x: 8.6, y: 2.4, w: 92 },
+        { look: 'hd_in_table', x: 10.8, y: 2.4, w: 92 },
+        { look: 'hd_in_bookcase', x: 12.9, y: 1.5, w: 54 },
+        { look: 'hd_in_sword_rack', x: 3.0, y: 1.8, w: 62 },
+        { look: 'hd_in_sword_rack', x: 5.2, y: 1.8, w: 62 },
+        { look: 'hd_in_shield_stand', x: 1.6, y: 3.6, w: 54 },
+        { look: 'hd_in_armor', x: 2.2, y: 5.6, w: 48 },
+        { look: 'hd_in_dummy', x: 5.2, y: 4.4, w: 48 },
+        { look: 'hd_in_crystal', x: 13.2, y: 4.4, w: 38 },
+        { look: 'hd_crates', x: 1.5, y: 6.4, w: 40 },
+        { look: 'hd_crates', x: 1.5, y: 7.4, w: 40 },
+        { look: 'hd_in_table', x: 6.8, y: 6.4, w: 74 },
+        { look: 'hd_in_stool', x: 5.6, y: 7.2, w: 26 },
+        { look: 'hd_in_stand_lamp', x: 13.4, y: 8.6, w: 24 },
+        { look: 'hd_barrel', x: 4.4, y: 9.4, w: 26 },
+        { look: 'hd_in_candle_triple', x: 10.6, y: 6.6, w: 38 },
+        { look: 'fx-glow', glow: true, x: 13.2, y: 5.2, s: 0.9, alpha: 0.2, color: 0x7fd8ff },
+        { look: 'fx-glow', glow: true, x: 13.4, y: 7.8, s: 0.85, alpha: 0.18, color: 0xffc46a }
       ]
     },
     spawn: [[9.8, 7.6], [8.8, 8.4], [10.6, 7.0], [9.0, 8.8]],

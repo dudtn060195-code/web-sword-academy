@@ -3962,8 +3962,13 @@
         if (!key) continue;
         const c = this.view.center(p.x, p.y);
         // Step 12 — 고품질 그림은 크기가 제각각이라 그림자도 그림 폭에 맞춥니다.
+        const src = this.textures.get(key).getSourceImage();
         const hdProp = key.indexOf('art-hd_') === 0;
-        const hdW = hdProp ? this.textures.get(key).getSourceImage().width : 0;
+        /* 2026-11-28 — p.w · p.h: 고품질 실내 그림처럼 원본이 큰 그림은 '화면에서 몇 px'
+         * (p.w)을 적어 두면 그 폭에 맞춰 줄여 그립니다. p.h를 적으면 높이 기준. */
+        let pScale = p.s || 1;
+        if (p.w != null && src.width) pScale = p.w / src.width;
+        else if (p.h != null && src.height) pScale = p.h / src.height;
         // Step 11 — p.z: 그림자·깊이 기준을 몇 타일 위/아래로 옮깁니다.
         // (긴 나무 다리처럼 그림은 아래쪽에 걸치고 앞뒤 깊이는 위쪽 끝에 두어야 하는 소품)
         const zc = p.z ? this.view.center(p.x, p.y + p.z) : c;
@@ -3974,14 +3979,14 @@
           const floorDepth = (this.region.world && this.region.world.indoor) ? -9200 : zc.y - 6;
           const flat = this.add.image(c.x, c.y, key)
             .setOrigin(0.5, 0.5)
-            .setScale(p.s || 1)
+            .setScale(pScale)
             .setDepth(floorDepth);
           if (p.flip) flat.setFlipX(true);
           if (p.alpha != null) flat.setAlpha(p.alpha);
           this.props.push(flat);
           continue;
         }
-        this.addGroundShadow(c.x, c.y, Math.min(300, Math.max(18, this.textures.get(key).getSourceImage().width * (p.s || 1) * (hdProp ? 1.0 : 0.9))),
+        this.addGroundShadow(c.x, c.y, Math.min(300, Math.max(18, src.width * pScale * (hdProp ? 1.0 : 0.9))),
           { h: 0.48, alpha: (this.region.world && this.region.world.indoor) ? 0.50 : 0.46, depth: zc.y - 2, dx: 0.24, dy: 0.40 });
         // Step 12 — p.post: 등불처럼 장대에 매달린 소품은 장대를 세워 줍니다.
         const lift = p.post || 0;
@@ -3994,7 +3999,7 @@
          * 두어야 타일 좌표(=광장 원의 중심)에 받침 한가운데가 놓입니다. */
         const img = this.add.image(c.x, c.y + 2 - lift, key)
           .setOrigin(p.ax != null ? p.ax : 0.5, p.ay != null ? p.ay : 1)
-          .setScale(p.s || 1)
+          .setScale(pScale)
           .setDepth(zc.y + 2);
         if (p.flip) img.setFlipX(true);
         const tint = p.tint != null ? p.tint : propTint;

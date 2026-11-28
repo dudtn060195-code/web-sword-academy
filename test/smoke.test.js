@@ -3723,11 +3723,26 @@ async function newCharacter(acc, name, gender) {
           assert.ok(reachRoom(out.x, out.y), id + ' 현관 발판까지 길이 이어짐');
           assert.ok(world18.isWalkable(worlds18[HOST18[id]], out.arrive.x, out.arrive.y),
             id + ' → ' + HOST18[id] + ' 도착지가 걸을 수 있는 자리');
-          // 건물 안 소품 그림이 모두 코드 픽셀로 그려지는가
+          // 건물 안 소품 그림 — 2026-11-28부터 영무 님이 뽑은 고품질 그림(hd_in_*)을 씁니다.
+          // hd_ 그림은 hdset.js 목록 + 실제 PNG 파일이 있어야 하고, 나머지는 코드 픽셀 그림입니다.
           const looks18 = new Set((r.world.props || []).filter((p) => !p.glow).map((p) => p.look));
+          const hdset18 = require('fs').readFileSync(path.join(__dirname, '..', 'public', 'hdset.js'), 'utf8');
           for (const look of looks18) {
-            assert.ok(tex18.includes("case '" + look + "'"), id + ' 소품 그림 ' + look);
+            if (look.indexOf('hd_') === 0) {
+              const hdName = look.slice(3);
+              assert.ok(hdset18.includes('"' + hdName + '":'), id + ' 고품질 소품 목록 ' + look);
+              const m = hdset18.match(new RegExp('"' + hdName + '": \\{ src: "([^"]+)"'));
+              assert.ok(m, id + ' 고품질 소품 파일 경로 ' + look);
+              assert.ok(require('fs').existsSync(path.join(__dirname, '..', 'public', m[1])),
+                id + ' 고품질 소품 그림 파일 ' + m[1]);
+              continue;
+            }
+            const inSheet = require('fs').readFileSync(path.join(__dirname, '..', 'public', 'sheetart.js'), 'utf8')
+              .includes("'" + look + "':");
+            assert.ok(tex18.includes("case '" + look + "'") || inSheet, id + ' 소품 그림 ' + look);
           }
+          const hdLooks = (r.world.props || []).filter((p) => p.look && p.look.indexOf('hd_') === 0).length;
+          assert.ok(hdLooks >= 6, id + ' 고품질 가구 ' + hdLooks + '개');
         }
 
         // 바깥 마을·아카데미의 문 포탈 — 건물 발자국 아래 꼭짓점 바로 앞

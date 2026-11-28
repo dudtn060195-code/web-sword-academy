@@ -571,6 +571,37 @@ function bakeIndoorGround(scene, world) {
   const d = img.data;
   const grid = world.grid;
 
+  /* 2026-11-28 — 바닥도 고품질 그림으로.
+   * 시트에서 잘라 낸 마름모 타일(2:1)의 픽셀을 타일 칸 좌표(p,q)로 그대로 물려 깝니다.
+   *   p = −1..1 (서→동 방향), q = −1..1 (북→남 방향) — 마름모 네 꼭짓점이
+   *   (0,−1)(1,0)(0,1)(−1,0) 이므로 그림의 (w/2)(1+p), (h/2)(1+q) 를 집으면 됩니다.
+   * 도서관 서재는 짙은 마루, 나머지는 밝은 마루, 현관 돌바닥은 돌 타일. */
+  const floorTile = (hdName) => {
+    const k = (typeof hdKey === 'function') ? hdKey(scene, hdName) : null;
+    if (!k) return null;
+    try {
+      const src = scene.textures.get(k).getSourceImage();
+      const c2 = document.createElement('canvas');
+      c2.width = src.width;
+      c2.height = src.height;
+      const g2 = c2.getContext('2d');
+      g2.drawImage(src, 0, 0);
+      const dd = g2.getImageData(0, 0, c2.width, c2.height).data;
+      // 타일 평균색 — 가장자리 테두리를 눅일 때 씁니다
+      let r = 0, gg = 0, bb = 0, n = 0;
+      for (let i = 0; i < dd.length; i += 4) {
+        if (dd[i + 3] < 100) continue;
+        r += dd[i]; gg += dd[i + 1]; bb += dd[i + 2]; n++;
+      }
+      return { w: c2.width, h: c2.height, d: dd, mean: n ? [r / n, gg / n, bb / n] : [150, 110, 70] };
+    } catch (_) {
+      return null;
+    }
+  };
+  const indoorStyle = (world.cfg && world.cfg.indoor && world.cfg.indoor.style) || 'house';
+  const woodTile = floorTile(indoorStyle === 'library' ? 'in_floor_wood_dark' : 'in_floor_wood');
+  const stoneTile = floorTile('in_floor_stone');
+
   for (let py = 0; py < chh; py += 1) {
     for (let px = 0; px < cw; px += 1) {
       const cx = px * 2 + 1;
@@ -609,12 +640,35 @@ function bakeIndoorGround(scene, world) {
       if (s4 > best) { best = s4; nx = ti; ny = tj - 1; }
       const nbr = (nx < 0 || ny < 0 || nx >= W || ny >= H) ? -1 : grid[ny * W + nx];
 
-      let col;
-      if (code === TILE.STONE) {
+      let col = null;
+      const S = code === TILE.STONE ? stoneTile : woodTile;
+      if (S) {
+        /* 타일 안쪽만 집고, 마름모 테두리(빗면)에 가까운 픽셀은 타일 평균색 쪽으로 눅입니다.
+         * 그래야 바닥이 '마름모 격자'가 아니라 쪽빛 마루 한 판으로 이어져 보입니다.
+         * 타일마다 좌우·상하를 뒤집어 같은 무늬가 바둑판처럼 되풀이되지 않게 합니다. */
+        const flipP = ((ti * 7 + tj * 13) & 1) ? -1 : 1;
+        const flipQ = ((ti * 5 + tj * 3) & 2) ? -1 : 1;
+        const sp = p * 0.94 * flipP;
+        const sq = q * 0.94 * flipQ;
+        const sx = Math.min(S.w - 1, Math.max(0, Math.round((S.w / 2) * (1 + sp))));
+        const sy = Math.min(S.h - 1, Math.max(0, Math.round((S.h / 2) * (1 + sq))));
+        const o4 = (sy * S.w + sx) * 4;
+        if (S.d[o4 + 3] > 60) {
+          const edge = Math.min(1, Math.max(0, (Math.abs(sp) + Math.abs(sq) - 0.66) / 0.34));
+          const k2 = edge * 0.85;
+          const m = S.mean;
+          col = [
+            Math.round(S.d[o4] * (1 - k2) + m[0] * k2),
+            Math.round(S.d[o4 + 1] * (1 - k2) + m[1] * k2),
+            Math.round(S.d[o4 + 2] * (1 - k2) + m[2] * k2)
+          ];
+        }
+      }
+      if (!col && code === TILE.STONE) {
         col = ((ti + tj) & 1) ? C.stoneA : C.stoneB;
         if ((h & 511) === 0) col = C.stoneRim;
         if (best > 0.86) col = C.grout;
-      } else {
+      } else if (!col) {
         /* 나무 마루 — 반 타일 폭의 긴 널판을 x 방향으로 이어 붙입니다.
          * wx·wy는 타일 단위 연속 좌표라 널판 이음이 타일 경계와 어긋나도 이어집니다.
          * 이음선은 얇게(1~2px) 그어 바닥이 자갈밭처럼 보이지 않게 했습니다. */
@@ -3383,7 +3437,36 @@ function makeInteriorShellTexture(scene, world, opt) {
   const face = (p0, p1, h) => {
     const pt = (u, v) => [p0.x + (p1.x - p0.x) * u, p0.y + (p1.y - p0.y) * u - h * v];
     const quad = (u0, u1, v0, v1, fill) => poly([pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)], fill);
-    return { pt, quad };
+    return { pt, quad, x0: p0.x, y0: p0.y, dx: p1.x - p0.x, dy: p1.y - p0.y, h };
+  };
+
+  /* 2026-11-28 — 실내 벽·창문·문도 고품질 그림으로.
+   * 벽면(w2)의 (u0..u1, v0..v1) 자리에 그림을 어파인으로 맞춰 그립니다.
+   * (벽면은 평행사변형이라 setTransform 한 번으로 그림을 눌러 붙일 수 있습니다) */
+  const hdImg = (name) => {
+    const k = (typeof hdKey === 'function') ? hdKey(scene, name) : null;
+    return k ? scene.textures.get(k).getSourceImage() : null;
+  };
+  const panelImg = hdImg('in_wall_panel');
+  const windowImg = hdImg('in_window_curtain');
+  const doorImg = hdImg('in_door');
+  const sconceImg = hdImg('in_sconce');
+
+  const blitFace = (w2, img, u0, u1, v0, v1) => {
+    if (!img || !w2) return;
+    const IW = img.width;
+    const IH = img.height;
+    const a = (w2.dx * (u1 - u0)) / IW;
+    const b = (w2.dy * (u1 - u0)) / IW;
+    const d2 = (w2.h * (v1 - v0)) / IH;
+    const e = w2.x0 + w2.dx * u0;
+    const f = w2.y0 + w2.dy * u0 - w2.h * v1;
+    g.save();
+    g.setTransform(0.5 * a, 0.5 * b, 0, 0.5 * d2, (e + pad) / 2, (f + topPad) / 2);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(img, 0, 0);
+    g.imageSmoothingEnabled = false;
+    g.restore();
   };
 
   const paintWindow = (w2, u0, u1, v0, v1, curtain) => {
@@ -3401,19 +3484,30 @@ function makeInteriorShellTexture(scene, world, opt) {
   };
 
   /* ── 뒤쪽 벽 두 면 (왼편 = 빛 받는 면, 오른편 = 그늘 면) ── */
-  const paintBackWall = (p0, p1, lit) => {
+  const paintBackWall = (p0, p1, lit, tiles) => {
     const w2 = face(p0, p1, wallH);
     w2.quad(0, 1, 0, 1, lit ? st.plasterHi : st.plaster);
+    // 고품질 벽 판넬 — 벽 길이에 맞춰 같은 판넬을 되풀이해 붙입니다
+    if (panelImg && tiles > 0) {
+      for (let i = 0; i < tiles; i++) {
+        blitFace(w2, panelImg, i / tiles, (i + 1) / tiles, 0, 1);
+      }
+      // 방 분위기에 맞춰 벽 전체를 한 번 더 덮어 색을 통일합니다(도서관은 어둡게)
+      if (!lit) w2.quad(0, 1, 0, 1, 'rgba(18,12,6,0.34)');
+      else w2.quad(0, 1, 0, 1, 'rgba(255,238,205,0.05)');
+    }
     // 벽 아래 그늘
     w2.quad(0, 1, 0, 0.10, 'rgba(0,0,0,0.26)');
     w2.quad(0, 1, 0.10, 0.16, 'rgba(0,0,0,0.10)');
     // 걸레받이(아래 목재) + 세로 판때기 선
-    w2.quad(0, 1, 0.13, 0.34, lit ? st.wood : st.woodD);
-    for (let i = 1; i < 14; i++) {
-      const u = i / 14;
-      w2.quad(u - 0.003, u + 0.003, 0.13, 0.34, 'rgba(0,0,0,0.16)');
+    if (!panelImg) {
+      w2.quad(0, 1, 0.13, 0.34, lit ? st.wood : st.woodD);
+      for (let i = 1; i < 14; i++) {
+        const u = i / 14;
+        w2.quad(u - 0.003, u + 0.003, 0.13, 0.34, 'rgba(0,0,0,0.16)');
+      }
+      w2.quad(0, 1, 0.34, 0.36, st.trim);
     }
-    w2.quad(0, 1, 0.34, 0.36, st.trim);
     // 기둥 · 천장 몰딩
     w2.quad(0, 0.014, 0.13, 0.97, st.beam);
     w2.quad(0.986, 1, 0.13, 0.97, st.beam);
@@ -3421,24 +3515,40 @@ function makeInteriorShellTexture(scene, world, opt) {
     w2.quad(0, 1, 0.965, 1, st.beam);
     for (let i = 1; i < 4; i++) {
       const u = i / 4;
-      w2.quad(u - 0.007, u + 0.007, 0.36, 0.93, st.beam);
+      if (!panelImg) w2.quad(u - 0.007, u + 0.007, 0.36, 0.93, st.beam);
     }
     return w2;
   };
 
-  const backLeft = paintBackWall(cLeft, cTop, true);
-  const backRight = paintBackWall(cTop, cRight, false);
+  const backLeft = paintBackWall(cLeft, cTop, true, Math.max(2, Math.round(H / 2.0)));
+  const backRight = paintBackWall(cTop, cRight, false, Math.max(2, Math.round(W / 2.0)));
 
   // 창문 — 오른쪽 벽에 두 개, 왼쪽 벽에 하나 (벽마다 u 위치가 다릅니다)
-  paintWindow(backRight, 0.24, 0.38, 0.44, 0.80, true);
-  paintWindow(backRight, 0.60, 0.74, 0.44, 0.80, true);
-  paintWindow(backLeft, 0.56, 0.70, 0.44, 0.80, false);
+  if (windowImg) {
+    blitFace(backRight, windowImg, 0.22, 0.38, 0.30, 0.88);
+    blitFace(backRight, windowImg, 0.59, 0.75, 0.30, 0.88);
+    blitFace(backLeft, windowImg, 0.55, 0.71, 0.30, 0.88);
+  } else {
+    paintWindow(backRight, 0.24, 0.38, 0.44, 0.80, true);
+    paintWindow(backRight, 0.60, 0.74, 0.44, 0.80, true);
+    paintWindow(backLeft, 0.56, 0.70, 0.44, 0.80, false);
+  }
 
-  // 벽 장식 — 왼쪽 벽에 걸린 방패와 깃발
-  backLeft.quad(0.14, 0.24, 0.55, 0.86, st.cloth);
-  backLeft.quad(0.175, 0.205, 0.55, 0.86, 'rgba(255,255,255,0.18)');
-  backLeft.quad(0.33, 0.42, 0.62, 0.84, '#8a7f66');
-  backLeft.quad(0.345, 0.405, 0.65, 0.81, '#b8a878');
+  // 문 — 왼쪽(서쪽) 벽에 하나. 방마다 다른 분위기는 INTERIOR_STYLE이 맡습니다
+  if (doorImg) blitFace(backLeft, doorImg, 0.72, 0.82, 0, 0.66);
+
+  // 벽걸이 촛대 — 문 옆·창문 사이에 하나씩
+  if (sconceImg) {
+    blitFace(backRight, sconceImg, 0.44, 0.53, 0.42, 0.72);
+    blitFace(backRight, sconceImg, 0.80, 0.89, 0.42, 0.72);
+    blitFace(backLeft, sconceImg, 0.24, 0.33, 0.42, 0.72);
+  } else {
+    // 벽 장식 — 왼쪽 벽에 걸린 방패와 깃발
+    backLeft.quad(0.14, 0.24, 0.55, 0.86, st.cloth);
+    backLeft.quad(0.175, 0.205, 0.55, 0.86, 'rgba(255,255,255,0.18)');
+    backLeft.quad(0.33, 0.42, 0.62, 0.84, '#8a7f66');
+    backLeft.quad(0.345, 0.405, 0.65, 0.81, '#b8a878');
+  }
 
   /* ── 벽 그늘 · 창문 빛이 바닥에 드리우는 자리 ── */
   const floorQuad = (x0, y0, x1, y1, fill) => {
