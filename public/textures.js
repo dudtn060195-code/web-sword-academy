@@ -536,7 +536,125 @@ function bakeGround(scene, world) {
   return key;
 }
 
-/* ─────────────────────────── 나무 ─────────────────────────── */
+/* ─────────────────────── 2026-11-28 — 실내 바닥 ───────────────────────
+ * 건물 안(실내 맵)의 바닥은 풀·흙이 아니라 나무 마루와 돌바닥입니다.
+ * 바깥 바닥과 같은 방식으로 맵 전체를 한 장에 굽되, 결만 실내에 맞춥니다.
+ *   · 널판 마루 — 널판 줄마다 밝기를 달리하고, 널 사이·판자 끝에 이음선
+ *   · 돌바닥   — 현관 발판(지역 설정 stones) 자리에 깔립니다
+ *   · 가구 밑   — 가구가 놓인 칸도 마루로 깔아 발밑이 비어 보이지 않게
+ * 그림자·조명은 실내 벽 그림(interior shell)이 맡습니다.
+ */
+function bakeIndoorGround(scene, world) {
+  const key = 'ground-' + world.region.key;
+  if (scene.textures.exists(key)) return key;
+
+  const view = world.view;
+  const W = world.W;
+  const H = world.H;
+  const cw = Math.ceil(view.pxW / 2);
+  const chh = Math.ceil(view.pxH / 2);
+  const ox = view.ox;
+  const oy = view.oy;
+  const A = view.A;
+  const B = view.B;
+  const C = Object.assign({
+    wood: [148, 104, 66], woodL: [168, 122, 80], woodD: [124, 86, 54],
+    seam: [86, 58, 34], grain: [112, 78, 46],
+    stoneA: [152, 146, 134], stoneB: [142, 136, 124], stoneRim: [114, 108, 98], grout: [98, 92, 84],
+    dark: [16, 12, 9]
+  }, (world.cfg && world.cfg.palette) || {});
+
+  const tex = scene.textures.createCanvas(key, cw, chh);
+  const ctx = tex.context;
+  ctx.imageSmoothingEnabled = false;
+  const img = ctx.createImageData(cw, chh);
+  const d = img.data;
+  const grid = world.grid;
+
+  for (let py = 0; py < chh; py += 1) {
+    for (let px = 0; px < cw; px += 1) {
+      const cx = px * 2 + 1;
+      const cy = py * 2 + 1;
+      const u = (cx - ox) / A;
+      const v = (cy - oy) / B;
+      const ti = Math.round((u + v) / 2);
+      const tj = Math.round((v - u) / 2);
+
+      if (ti < 0 || tj < 0 || ti >= W || tj >= H) {
+        // 방 바깥(다이아몬드 모서리)은 어두운 나무빛 — 벽 그림이 덮습니다
+        const o = (py * cw + px) * 4;
+        d[o] = C.dark[0];
+        d[o + 1] = C.dark[1];
+        d[o + 2] = C.dark[2];
+        d[o + 3] = 255;
+        continue;
+      }
+
+      const idx = tj * W + ti;
+      const code = grid[idx];
+      const h = h3(px, py, idx);
+
+      // 타일 경계까지의 거리 (이웃과 맞닿은 변) — 바깥 바닥과 같은 계산
+      const p = u - (ti - tj);
+      const q = v - (ti + tj);
+      const s1 = p + q;
+      const s2 = -p + q;
+      const s3 = -p - q;
+      const s4 = p - q;
+      let best = s1;
+      let nx = ti + 1;
+      let ny = tj;
+      if (s2 > best) { best = s2; nx = ti; ny = tj + 1; }
+      if (s3 > best) { best = s3; nx = ti - 1; ny = tj; }
+      if (s4 > best) { best = s4; nx = ti; ny = tj - 1; }
+      const nbr = (nx < 0 || ny < 0 || nx >= W || ny >= H) ? -1 : grid[ny * W + nx];
+
+      let col;
+      if (code === TILE.STONE) {
+        col = ((ti + tj) & 1) ? C.stoneA : C.stoneB;
+        if ((h & 511) === 0) col = C.stoneRim;
+        if (best > 0.86) col = C.grout;
+      } else {
+        /* 나무 마루 — 반 타일 폭의 긴 널판을 x 방향으로 이어 붙입니다.
+         * wx·wy는 타일 단위 연속 좌표라 널판 이음이 타일 경계와 어긋나도 이어집니다.
+         * 이음선은 얇게(1~2px) 그어 바닥이 자갈밭처럼 보이지 않게 했습니다. */
+        const wx = (u + v) / 2;
+        const wy = (v - u) / 2;
+        const row = Math.floor(wy * 2);
+        const shade = Math.abs(row) % 3;
+        col = [C.wood, C.woodL, C.woodD][shade];
+        // 널판 사이(긴 이음)
+        if (Math.abs(wy * 2 - Math.round(wy * 2)) < 0.022) col = C.seam;
+        // 널판 끝(짧은 이음) — 줄마다 2.5타일씩 어긋나게
+        const jx = ((((wx + (Math.abs(row) % 2) * 1.25) % 2.5) + 2.5) % 2.5);
+        if (jx < 0.018 || jx > 2.482) col = C.seam;
+        // 나뭇결 — 판자 결을 따라 길게, 드물게
+        if ((h & 1535) === 11) col = C.grain;
+        else if ((h & 4095) === 29) col = C.woodD;
+      }
+
+      // 방 가장자리는 살짝 어둡게 (벽 밑 그늘이 바닥에 스며듦)
+      const edgeDark = Math.hypot(Math.min(p, 1 - p), Math.min(q, 1 - q));
+      if (edgeDark > 0.42 && nbr < 0) {
+        const k = Math.min(0.22, (edgeDark - 0.42) * 0.5);
+        col = [Math.round(col[0] * (1 - k)), Math.round(col[1] * (1 - k)), Math.round(col[2] * (1 - k))];
+      }
+
+      const o = (py * cw + px) * 4;
+      d[o] = col[0];
+      d[o + 1] = col[1];
+      d[o + 2] = col[2];
+      d[o + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  tex.refresh();
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  return key;
+}
+
+/* ─────────────────────── 나무 ─────────────────────── */
 
 function makeTreeTextures(scene) {
   // Step 12 — 고품질 지역은 새 시트의 나무 세 그루 (활엽수 · 무성한 나무 · 열매 나무)
@@ -1190,6 +1308,46 @@ function makeShadowTexture(scene) {
     g.ellipse(14, 6, 14, 6, 0, 0, Math.PI * 2);
     g.fill();
   });
+}
+
+/* ─────────── 2026-11-28 — 바닥에 드리우는 그림자(ground shadow) ───────────
+ * 빛은 화면 왼쪽 위에서 오른쪽 아래로 비스듬히 들어옵니다.
+ * 그래서 물체 그림자는 발밑 한가운데가 아니라 '오른쪽 아래로 살짝 비껴' 깔리고,
+ * 오른쪽으로 길게 번지는 꼬리를 가집니다. 그림자 그림 한 장을 크게 그려 두고
+ * 물체 크기에 맞춰 늘려 씁니다(건물·나무·소품·사람 모두 같은 방향).
+ *   shadow-cast    큰 물체(건물·나무·소품)용 160×80
+ *   shadow-cast-s  사람·작은 소품용 44×22
+ */
+function castShadowCanvas(g, w, h) {
+  // 본체 — 왼쪽 위에 몰린 부드러운 덩어리
+  const cx = w * 0.40;
+  const cy = h * 0.40;
+  const core = g.createRadialGradient(cx, cy, 1, cx, cy, w * 0.44);
+  core.addColorStop(0, 'rgba(0,0,0,0.50)');
+  core.addColorStop(0.55, 'rgba(0,0,0,0.26)');
+  core.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = core;
+  g.beginPath();
+  g.ellipse(cx, cy, w * 0.42, h * 0.32, 0, 0, Math.PI * 2);
+  g.fill();
+
+  // 꼬리 — 오른쪽 아래로 길게 끌리는 옅은 그림자
+  const tx = w * 0.64;
+  const ty = h * 0.64;
+  const tail = g.createRadialGradient(tx, ty, 1, tx, ty, w * 0.36);
+  tail.addColorStop(0, 'rgba(0,0,0,0.34)');
+  tail.addColorStop(0.5, 'rgba(0,0,0,0.15)');
+  tail.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = tail;
+  g.beginPath();
+  g.ellipse(tx, ty, w * 0.32, h * 0.26, 0, 0, Math.PI * 2);
+  g.fill();
+}
+
+function makeCastShadowTextures(scene) {
+  canvasTexture(scene, 'shadow-cast', 160, 80, (g) => castShadowCanvas(g, 160, 80));
+  canvasTexture(scene, 'shadow-cast-s', 44, 22, (g) => castShadowCanvas(g, 44, 22));
+  return { wide: 'shadow-cast', small: 'shadow-cast-s' };
 }
 
 /* ════════════════════════ Step 2 · 전투 ════════════════════════ */
@@ -3149,5 +3307,464 @@ function makePropTexture(scene, look, p) {
   if (hd) return hd;
   const art = (typeof sheetKey === 'function') ? sheetKey(scene, look) : null;
   if (art) return art;
+  const indoor = (typeof makeIndoorPropTexture === 'function') ? makeIndoorPropTexture(scene, look) : null;
+  if (indoor) return indoor;
   return makeVillagePropTexture(scene, look);
 }
+
+/* ═══════════ 2026-11-28 — 작은 건물 안(실내) 맵 ═══════════
+ * 초보자의 마을 민가·여관, 제국 아카데미 도서관·상점 안을 만들면서 새로 그린 그림입니다.
+ *   INTERIOR_STYLE          집·여관·도서관·상점의 벽 색과 조명 톤
+ *   makeInteriorShellTexture 방을 둘러싼 벽 그림 한 장(뒤쪽 높은 벽 + 앞쪽 낮은 벽)
+ *   makeIndoorPropTexture     실내 가구(침대·책장·탁자·카운터·벽난로 …)
+ * 벽 그림은 바닥 그림 바로 위(깊이 -9500)에 한 장으로 깔리고, 사람·가구는 그 위에서
+ * 발밑 Y로 앞뒤가 갈립니다. 빛은 바깥과 같이 왼쪽 위에서 오른쪽 아래로 들어옵니다.
+ */
+const INTERIOR_STYLE = {
+  house: {
+    plasterHi: '#d9c8a4', plaster: '#c6b28b', wood: '#7d5533', woodD: '#5d3d22',
+    trim: '#e6d8b4', beam: '#402a17', glass: '#a9cad8', glassHi: '#d8eef6', cloth: '#9a4438',
+    light: 'rgba(255, 226, 160, 0.13)'
+  },
+  inn: {
+    plasterHi: '#d3bb90', plaster: '#bfa67c', wood: '#83552f', woodD: '#5f3b1f',
+    trim: '#ecd9a8', beam: '#3d2614', glass: '#bcd2c4', glassHi: '#e6f4e2', cloth: '#8c4a3a',
+    light: 'rgba(255, 210, 140, 0.16)'
+  },
+  library: {
+    plasterHi: '#5b4228', plaster: '#4a3520', wood: '#6b4526', woodD: '#4a2e18',
+    trim: '#b99a62', beam: '#2c1c0e', glass: '#9fb8c8', glassHi: '#dcefff', cloth: '#7a3a44',
+    light: 'rgba(255, 224, 168, 0.10)'
+  },
+  shop: {
+    plasterHi: '#ddd0b0', plaster: '#c9b997', wood: '#7a5230', woodD: '#58391e',
+    trim: '#e9dcb8', beam: '#3f2a15', glass: '#a8c8c4', glassHi: '#ddf2ec', cloth: '#3f6b52',
+    light: 'rgba(255, 232, 176, 0.14)'
+  }
+};
+
+/** 방 둘레의 벽 그림 — 뒤쪽 두 벽은 높게, 앞쪽 두 벽은 낮게(잘라 낸 단면).
+ *  현관(아래 꼭짓점) 쪽은 벽을 비워 두어 들어오는 자리가 열려 보입니다. */
+function makeInteriorShellTexture(scene, world, opt) {
+  const key = 'in-shell-' + world.region.key;
+  if (scene.textures.exists(key)) return key;
+  const o = opt || {};
+  const view = world.view;
+  const W = world.W;
+  const H = world.H;
+  const wallH = o.wallH || 120;
+  const frontH = o.frontH || 24;
+  const st = INTERIOR_STYLE[o.style] || INTERIOR_STYLE.house;
+
+  const pad = 40;
+  const topPad = wallH + 30;
+  const bottomPad = frontH + 30;
+  const designW = Math.ceil(view.pxW + pad * 2);
+  const designH = Math.ceil(topPad + view.pxH + bottomPad);
+
+  const half = document.createElement('canvas');
+  half.width = Math.ceil(designW / 2);
+  half.height = Math.ceil(designH / 2);
+  const g = half.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  // 설계 좌표(화면 px)로 그리면 절반 해상도 캔버스에 찍혀 픽셀 느낌이 납니다
+  g.setTransform(0.5, 0, 0, 0.5, pad / 2, topPad / 2);
+
+  const poly = (pts, fill) => {
+    if (!fill) return;
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+    g.closePath();
+    g.fill();
+  };
+
+  const cTop = view.corner(0, 0);
+  const cLeft = view.corner(0, H);
+  const cRight = view.corner(W, 0);
+  const cBottom = view.corner(W, H);
+
+  // 벽 하나 — 바닥 변(p0→p1) 위에 h 높이의 면을 세우고, u·v 좌표로 무늬를 얹습니다
+  const face = (p0, p1, h) => {
+    const pt = (u, v) => [p0.x + (p1.x - p0.x) * u, p0.y + (p1.y - p0.y) * u - h * v];
+    const quad = (u0, u1, v0, v1, fill) => poly([pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)], fill);
+    return { pt, quad };
+  };
+
+  const paintWindow = (w2, u0, u1, v0, v1, curtain) => {
+    w2.quad(u0 - 0.012, u1 + 0.012, v0 - 0.02, v1 + 0.02, st.beam);
+    w2.quad(u0, u1, v0, v1, st.glass);
+    w2.quad(u0, u1, v0 + (v1 - v0) * 0.55, v0 + (v1 - v0) * 0.62, st.beam);
+    w2.quad((u0 + u1) / 2 - 0.004, (u0 + u1) / 2 + 0.004, v0, v1, st.beam);
+    w2.quad(u0, u1, v1 - 0.03, v1, st.glassHi);
+    if (curtain) {
+      w2.quad(u0 - 0.03, u0 + 0.02, v0 - 0.02, v1 + 0.02, st.cloth);
+      w2.quad(u1 - 0.02, u1 + 0.03, v0 - 0.02, v1 + 0.02, st.cloth);
+    }
+    // 창틀 아래 선반
+    w2.quad(u0 - 0.02, u1 + 0.02, v0 - 0.05, v0 - 0.02, st.trim);
+  };
+
+  /* ── 뒤쪽 벽 두 면 (왼편 = 빛 받는 면, 오른편 = 그늘 면) ── */
+  const paintBackWall = (p0, p1, lit) => {
+    const w2 = face(p0, p1, wallH);
+    w2.quad(0, 1, 0, 1, lit ? st.plasterHi : st.plaster);
+    // 벽 아래 그늘
+    w2.quad(0, 1, 0, 0.10, 'rgba(0,0,0,0.26)');
+    w2.quad(0, 1, 0.10, 0.16, 'rgba(0,0,0,0.10)');
+    // 걸레받이(아래 목재) + 세로 판때기 선
+    w2.quad(0, 1, 0.13, 0.34, lit ? st.wood : st.woodD);
+    for (let i = 1; i < 14; i++) {
+      const u = i / 14;
+      w2.quad(u - 0.003, u + 0.003, 0.13, 0.34, 'rgba(0,0,0,0.16)');
+    }
+    w2.quad(0, 1, 0.34, 0.36, st.trim);
+    // 기둥 · 천장 몰딩
+    w2.quad(0, 0.014, 0.13, 0.97, st.beam);
+    w2.quad(0.986, 1, 0.13, 0.97, st.beam);
+    w2.quad(0, 1, 0.93, 0.965, st.trim);
+    w2.quad(0, 1, 0.965, 1, st.beam);
+    for (let i = 1; i < 4; i++) {
+      const u = i / 4;
+      w2.quad(u - 0.007, u + 0.007, 0.36, 0.93, st.beam);
+    }
+    return w2;
+  };
+
+  const backLeft = paintBackWall(cLeft, cTop, true);
+  const backRight = paintBackWall(cTop, cRight, false);
+
+  // 창문 — 오른쪽 벽에 두 개, 왼쪽 벽에 하나 (벽마다 u 위치가 다릅니다)
+  paintWindow(backRight, 0.24, 0.38, 0.44, 0.80, true);
+  paintWindow(backRight, 0.60, 0.74, 0.44, 0.80, true);
+  paintWindow(backLeft, 0.56, 0.70, 0.44, 0.80, false);
+
+  // 벽 장식 — 왼쪽 벽에 걸린 방패와 깃발
+  backLeft.quad(0.14, 0.24, 0.55, 0.86, st.cloth);
+  backLeft.quad(0.175, 0.205, 0.55, 0.86, 'rgba(255,255,255,0.18)');
+  backLeft.quad(0.33, 0.42, 0.62, 0.84, '#8a7f66');
+  backLeft.quad(0.345, 0.405, 0.65, 0.81, '#b8a878');
+
+  /* ── 벽 그늘 · 창문 빛이 바닥에 드리우는 자리 ── */
+  const floorQuad = (x0, y0, x1, y1, fill) => {
+    const p0 = view.center(x0, y0);
+    const p1 = view.center(x1, y0);
+    const p2 = view.center(x1, y1);
+    const p3 = view.center(x0, y1);
+    poly([[p0.x, p0.y], [p1.x, p1.y], [p2.x, p2.y], [p3.x, p3.y]], fill);
+  };
+  // 벽 밑 그늘 — 벽에서 방 안쪽으로 스며드는 어둠
+  floorQuad(0.2, 0.2, W - 0.2, 0.7, 'rgba(0,0,0,0.16)');
+  floorQuad(0.2, 0.2, 0.7, H - 0.2, 'rgba(0,0,0,0.16)');
+  floorQuad(0.2, 0.7, W - 0.2, 1.1, 'rgba(0,0,0,0.07)');
+  floorQuad(0.7, 0.2, 1.1, H - 0.2, 'rgba(0,0,0,0.07)');
+  // 창문으로 들어온 빛 — 오른쪽 벽 창 두 개가 바닥에 비칩니다
+  const winA0 = W * 0.24;
+  const winA1 = W * 0.38;
+  const winB0 = W * 0.60;
+  const winB1 = W * 0.74;
+  for (const [a, b] of [[winA0, winA1], [winB0, winB1]]) {
+    poly([
+      [view.center(a, 0.35).x, view.center(a, 0.35).y],
+      [view.center(b, 0.35).x, view.center(b, 0.35).y],
+      [view.center(b + 1.1, 2.6).x, view.center(b + 1.1, 2.6).y],
+      [view.center(a + 1.1, 2.6).x, view.center(a + 1.1, 2.6).y]
+    ], st.light);
+  }
+
+  /* ── 앞쪽 벽 두 면 — 낮게 잘라 내 방 안이 들여다보이게 ── */
+  const gapU = 1.9 / W;   // 현관 쪽으로 비워 둘 폭(타일)
+  const gapV = 1.9 / H;
+  const paintFront = (p0, p1, gap) => {
+    const w2 = face(p0, p1, frontH);
+    const uEnd = Math.max(0.2, 1 - gap);
+    w2.quad(0, uEnd, 0, 1, st.woodD);
+    w2.quad(0, uEnd, 0.78, 1, st.wood);
+    w2.quad(0, uEnd, 0.94, 1, st.trim);
+    w2.quad(0, uEnd, 0, 0.12, 'rgba(0,0,0,0.30)');
+    // 문설주 — 현관 자리 옆 기둥
+    w2.quad(uEnd, uEnd + 0.02, 0, 1.05, st.beam);
+  };
+  paintFront(cLeft, cBottom, gapV);
+  paintFront(cRight, cBottom, gapU);
+
+  return canvasTexture(scene, key, designW, designH, (ctx) => {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(half, 0, 0, half.width, half.height, 0, 0, designW, designH);
+  });
+}
+
+/* ── 실내 가구 그림 ── */
+function makeIndoorPropTexture(scene, look) {
+  switch (look) {
+    case 'in-bed': return makeBedTexture(scene);
+    case 'in-shelf': return makeShelfTexture(scene);
+    case 'in-desk': return makeDeskTexture(scene);
+    case 'in-chair': return makeChairTexture(scene);
+    case 'in-stool': return makeStoolTexture(scene);
+    case 'in-counter': return makeCounterTexture(scene);
+    case 'in-fireplace': return makeFireplaceTexture(scene);
+    case 'in-plant': return makePlantTexture(scene);
+    case 'in-chest': return makeChestTexture(scene);
+    case 'in-lamp': return makeLampTexture(scene);
+    case 'in-rug': return makeRugTexture(scene);
+    case 'in-mat': return makeMatTexture(scene);
+    case 'in-books': return makeBooksTexture(scene);
+    case 'in-globe': return makeGlobeTexture(scene);
+    case 'in-sack': return makeSackTexture(scene);
+    case 'in-ladder': return makeLadderTexture(scene);
+    case 'in-barrel': return makeBarrelTexture(scene);
+    case 'in-crate': return makeCrateTexture(scene);
+    default: return null;
+  }
+}
+
+/** 침대 — 머리판·매트리스·담요·베개 */
+function makeBedTexture(scene) {
+  return villageArt(scene, 'in-bed', 100, 80, ({ px, poly, ell }) => {
+    ell(50, 74, 42, 6, 'rgba(0,0,0,0.20)');
+    poly([[8, 26], [22, 22], [22, 66], [8, 70]], '#7a4f2c');
+    poly([[8, 26], [15, 24], [15, 68], [8, 70]], '#8f6038');
+    poly([[84, 30], [96, 28], [96, 64], [84, 66]], '#6b4526');
+    poly([[14, 44], [86, 34], [92, 52], [20, 64]], '#efe6cf');
+    poly([[22, 56], [74, 46], [80, 60], [28, 70]], '#5b7aa6');
+    poly([[22, 56], [74, 46], [76, 50], [24, 60]], '#7292bd');
+    px(30, 58, 42, 2, '#4a678f');
+    ell(26, 42, 9, 5, '#fbf6ea');
+    px(22, 40, 10, 1, '#d8cfb8');
+    px(12, 66, 4, 8, '#513018');
+    px(86, 60, 4, 8, '#513018');
+  });
+}
+
+/** 책장 — 네 단에 책을 꽂은 목재 책장 */
+function makeShelfTexture(scene) {
+  return villageArt(scene, 'in-shelf', 58, 104, ({ px, poly }) => {
+    const rnd = mulberryLocal(90210);
+    poly([[5, 10], [53, 6], [53, 96], [5, 100]], '#6b4526');
+    poly([[9, 15], [49, 11], [49, 91], [9, 95]], '#39291a');
+    const S = ['#8a3a3a', '#3f5d8a', '#3f6b47', '#8a6a2a', '#5d4a86', '#a8793f'];
+    for (const y of [16, 34, 52, 70, 86]) {
+      px(9, y, 40, 3, '#8a5a30');
+      let x = 11;
+      while (x < 46) {
+        const w = 2 + Math.floor(rnd() * 3);
+        const hgt = 8 + Math.floor(rnd() * 8);
+        const c = S[Math.floor(rnd() * S.length)];
+        px(x, y - hgt, w, hgt, c);
+        px(x, y - hgt, 1, hgt, 'rgba(255,255,255,0.16)');
+        x += w + 1;
+      }
+    }
+    px(5, 10, 3, 90, '#82552f');
+    px(50, 7, 3, 90, '#5a3a20');
+    px(5, 96, 48, 3, '#4a2e18');
+  });
+}
+
+/** 탁자 — 서류와 잉크병이 놓인 나무 탁자 */
+function makeDeskTexture(scene) {
+  return villageArt(scene, 'in-desk', 90, 58, ({ px, poly, ell }) => {
+    ell(45, 53, 38, 5, 'rgba(0,0,0,0.20)');
+    poly([[6, 26], [82, 18], [88, 30], [12, 38]], '#b07b45');
+    poly([[12, 38], [88, 30], [88, 40], [12, 48]], '#7a5230');
+    px(14, 40, 5, 11, '#5e3d22');
+    px(76, 34, 5, 11, '#5e3d22');
+    px(26, 21, 20, 6, '#efe8d4');
+    px(34, 18, 12, 5, '#f7f2e2');
+    px(56, 18, 7, 7, '#33465c');
+    px(57, 15, 5, 3, '#5a7590');
+    px(48, 22, 5, 2, '#8a6a2a');
+  });
+}
+
+/** 의자 — 등받이 있는 나무 의자 */
+function makeChairTexture(scene) {
+  return villageArt(scene, 'in-chair', 32, 42, ({ px, poly, ell }) => {
+    ell(16, 38, 12, 3, 'rgba(0,0,0,0.20)');
+    poly([[8, 7], [25, 5], [25, 24], [8, 26]], '#8a5a32');
+    px(11, 9, 11, 13, '#6b4526');
+    px(11, 9, 11, 2, '#a97440');
+    poly([[4, 24], [26, 20], [28, 28], [6, 32]], '#b07b45');
+    px(6, 29, 4, 9, '#5e3d22');
+    px(22, 25, 4, 9, '#5e3d22');
+  });
+}
+
+/** 걸상 — 등받이 없는 작은 의자 */
+function makeStoolTexture(scene) {
+  return villageArt(scene, 'in-stool', 26, 32, ({ px, poly, ell }) => {
+    ell(13, 29, 10, 3, 'rgba(0,0,0,0.20)');
+    poly([[4, 12], [22, 9], [24, 17], [6, 20]], '#b07b45');
+    poly([[6, 20], [24, 17], [24, 21], [6, 24]], '#7a5230');
+    px(7, 22, 3, 8, '#5e3d22');
+    px(19, 19, 3, 8, '#5e3d22');
+  });
+}
+
+/** 카운터 — 상판에 병·사과·빵을 올린 상점/여관 계산대 */
+function makeCounterTexture(scene) {
+  return villageArt(scene, 'in-counter', 122, 62, ({ px, poly, ell }) => {
+    ell(60, 58, 52, 5, 'rgba(0,0,0,0.20)');
+    poly([[8, 24], [112, 16], [114, 44], [10, 52]], '#8a5a32');
+    poly([[8, 38], [112, 30], [114, 44], [10, 52]], '#6b4526');
+    px(12, 42, 96, 2, '#5a3a20');
+    poly([[4, 20], [108, 12], [116, 20], [10, 30]], '#c39158');
+    px(10, 22, 98, 2, '#d8a869');
+    // 진열 — 병 두 개
+    px(24, 5, 6, 12, '#6f9fb4');
+    px(25, 3, 4, 4, '#8fc0d4');
+    px(33, 7, 6, 10, '#8a6a3a');
+    px(34, 5, 4, 3, '#b08a4a');
+    // 사과 바구니
+    ell(56, 12, 8, 4, '#8a5a32');
+    ell(52, 9, 3, 3, '#c9503e');
+    ell(57, 8, 3, 3, '#d86a52');
+    ell(61, 10, 3, 3, '#b8442f');
+    // 빵
+    ell(84, 11, 8, 4, '#c99a52');
+    ell(84, 9, 6, 3, '#e0b86a');
+    // 저울
+    px(99, 6, 8, 2, '#8a7f66');
+    px(102, 7, 2, 8, '#5a5245');
+  });
+}
+
+/** 벽난로 — 아치 개구부와 불 */
+function makeFireplaceTexture(scene) {
+  return villageArt(scene, 'in-fireplace', 78, 98, ({ px, poly, ell }) => {
+    ell(38, 93, 33, 5, 'rgba(0,0,0,0.24)');
+    poly([[8, 30], [68, 22], [68, 86], [8, 94]], '#9a9284');
+    poly([[8, 30], [38, 26], [38, 90], [8, 94]], '#b3ab9a');
+    poly([[20, 44], [56, 38], [56, 84], [20, 90]], '#241a12');
+    poly([[20, 44], [38, 41], [38, 87], [20, 90]], '#3a2a1c');
+    poly([[26, 84], [50, 80], [48, 66], [40, 72], [34, 64], [28, 74]], '#e8762e');
+    poly([[32, 84], [46, 81], [44, 72], [39, 76], [34, 70], [31, 78]], '#ffc154');
+    poly([[36, 84], [43, 82], [41, 76], [38, 79]], '#fff0b8');
+    px(12, 34, 26, 4, '#8a8275');
+    px(16, 20, 40, 8, '#8a8275');
+    px(16, 16, 40, 4, '#a29a8c');
+    px(22, 74, 4, 12, '#7d7568');
+    px(50, 70, 4, 12, '#7d7568');
+  });
+}
+
+/** 화분 — 잎이 무성한 토분 */
+function makePlantTexture(scene) {
+  return villageArt(scene, 'in-plant', 36, 58, ({ px, poly, ell }) => {
+    ell(18, 55, 13, 3, 'rgba(0,0,0,0.20)');
+    poly([[9, 38], [27, 36], [29, 52], [7, 54]], '#a9603c');
+    poly([[7, 38], [27, 36], [29, 41], [9, 43]], '#c47a52');
+    ell(18, 26, 9, 8, '#3f7a45');
+    ell(12, 30, 6, 6, '#4f8c50');
+    ell(25, 28, 7, 7, '#356b3c');
+    ell(18, 18, 6, 6, '#5aa05e');
+    px(17, 20, 2, 16, '#2f5a34');
+    px(12, 24, 2, 10, '#2f5a34');
+    px(24, 22, 2, 12, '#2f5a34');
+  });
+}
+
+/** 궤짝 — 자물쇠가 달린 나무 상자 */
+function makeChestTexture(scene) {
+  return villageArt(scene, 'in-chest', 46, 38, ({ px, poly, ell }) => {
+    ell(23, 34, 19, 3, 'rgba(0,0,0,0.20)');
+    poly([[4, 15], [40, 11], [40, 30], [4, 34]], '#8a5a32');
+    poly([[4, 15], [22, 11], [40, 11], [22, 17]], '#a97440');
+    px(4, 21, 36, 2, '#5e3d22');
+    px(4, 27, 36, 2, '#5e3d22');
+    px(19, 18, 7, 9, '#d8b25e');
+    px(21, 21, 3, 4, '#8a6a2a');
+  });
+}
+
+/** 촛대·등잔 — 따뜻한 불빛이 있는 등대 */
+function makeLampTexture(scene) {
+  return villageArt(scene, 'in-lamp', 32, 74, ({ px, poly, ell }) => {
+    ell(16, 71, 11, 3, 'rgba(0,0,0,0.20)');
+    px(8, 67, 16, 4, '#4a2f18');
+    px(14, 28, 4, 40, '#5e3d22');
+    px(15, 28, 1, 40, '#8a5a32');
+    poly([[5, 18], [27, 13], [23, 29], [9, 32]], '#e8c86a');
+    px(7, 18, 18, 2, '#f6e3a0');
+    px(11, 26, 10, 3, '#c9a24a');
+  });
+}
+
+/** 양탄자 — 바닥에 까는 둥근 깔개 */
+function makeRugTexture(scene) {
+  return villageArt(scene, 'in-rug', 176, 94, ({ px, poly, ell }) => {
+    ell(88, 48, 86, 44, '#6e2f2f');
+    ell(88, 48, 76, 37, '#a9544c');
+    ell(88, 48, 54, 25, '#c68b62');
+    ell(88, 48, 32, 14, '#8a4a40');
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      px(88 + Math.cos(a) * 66 - 2, 48 + Math.sin(a) * 31 - 1, 4, 2, '#e8c98a');
+    }
+    px(20, 46, 6, 2, '#e8c98a');
+    px(150, 46, 6, 2, '#e8c98a');
+  });
+}
+
+/** 현관 발판 — 문 앞에 까는 작은 깔개 */
+function makeMatTexture(scene) {
+  return villageArt(scene, 'in-mat', 56, 30, ({ px, poly }) => {
+    poly([[5, 8], [49, 4], [53, 21], [9, 25]], '#8a6a3a');
+    poly([[8, 10], [46, 7], [49, 19], [11, 22]], '#c0a06a');
+    for (let i = 0; i < 7; i++) px(12 + i * 5, 9 + (i % 2), 3, 1, '#8a6a3a');
+    for (let i = 0; i < 7; i++) px(12 + i * 5, 17, 3, 1, '#8a6a3a');
+  });
+}
+
+/** 바닥에 쌓아 둔 책 */
+function makeBooksTexture(scene) {
+  return villageArt(scene, 'in-books', 38, 28, ({ px, poly }) => {
+    poly([[4, 12], [30, 8], [32, 19], [6, 23]], '#3f5d8a');
+    px(6, 14, 24, 2, '#5f80ae');
+    poly([[7, 5], [33, 2], [34, 12], [8, 15]], '#8a3a3a');
+    px(9, 7, 22, 2, '#a9544c');
+    poly([[6, 18], [28, 16], [29, 24], [7, 26]], '#3f6b47');
+  });
+}
+
+/** 지구의 — 도서관 소품 */
+function makeGlobeTexture(scene) {
+  return villageArt(scene, 'in-globe', 40, 58, ({ px, poly, ell }) => {
+    ell(20, 55, 12, 3, 'rgba(0,0,0,0.20)');
+    px(18, 40, 4, 12, '#6b4526');
+    poly([[8, 38], [32, 36], [31, 41], [9, 43]], '#8a5a32');
+    ell(20, 24, 13, 13, '#3f6f8a');
+    ell(15, 20, 5, 4, '#5f9a62');
+    ell(24, 27, 4, 3, '#5f9a62');
+    ell(22, 17, 3, 2, '#5f9a62');
+    px(20, 11, 1, 26, '#2c4f63');
+    px(7, 24, 26, 1, '#2c4f63');
+    px(18, 8, 4, 4, '#c9a24a');
+  });
+}
+
+/** 자루 — 곡물 자루 */
+function makeSackTexture(scene) {
+  return villageArt(scene, 'in-sack', 34, 40, ({ px, poly, ell }) => {
+    ell(17, 37, 13, 3, 'rgba(0,0,0,0.20)');
+    poly([[5, 12], [28, 10], [29, 34], [4, 36]], '#cfc0a0');
+    poly([[5, 22], [28, 20], [29, 34], [4, 36]], '#b8a884');
+    px(6, 14, 22, 2, '#a89a7c');
+    px(14, 6, 6, 7, '#b8a884');
+    px(15, 4, 4, 3, '#8f8166');
+  });
+}
+
+/** 사다리 — 책장에 기대는 나무 사다리 */
+function makeLadderTexture(scene) {
+  return villageArt(scene, 'in-ladder', 36, 104, ({ px }) => {
+    px(5, 4, 4, 96, '#8a5a32');
+    px(26, 2, 4, 96, '#8a5a32');
+    px(5, 4, 2, 96, '#a97440');
+    px(26, 2, 2, 96, '#a97440');
+    for (let y = 14; y < 96; y += 13) px(5, y, 26, 3, '#a97440');
+  });
+}
+

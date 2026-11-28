@@ -259,6 +259,9 @@ const REGIONS = {
         { look: 'v-tower', x: 49.3, y: 19.6, s: 1.1 },
         { look: 'v-tower', x: 24.6, y: 11.6, s: 1.05 },
         { look: 'v-tower', x: 37.4, y: 11.6, s: 1.05 },
+        /* 2026-11-28 — 건물 문 앞 발판(들어가는 자리 표시) */
+        { look: 'in-mat', x: 23.5, y: 28.5, s: 0.95, flat: true },
+        { look: 'in-mat', x: 36.5, y: 25.5, s: 0.95, flat: true },
         /* 강 · 다리 */
         { look: 'v-bridge-long', x: 40.9, y: 50.4, s: 0.95, flat: true, z: -4 },
         /* 길가 화초 · 덤불 */
@@ -318,7 +321,10 @@ const REGIONS = {
     // 쓰러졌을 때 안전하게 돌아오는 자리 (분수 광장 남쪽)
     safe: { x: 31, y: 31.7 },
     portals: [
-      { id: 'village-north', to: 'plains', label: '바람의 평원', x: 31.0, y: 12.2, r: 2.0, arrive: { x: 7.4, y: 19.5 } }
+      { id: 'village-north', to: 'plains', label: '바람의 평원', x: 31.0, y: 12.2, r: 2.0, arrive: { x: 7.4, y: 19.5 } },
+      /* 2026-11-28 — 작은 건물 문 앞 → 실내. 문 앞 발판에서 묻고, 들어가면 방 안으로. */
+      { id: 'village-house', to: 'village_house', label: '민가', ask: '들어가시겠습니까?', action: '들어가기', x: 23.5, y: 28.5, r: 1.0, arrive: { x: 9.8, y: 7.8 } },
+      { id: 'village-inn', to: 'village_inn', label: '여관', ask: '들어가시겠습니까?', action: '들어가기', x: 36.5, y: 25.5, r: 1.0, arrive: { x: 11.4, y: 8.4 } }
     ]
   },
 
@@ -444,7 +450,7 @@ const REGIONS = {
         { look: 'v-pillar-banner', x: 49.4, y: 32.6, s: 1.8 },
         { look: 'v-pillar-banner', x: 38.6, y: 43.4, s: 1.8 },
         { look: 'v-pillar-banner', x: 49.4, y: 43.4, s: 1.8 },
-        { look: 'hd_lantern_b', x: 44.0, y: 30.6, s: 1.0, post: 34 },
+        { look: 'hd_lantern_b', x: 42.4, y: 30.6, s: 1.0, post: 34 },
         { look: 'hd_lantern_b', x: 44.0, y: 45.4, s: 1.0, post: 34 },
         { look: 'hd_lantern_a', x: 36.6, y: 38.0, s: 1.0, post: 34 },
         { look: 'hd_lantern_a', x: 51.4, y: 38.0, s: 1.0, post: 34 },
@@ -574,7 +580,10 @@ const REGIONS = {
         { look: 'hd_lantern_b', x: 5.6, y: 38.4, s: 1.0, post: 34 },
         { look: 'hd_lantern_b', x: 82.4, y: 38.4, s: 1.0, post: 34 },
         { look: 'hd_signpost', x: 5.8, y: 41.8, s: 1.15 },
-        { look: 'hd_signpost', x: 82.2, y: 41.8, s: 1.15 }
+        { look: 'hd_signpost', x: 82.2, y: 41.8, s: 1.15 },
+        /* 2026-11-28 — 도서관·상점 문 앞 발판(들어가는 자리 표시) */
+        { look: 'in-mat', x: 46.5, y: 29.5, s: 0.95, flat: true },
+        { look: 'in-mat', x: 28.5, y: 48.5, s: 0.95, flat: true }
       ],
       trees: {
         border: true,
@@ -602,7 +611,273 @@ const REGIONS = {
     safe: { x: 44, y: 41 },
     portals: [
       { id: 'academy-west', to: 'plains', label: '바람의 평원', x: 2.0, y: 40.0, r: 1.6, arrive: { x: 38.8, y: 12.5 } },
-      { id: 'academy-east', to: 'forest', label: '비밀의 숲', x: 86.0, y: 40.0, r: 1.6, arrive: { x: 5.4, y: 20.0 } }
+      { id: 'academy-east', to: 'forest', label: '비밀의 숲', x: 86.0, y: 40.0, r: 1.6, arrive: { x: 5.4, y: 20.0 } },
+      /* 2026-11-28 — 도서관·상점 문 앞 → 실내 */
+      { id: 'academy-library', to: 'academy_library', label: '도서관', ask: '들어가시겠습니까?', action: '들어가기', x: 46.5, y: 29.5, r: 1.0, arrive: { x: 13.0, y: 9.6 } },
+      { id: 'academy-shop', to: 'academy_shop', label: '상점', ask: '들어가시겠습니까?', action: '들어가기', x: 28.5, y: 48.5, r: 1.0, arrive: { x: 9.8, y: 7.6 } }
+    ]
+  },
+
+  /* ── 2026-11-28 — 작은 건물 안(실내) 네 곳 ──
+   * 초보자의 마을 민가·여관, 제국 아카데미 도서관·상점의 문 앞에서 '들어가기'를 고르면
+   * 들어가는 아담한 방입니다(14×12 ~ 18×14). 몬스터가 없는 안전 구역이고, 현관 발판에서
+   * 다시 문 앞으로 나옵니다.
+   *   world.indoor   벽 그림 높이·앞벽 높이·분위기("house"·"inn"·"library"·"shop")
+   *   world.stones   현관 돌바닥 자리
+   *   world.blockers 가구 막힘 (가구 그림은 props)
+   *   world.trees    border:false — 방 안에는 나무를 심지 않습니다
+   * 바닥은 textures.js의 bakeIndoorGround가 나무 마루로 굽습니다.
+   */
+  village_house: {
+    key: 'village_house',
+    sceneKey: 'region-village-house',
+    name: '민가',
+    label: '마을 민가',
+    stage: 1,
+    world: {
+      seed: 20261301,
+      w: 14,
+      h: 12,
+      indoor: { wallH: 122, frontH: 24, style: 'house' },
+      palette: {
+        wood: [150, 106, 68], woodL: [170, 124, 82], woodD: [126, 88, 54],
+        seam: [86, 58, 34], grain: [112, 78, 46],
+        stoneA: [154, 148, 136], stoneB: [143, 137, 125], stoneRim: [116, 110, 100], grout: [99, 93, 85]
+      },
+      mini: { 0: '#8a6238', 1: '#7a5430', 2: '#9a9384', 3: '#2b5a80', 4: '#4a3524', 5: '#16280f', 6: '#4a4a44', 7: '#a09a8a' },
+      trees: { border: false, clusters: [] },
+      stones: [{ x: 11.6, y: 10.3, r: 1.7 }],
+      blockers: [
+        { x: 1, y: 2, w: 2, h: 3 },     // 침대
+        { x: 6, y: 1, w: 2, h: 1 },     // 책장
+        { x: 1, y: 7, w: 1, h: 1 },     // 벽난로
+        { x: 5, y: 6, w: 2, h: 1 },     // 탁자
+        { x: 4, y: 6, w: 1, h: 1 },     // 의자
+        { x: 7, y: 6, w: 1, h: 1 },     // 의자
+        { x: 10, y: 2, w: 1, h: 1 },    // 상자
+        { x: 9, y: 3, w: 1, h: 1 },     // 궤짝
+        { x: 3, y: 9, w: 1, h: 1 },     // 화분
+        { x: 11, y: 6, w: 1, h: 1 }     // 등잔
+      ],
+      props: [
+        { look: 'in-rug', x: 7.6, y: 8.6, s: 0.92, flat: true },
+        { look: 'in-mat', x: 11.6, y: 10.3, s: 1.0, flat: true },
+        { look: 'in-bed', x: 2.0, y: 5.2, s: 0.98 },
+        { look: 'in-shelf', x: 6.9, y: 2.2, s: 0.9 },
+        { look: 'in-fireplace', x: 1.5, y: 8.2, s: 0.95 },
+        { look: 'in-desk', x: 6.0, y: 7.2, s: 0.95 },
+        { look: 'in-chair', x: 4.6, y: 7.2, s: 0.9, flip: true },
+        { look: 'in-chair', x: 7.6, y: 7.2, s: 0.9 },
+        { look: 'in-crate', x: 10.5, y: 3.1, s: 0.95 },
+        { look: 'in-chest', x: 9.5, y: 4.1, s: 0.95 },
+        { look: 'in-plant', x: 3.5, y: 10.1, s: 0.95 },
+        { look: 'in-lamp', x: 11.5, y: 7.1, s: 1.0 },
+        { look: 'in-books', x: 4.2, y: 5.6, s: 0.9 },
+        { look: 'fx-glow', glow: true, x: 1.9, y: 7.4, s: 1.1, alpha: 0.24, color: 0xffa85c },
+        { look: 'fx-glow', glow: true, x: 11.5, y: 5.6, s: 0.8, alpha: 0.18, color: 0xffc46a }
+      ]
+    },
+    spawn: [[9.8, 7.8], [8.8, 8.6], [10.6, 7.2], [9.2, 9.0]],
+    safe: { x: 9.8, y: 7.8 },
+    portals: [
+      { id: 'house-exit', to: 'village', label: '초보자의 마을', ask: '밖으로 나가시겠습니까?', action: '나가기', x: 11.6, y: 10.3, r: 0.8, arrive: { x: 22.0, y: 30.8 } }
+    ]
+  },
+
+  village_inn: {
+    key: 'village_inn',
+    sceneKey: 'region-village-inn',
+    name: '여관',
+    label: '마을 여관',
+    stage: 1,
+    world: {
+      seed: 20261302,
+      w: 16,
+      h: 13,
+      indoor: { wallH: 128, frontH: 24, style: 'inn' },
+      palette: {
+        wood: [146, 100, 62], woodL: [166, 118, 76], woodD: [122, 84, 50],
+        seam: [82, 54, 32], grain: [108, 74, 44],
+        stoneA: [150, 144, 132], stoneB: [139, 133, 121], stoneRim: [112, 106, 96], grout: [96, 90, 82]
+      },
+      mini: { 0: '#8a6238', 1: '#7a5430', 2: '#9a9384', 3: '#2b5a80', 4: '#4a3524', 5: '#16280f', 6: '#4a4a44', 7: '#a09a8a' },
+      trees: { border: false, clusters: [] },
+      stones: [{ x: 13.6, y: 11.3, r: 1.8 }],
+      blockers: [
+        { x: 9, y: 2, w: 4, h: 1 },     // 카운터
+        { x: 13, y: 2, w: 2, h: 1 },    // 책장
+        { x: 4, y: 3, w: 2, h: 1 },     // 탁자 1
+        { x: 3, y: 3, w: 1, h: 1 },
+        { x: 6, y: 3, w: 1, h: 1 },
+        { x: 3, y: 6, w: 2, h: 1 },     // 탁자 2
+        { x: 2, y: 6, w: 1, h: 1 },
+        { x: 5, y: 6, w: 1, h: 1 },
+        { x: 7, y: 7, w: 2, h: 1 },     // 탁자 3
+        { x: 6, y: 7, w: 1, h: 1 },
+        { x: 9, y: 7, w: 1, h: 1 },
+        { x: 14, y: 6, w: 1, h: 1 },    // 통
+        { x: 14, y: 7, w: 1, h: 1 },
+        { x: 14, y: 8, w: 1, h: 1 },
+        { x: 1, y: 9, w: 1, h: 1 },     // 벽난로
+        { x: 12, y: 9, w: 1, h: 1 },    // 상자
+        { x: 15, y: 4, w: 1, h: 1 }     // 등잔
+      ],
+      props: [
+        { look: 'in-rug', x: 11.8, y: 8.6, s: 0.95, flat: true },
+        { look: 'in-mat', x: 13.6, y: 11.3, s: 1.0, flat: true },
+        { look: 'in-counter', x: 11.0, y: 3.2, s: 0.98 },
+        { look: 'in-shelf', x: 13.9, y: 3.1, s: 0.92 },
+        { look: 'in-desk', x: 5.0, y: 4.2, s: 0.92 },
+        { look: 'in-stool', x: 3.5, y: 4.1, s: 0.9 },
+        { look: 'in-stool', x: 6.5, y: 4.1, s: 0.9, flip: true },
+        { look: 'in-desk', x: 4.0, y: 7.2, s: 0.92 },
+        { look: 'in-stool', x: 2.5, y: 7.1, s: 0.9 },
+        { look: 'in-stool', x: 5.5, y: 7.1, s: 0.9, flip: true },
+        { look: 'in-desk', x: 8.0, y: 8.2, s: 0.92 },
+        { look: 'in-stool', x: 6.5, y: 8.1, s: 0.9 },
+        { look: 'in-stool', x: 9.5, y: 8.1, s: 0.9, flip: true },
+        { look: 'in-barrel', x: 14.5, y: 6.1, s: 1.0 },
+        { look: 'in-barrel', x: 14.5, y: 7.1, s: 1.0 },
+        { look: 'in-barrel', x: 14.5, y: 8.1, s: 1.0 },
+        { look: 'in-fireplace', x: 1.5, y: 10.2, s: 0.95 },
+        { look: 'in-crate', x: 12.5, y: 10.1, s: 0.95 },
+        { look: 'in-lamp', x: 15.5, y: 5.1, s: 1.0 },
+        { look: 'in-sack', x: 7.2, y: 4.6, s: 0.95 },
+        { look: 'in-books', x: 10.2, y: 6.4, s: 0.85 },
+        { look: 'fx-glow', glow: true, x: 1.9, y: 9.4, s: 1.05, alpha: 0.22, color: 0xffa85c },
+        { look: 'fx-glow', glow: true, x: 15.5, y: 3.7, s: 0.8, alpha: 0.18, color: 0xffc46a }
+      ]
+    },
+    spawn: [[11.4, 8.4], [10.2, 9.2], [12.2, 8.0], [9.6, 10.0]],
+    safe: { x: 11.4, y: 8.4 },
+    portals: [
+      { id: 'inn-exit', to: 'village', label: '초보자의 마을', ask: '밖으로 나가시겠습니까?', action: '나가기', x: 13.6, y: 11.3, r: 0.8, arrive: { x: 36.5, y: 27.9 } }
+    ]
+  },
+
+  academy_library: {
+    key: 'academy_library',
+    sceneKey: 'region-academy-library',
+    name: '도서관 서재',
+    label: '도서관 서재',
+    stage: 3,
+    world: {
+      seed: 20261303,
+      w: 18,
+      h: 14,
+      indoor: { wallH: 136, frontH: 26, style: 'library' },
+      palette: {
+        wood: [128, 88, 54], woodL: [148, 104, 66], woodD: [104, 70, 42],
+        seam: [70, 46, 28], grain: [92, 62, 36],
+        stoneA: [148, 142, 130], stoneB: [137, 131, 119], stoneRim: [110, 104, 94], grout: [94, 88, 80]
+      },
+      mini: { 0: '#7a5230', 1: '#6b4526', 2: '#9a9384', 3: '#2b5a80', 4: '#3a2a1c', 5: '#16280f', 6: '#4a4a44', 7: '#a09a8a' },
+      trees: { border: false, clusters: [] },
+      stones: [{ x: 15.6, y: 12.3, r: 1.9 }],
+      blockers: [
+        { x: 1, y: 2, w: 1, h: 3 },     // 책장(왼벽)
+        { x: 1, y: 6, w: 1, h: 3 },
+        { x: 5, y: 1, w: 2, h: 1 },     // 책장(뒷벽)
+        { x: 9, y: 1, w: 2, h: 1 },
+        { x: 13, y: 1, w: 2, h: 1 },
+        { x: 6, y: 6, w: 2, h: 1 },     // 열람탁자 1
+        { x: 5, y: 6, w: 1, h: 1 },
+        { x: 8, y: 6, w: 1, h: 1 },
+        { x: 10, y: 8, w: 2, h: 1 },    // 열람탁자 2
+        { x: 9, y: 8, w: 1, h: 1 },
+        { x: 12, y: 8, w: 1, h: 1 },
+        { x: 3, y: 2, w: 1, h: 1 },     // 사다리
+        { x: 3, y: 11, w: 1, h: 1 },    // 지구의
+        { x: 16, y: 6, w: 1, h: 1 },    // 등잔
+        { x: 4, y: 12, w: 1, h: 1 },    // 화분
+        { x: 15, y: 9, w: 1, h: 1 }     // 궤짝
+      ],
+      props: [
+        { look: 'in-rug', x: 9.0, y: 10.6, s: 1.0, flat: true },
+        { look: 'in-mat', x: 15.6, y: 12.3, s: 1.0, flat: true },
+        { look: 'in-shelf', x: 1.7, y: 3.0, s: 1.0 },
+        { look: 'in-shelf', x: 1.7, y: 9.0, s: 1.0 },
+        { look: 'in-shelf', x: 6.0, y: 2.2, s: 1.0 },
+        { look: 'in-shelf', x: 10.0, y: 2.2, s: 1.0 },
+        { look: 'in-shelf', x: 14.0, y: 2.2, s: 1.0 },
+        { look: 'in-desk', x: 7.0, y: 7.2, s: 0.95 },
+        { look: 'in-chair', x: 5.6, y: 7.2, s: 0.9, flip: true },
+        { look: 'in-chair', x: 8.6, y: 7.2, s: 0.9 },
+        { look: 'in-desk', x: 11.0, y: 9.2, s: 0.95 },
+        { look: 'in-chair', x: 9.6, y: 9.2, s: 0.9, flip: true },
+        { look: 'in-chair', x: 12.6, y: 9.2, s: 0.9 },
+        { look: 'in-ladder', x: 3.2, y: 3.4, s: 0.95 },
+        { look: 'in-globe', x: 3.5, y: 12.1, s: 1.0 },
+        { look: 'in-lamp', x: 16.5, y: 7.1, s: 1.05 },
+        { look: 'in-plant', x: 4.4, y: 13.1, s: 0.9 },
+        { look: 'in-chest', x: 15.5, y: 10.1, s: 0.95 },
+        { look: 'in-books', x: 12.4, y: 5.4, s: 0.9 },
+        { look: 'in-books', x: 4.6, y: 7.8, s: 0.85 },
+        { look: 'fx-glow', glow: true, x: 16.5, y: 5.6, s: 0.9, alpha: 0.2, color: 0xffc46a }
+      ]
+    },
+    spawn: [[13.0, 9.6], [12.0, 10.4], [14.0, 9.2], [13.6, 11.0]],
+    safe: { x: 13.0, y: 9.6 },
+    portals: [
+      { id: 'library-exit', to: 'academy', label: '제국 아카데미', ask: '밖으로 나가시겠습니까?', action: '나가기', x: 15.6, y: 12.3, r: 0.8, arrive: { x: 44.5, y: 31.8 } }
+    ]
+  },
+
+  academy_shop: {
+    key: 'academy_shop',
+    sceneKey: 'region-academy-shop',
+    name: '아카데미 상점',
+    label: '아카데미 상점',
+    stage: 3,
+    world: {
+      seed: 20261304,
+      w: 15,
+      h: 12,
+      indoor: { wallH: 120, frontH: 22, style: 'shop' },
+      palette: {
+        wood: [144, 100, 62], woodL: [164, 118, 76], woodD: [120, 82, 50],
+        seam: [80, 52, 30], grain: [106, 72, 42],
+        stoneA: [152, 146, 134], stoneB: [141, 135, 123], stoneRim: [113, 107, 97], grout: [97, 91, 83]
+      },
+      mini: { 0: '#865f36', 1: '#75502e', 2: '#9a9384', 3: '#2b5a80', 4: '#463222', 5: '#16280f', 6: '#4a4a44', 7: '#a09a8a' },
+      trees: { border: false, clusters: [] },
+      stones: [{ x: 12.6, y: 10.3, r: 1.7 }],
+      blockers: [
+        { x: 8, y: 2, w: 3, h: 1 },     // 카운터
+        { x: 2, y: 1, w: 2, h: 1 },     // 선반
+        { x: 12, y: 1, w: 2, h: 1 },
+        { x: 1, y: 5, w: 1, h: 1 },     // 상자
+        { x: 1, y: 6, w: 1, h: 1 },
+        { x: 14, y: 5, w: 1, h: 1 },
+        { x: 3, y: 8, w: 1, h: 1 },     // 자루
+        { x: 6, y: 6, w: 2, h: 1 },     // 탁자
+        { x: 5, y: 6, w: 1, h: 1 },
+        { x: 13, y: 8, w: 1, h: 1 },    // 등잔
+        { x: 4, y: 3, w: 1, h: 1 }      // 통
+      ],
+      props: [
+        { look: 'in-rug', x: 8.5, y: 9.0, s: 0.9, flat: true },
+        { look: 'in-mat', x: 12.6, y: 10.3, s: 1.0, flat: true },
+        { look: 'in-counter', x: 9.0, y: 3.2, s: 0.95 },
+        { look: 'in-shelf', x: 2.9, y: 2.2, s: 0.95 },
+        { look: 'in-shelf', x: 12.9, y: 2.2, s: 0.95 },
+        { look: 'in-crate', x: 1.5, y: 6.1, s: 0.95 },
+        { look: 'in-crate', x: 1.5, y: 7.1, s: 0.95 },
+        { look: 'in-crate', x: 14.5, y: 6.1, s: 0.95 },
+        { look: 'in-sack', x: 3.5, y: 9.1, s: 0.95 },
+        { look: 'in-desk', x: 7.0, y: 7.2, s: 0.92 },
+        { look: 'in-chair', x: 5.6, y: 7.2, s: 0.9, flip: true },
+        { look: 'in-lamp', x: 13.5, y: 9.1, s: 1.0 },
+        { look: 'in-barrel', x: 4.5, y: 4.1, s: 1.0 },
+        { look: 'in-books', x: 10.4, y: 6.6, s: 0.85 },
+        { look: 'in-chest', x: 6.4, y: 10.2, s: 0.9 },
+        { look: 'fx-glow', glow: true, x: 13.5, y: 7.7, s: 0.85, alpha: 0.18, color: 0xffc46a }
+      ]
+    },
+    spawn: [[9.8, 7.6], [8.8, 8.4], [10.6, 7.0], [9.0, 8.8]],
+    safe: { x: 9.8, y: 7.6 },
+    portals: [
+      { id: 'shop-exit', to: 'academy', label: '제국 아카데미', ask: '밖으로 나가시겠습니까?', action: '나가기', x: 12.6, y: 10.3, r: 0.8, arrive: { x: 27.0, y: 50.8 } }
     ]
   },
 

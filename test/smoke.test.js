@@ -250,14 +250,14 @@ async function newCharacter(acc, name, gender) {
     `, {}));
     assert.strictEqual(plain.npcSpawn, false, '기본값은 NPC를 세우지 않아야 합니다');
     assert.strictEqual(plain.relicSpawn, false, '기본값은 유물도 세우지 않아야 합니다');
-    assert.deepStrictEqual(plain.npcs, plain.maps.map(() => 0), '여덟 지역 NPC 0명');
-    assert.deepStrictEqual(plain.relics, plain.maps.map(() => 0), '여덟 지역 유물 0개');
+    assert.deepStrictEqual(plain.npcs, plain.maps.map(() => 0), '모든 지역 NPC 0명');
+    assert.deepStrictEqual(plain.relics, plain.maps.map(() => 0), '모든 지역 유물 0개');
     assert.strictEqual(plain.chief, null, '빼 둔 NPC는 npcOf에서도 null');
     assert.strictEqual(plain.mural, null, '빼 둔 유물은 relicOf에서도 null');
     assert.deepStrictEqual(plain.marks, {}, '맵에 NPC가 없으면 퀘스트 표시도 없음');
     assert.strictEqual(plain.archiveNpcs, 8, '보관된 NPC 정의 8명(config.js 안에 그대로)');
     assert.strictEqual(plain.archiveRelics, 2, '보관된 유물 정의 2개');
-    ok('배포 기본값 — NPC 0명 · 유물 0개(여덟 지역)',
+    ok('배포 기본값 — NPC 0명 · 유물 0개(바깥 여덟 + 실내 네 지역)',
       '보관 정의 ' + plain.archiveNpcs + '명 · ' + plain.archiveRelics + '개는 config.js에 그대로 · BACKUP-NPCS-AND-STORY.md');
 
     // 기본 환경 서버(검증용 스위치 없음) — 말 걸기·조사·퀘스트가 거절되는지
@@ -671,7 +671,17 @@ async function newCharacter(acc, name, gender) {
       assert.strictEqual(b3.result, 'fallen');
       assert.strictEqual(t3[t3.length - 1].type, 'end');
       assert.strictEqual(t3[t3.length - 1].result, 'fallen');
-      ok('전투 엔진 규칙', '게이지·데미지 범위·쓰러짐 판정');
+
+      /* 2026-11-28 — 도망가기는 HP를 깎지 않습니다 (판정은 '직전 HP 그대로').
+       * 이전에는 '최대 HP의 절반보다 많아야 한다'로 확인해, 몬스터에게 이미 맞은 뒤에는
+       * 정상 동작인데도 검증이 깨졌습니다. */
+      const b4 = battleEngine.createBattle({ cloudId: 'x', monsterName: '테스트', hp: 30, maxHp: 60, now: 0, rng: () => 0 });
+      advance(b4, 0, BATTLE.playerGaugeMs + 100);   // 내 게이지만 채웁니다(몬스터 게이지는 아직)
+      const hpBefore = b4.hp;
+      const fleeEv = battleEngine.act(b4, 'flee', BATTLE.playerGaugeMs + 200);
+      assert.strictEqual(fleeEv.events[0].result, 'flee');
+      assert.strictEqual(b4.hp, hpBefore, '도망가기는 HP 패널티가 없습니다');
+      ok('전투 엔진 규칙', '게이지·데미지 범위·쓰러짐 판정 · 도망가기 HP 그대로');
     }
 
     /* ============================================================
@@ -796,13 +806,15 @@ async function newCharacter(acc, name, gender) {
     assert.ok(consumed.playerGauge < 0.3, '마법을 쓰면 게이지가 0으로 돌아가야 합니다');
     ok('마법 자리(안내 + 턴 소비)', magic.text);
 
-    await waitFor(c3, 'battle:state', (s) => s.ready === true, 6000);
+    /* 2026-11-28 — 도망가기 직전의 HP를 잡아 '도망가기가 HP를 깎지 않았는지' 확인합니다.
+     * (전투 중 몬스터에게 맞아 HP가 절반 아래일 수 있어, 절반 기준 비교는 검증이 틀렸습니다) */
+    const preFlee = await waitFor(c3, 'battle:state', (s) => s.ready === true, 6000);
     const fleeP = once(c3, 'battle:ended', 5000);
     c3.emit('battle:action', { action: 'flee' });
     const fled = await fleeP;
     assert.strictEqual(fled.result, 'flee');
-    assert.ok(fled.hp >= 1 && fled.hp <= startedB.state.maxHp && fled.hp > startedB.state.maxHp / 2,
-      '도망가기는 HP 페널티가 없어야 합니다: ' + fled.hp);
+    assert.ok(fled.hp >= 1 && fled.hp <= startedB.state.maxHp, '도망가기 HP 범위: ' + fled.hp);
+    assert.ok(fled.hp >= preFlee.hp - 0.5, '도망가기는 HP 페널티가 없어야 합니다: ' + fled.hp + ' / 직전 ' + preFlee.hp);
     ok('도망가기 복귀', 'result=flee · HP ' + fled.hp + '/' + fled.maxHp);
 
     const coolP = waitFor(c3, 'battle:error', (d) => d.reason === 'cooldown', 3000);
@@ -1943,13 +1955,13 @@ async function newCharacter(acc, name, gender) {
 
       /* ── 설정: 지역 4곳 · 성문 연결 · 장면 4개(2번은 삭제) ── */
       {
-        assert.deepStrictEqual(Object.keys(R7), ['village', 'plains', 'academy', 'forest', 'swamp', 'canyon', 'frost_peak', 'frozen_ruins'],
-          'Step 9 — 2막 지역 네 곳이 이어졌습니다');
+        assert.deepStrictEqual(Object.keys(R7), ['village', 'plains', 'academy', 'village_house', 'village_inn', 'academy_library', 'academy_shop', 'forest', 'swamp', 'canyon', 'frost_peak', 'frozen_ruins'],
+          'Step 9 — 2막 지역 네 곳이 이어졌습니다 (+ 2026-11-28 실내 네 곳)');
         assert.strictEqual(R7.academy.name, '제국 아카데미');
         assert.strictEqual(R7.forest.name, '비밀의 숲');
-        assert.deepStrictEqual(R7.village.portals.map((p) => p.to), ['plains']);
+        assert.deepStrictEqual(R7.village.portals.map((p) => p.to), ['plains', 'village_house', 'village_inn']);
         assert.deepStrictEqual(R7.plains.portals.map((p) => p.to), ['village', 'academy']);
-        assert.deepStrictEqual(R7.academy.portals.map((p) => p.to), ['plains', 'forest']);
+        assert.deepStrictEqual(R7.academy.portals.map((p) => p.to), ['plains', 'forest', 'academy_library', 'academy_shop']);
         assert.deepStrictEqual(R7.forest.portals.map((p) => p.to), ['academy', 'swamp'], 'Step 9 — 숲 동쪽 성문 → 그림자 늪지');
         assert.deepStrictEqual(STORY_ORDER, ['s1', 's2', 's3', 's4']);
         assert.deepStrictEqual(STORY_ORDER.map((id) => STORY[id].num), [1, 3, 4, 5], '장면 2(늙은 기사)는 삭제');
@@ -2379,7 +2391,7 @@ async function newCharacter(acc, name, gender) {
 
         /* ── 설정: 지역 4곳 · 동선 · 권장 레벨 · 1막은 그대로 ── */
         {
-          assert.deepStrictEqual(IDS9, ['village', 'plains', 'academy', 'forest', ...NEW9]);
+          assert.deepStrictEqual(IDS9, ['village', 'plains', 'academy', 'village_house', 'village_inn', 'academy_library', 'academy_shop', 'forest', ...NEW9]);
           assert.deepStrictEqual(NEW9.map((k) => R9[k].name),
             ['그림자 늪지', '용굴 협곡', '서리 봉우리', '얼어붙은 고대 유적']);
           assert.deepStrictEqual(ROUTE9, ['village', 'plains', 'academy', 'forest', ...NEW9]);
@@ -2391,7 +2403,8 @@ async function newCharacter(acc, name, gender) {
           assert.deepStrictEqual(NEW9.map((k) => R9[k].recommend),
             [[4, 6], [6, 9], [8, 11], [10, 13]], '지역마다 권장 레벨');
           assert.deepStrictEqual(ORDER9, ['s1', 's2', 's3', 's4'], '1막 장면 4개는 그대로');
-          assert.deepStrictEqual(Object.keys(R9.village.portals), ['0']);
+          assert.strictEqual(R9.village.portals.length, 3, '마을 — 성문 하나 + 건물 문 둘');
+          assert.strictEqual(R9.village.portals[0].to, 'plains');
           ok('Step 9 설정 — 지역 4곳 · 성문 동선 · 권장 레벨',
             NEW9.map((k) => R9[k].name + ' Lv.' + R9[k].recommend.join('~')).join(' · '));
         }
@@ -2898,7 +2911,7 @@ async function newCharacter(acc, name, gender) {
         /* ── 설정: 크기·광장·성벽·성문·포탈 ── */
         {
           assert.deepStrictEqual([R10.world.w, R10.world.h], [62, 56], '마을 62×56 (2026-11-28 — 아담한 시작 마을로 축소)');
-          assert.strictEqual(R10.portals.length, 1, '성문 포탈은 하나(북문)');
+          assert.strictEqual(R10.portals.length, 3, '성문 하나 + 건물 문 둘(민가·여관)');
           assert.strictEqual(R10.portals[0].to, 'plains');
           assert.deepStrictEqual(R10.world.plaza, { x: 31, y: 27.6, r: 6.2 }, '가운데 분수 광장');
           assert.strictEqual(R10.world.plazaCross, false, '광장 십자길은 그리지 않음');
@@ -2909,7 +2922,7 @@ async function newCharacter(acc, name, gender) {
           assert.strictEqual(R10.world.walls.length, 1, '성벽 한 줄');
           assert.strictEqual(R10.world.wallGaps.length, 2, '성문 둘(북문·남문)');
           assert.deepStrictEqual(R10.world.blockers, [{ x: 30, y: 26, w: 3, h: 3 }], '분수대 자리');
-          assert.deepStrictEqual(R10.portals.map((p) => p.to), ['plains']);
+          assert.deepStrictEqual(R10.portals.map((p) => p.to), ['plains', 'village_house', 'village_inn']);
           assert.deepStrictEqual(R10.world.gates.map((g) => g.label), ['바람의 평원 →', '남문 · 강가']);
           ok('2026-11-28 설정 — 62×56 아담한 성곽 마을 · 분수 광장 · 남북 성문',
             '성벽 + 성문 2 · 별 광장 · 밭 4블록 · 강 · 다리');
@@ -3027,7 +3040,7 @@ async function newCharacter(acc, name, gender) {
           const main10 = require('fs').readFileSync(path.join(__dirname, '..', 'public', 'main.js'), 'utf8');
           assert.ok(main10.includes('buildWalls') && main10.includes('makeWallTexture'), '성벽을 화면에 세움');
           assert.ok(main10.includes('makePropTexture'), 'props가 새 그림을 씀');
-          const looks = new Set(['fence_long', 'tree_broad', 'tree_small',
+          const looks = new Set(['fence_long', 'tree_broad', 'tree_small', 'in-mat',
             'bush_a', 'bush_b', 'plant_a', 'plant_b', 'plant_c']);
           for (const p of R10.world.props) {
             assert.ok(/^v-/.test(p.look) || looks.has(p.look), '소품 그림 이름 ' + p.look);
@@ -3542,7 +3555,7 @@ async function newCharacter(acc, name, gender) {
           for (const s of A.spawn) assert.ok(world16.isWalkable(WA, s[0], s[1]), '스폰 (' + s[0] + ',' + s[1] + ')');
           assert.ok(world16.isWalkable(WA, A.safe.x, A.safe.y), '안전 지점');
           assert.strictEqual(WA.grid[38 * WA.W + 44], world16.TILE.BUILD, '분수대 자리는 막힘');
-          assert.deepStrictEqual(A.portals.map((p) => p.to), ['plains', 'forest'], '포탈 둘');
+          assert.deepStrictEqual(A.portals.map((p) => p.to), ['plains', 'forest', 'academy_library', 'academy_shop'], '성문 둘 + 건물 문 둘');
           const west = A.portals.find((p) => p.to === 'plains');
           const east = A.portals.find((p) => p.to === 'forest');
           const WPlains = world16.buildWorld(cfg16.REGIONS.plains);
@@ -3642,6 +3655,249 @@ async function newCharacter(acc, name, gender) {
       }
 
 
+
+    /* ============================================================
+     * 18. 2026-11-28 — 맵 전체 바닥 그림자 · 작은 건물 실내 맵 네 곳
+     *   (영무 님: "이제 맵 전체에 건물이나 요소 그림자 작업해주고
+     *    작은 건물같은거 안에 작게 맵 만들어줘")
+     * ============================================================ */
+    {
+      const cfg18 = require('../public/config.js');
+      const world18 = require('../public/world.js');
+      const fs18 = require('fs');
+      const main18 = fs18.readFileSync(path.join(__dirname, '..', 'public', 'main.js'), 'utf8');
+      const tex18 = fs18.readFileSync(path.join(__dirname, '..', 'public', 'textures.js'), 'utf8');
+
+      const ROOMS18 = ['village_house', 'village_inn', 'academy_library', 'academy_shop'];
+      const HOST18 = { village_house: 'village', village_inn: 'village', academy_library: 'academy', academy_shop: 'academy' };
+      // 건물 발자국(문은 발자국 아래 꼭짓점 바로 앞 — 건물 그림에 가리지 않는 자리)
+      const FOOT18 = { village_house: [20, 25, 4, 3], village_inn: [33, 22, 4, 3], academy_library: [42, 25, 5, 4], academy_shop: [25, 45, 4, 3] };
+      const worlds18 = {};
+      for (const id of ['village', 'academy', ...ROOMS18]) worlds18[id] = world18.buildWorld(cfg18.REGIONS[id]);
+
+      const reach18 = (world, region) => {
+        const start = [Math.floor(region.spawn[0][0]), Math.floor(region.spawn[0][1])];
+        const seen = new Set([start[1] * world.W + start[0]]);
+        const q = [start];
+        while (q.length) {
+          const [x, y] = q.shift();
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= world.W || ny >= world.H) continue;
+            const k = ny * world.W + nx;
+            if (seen.has(k)) continue;
+            if (!world18.isWalkable(world, nx + 0.5, ny + 0.5)) continue;
+            seen.add(k);
+            q.push([nx, ny]);
+          }
+        }
+        return (x, y) => seen.has(Math.floor(y) * world.W + Math.floor(x));
+      };
+
+      /* ── 설정 · 지도: 방 네 곳의 크기·가구·나무 없음·몬스터 0 ── */
+      {
+        for (const id of ROOMS18) {
+          const r = cfg18.REGIONS[id];
+          const w = worlds18[id];
+          assert.ok(r && r.world.indoor, id + ' 실내 지역이 있어야 합니다');
+          assert.ok(r.world.w >= 14 && r.world.w <= 18 && r.world.h >= 12 && r.world.h <= 14,
+            id + ' 크기는 14×12 ~ 18×14: ' + r.world.w + '×' + r.world.h);
+          assert.strictEqual(w.trees.length, 0, id + ' 방 안에는 나무가 없습니다');
+          assert.strictEqual(cloudsForMap(id).length, 0, id + ' 몬스터 구름 0마리(안전 구역)');
+          assert.ok((r.world.blockers || []).length >= 6, id + ' 가구 막힘 ' + (r.world.blockers || []).length + '개');
+          let blocked = 0;
+          for (let i = 0; i < w.grid.length; i++) if (w.grid[i] === world18.TILE.BUILD) blocked++;
+          assert.ok(blocked >= 6, id + ' 가구 자리가 막혀 있어야 합니다');
+          const reachRoom = reach18(w, r);
+          for (const s of r.spawn) {
+            assert.ok(world18.isWalkable(w, s[0], s[1]), id + ' 스폰 (' + s[0] + ',' + s[1] + ')');
+            assert.ok(reachRoom(s[0], s[1]), id + ' 스폰에서 걸어갈 수 있는 자리');
+          }
+          assert.ok(world18.isWalkable(w, r.safe.x, r.safe.y), id + ' 안전 지점');
+          // 현관 발판 포탈 — 방 안에서 걸어갈 수 있고, 나가면 원래 마을/아카데미로
+          assert.strictEqual(r.portals.length, 1, id + ' 나가는 포탈 하나');
+          const out = r.portals[0];
+          assert.strictEqual(out.to, HOST18[id], id + ' → ' + HOST18[id]);
+          assert.ok(world18.isWalkable(w, out.x, out.y), id + ' 현관 발판이 걸을 수 있는 자리');
+          assert.ok(reachRoom(out.x, out.y), id + ' 현관 발판까지 길이 이어짐');
+          assert.ok(world18.isWalkable(worlds18[HOST18[id]], out.arrive.x, out.arrive.y),
+            id + ' → ' + HOST18[id] + ' 도착지가 걸을 수 있는 자리');
+          // 건물 안 소품 그림이 모두 코드 픽셀로 그려지는가
+          const looks18 = new Set((r.world.props || []).filter((p) => !p.glow).map((p) => p.look));
+          for (const look of looks18) {
+            assert.ok(tex18.includes("case '" + look + "'"), id + ' 소품 그림 ' + look);
+          }
+        }
+
+        // 바깥 마을·아카데미의 문 포탈 — 건물 발자국 아래 꼭짓점 바로 앞
+        for (const id of ROOMS18) {
+          const host = HOST18[id];
+          const link = cfg18.REGIONS[host].portals.find((p) => p.to === id);
+          assert.ok(link, host + ' → ' + id + ' 문 포탈');
+          const [bx, by, bw, bh] = FOOT18[id];
+          assert.ok(link.x >= bx + bw - 1.05 && link.x <= bx + bw + 0.6, id + ' 문 앞 x (' + link.x + ')');
+          assert.ok(link.y >= by + bh && link.y <= by + bh + 1.2, id + ' 문 앞 y (' + link.y + ')');
+          assert.ok(world18.isWalkable(worlds18[host], link.x, link.y), id + ' 문 앞이 걸을 수 있는 자리');
+          const reachHost = reach18(worlds18[host], cfg18.REGIONS[host]);
+          assert.ok(reachHost(link.x, link.y), id + ' 문 앞까지 마을/아카데미 길이 이어짐');
+          assert.strictEqual(link.ask, '들어가시겠습니까?', id + ' 들어가기 안내');
+          assert.strictEqual(link.action, '들어가기', id + ' 들어가기 단추');
+          // 방에 들어갔을 때 바로 '나가기' 안내가 다시 뜨지 않을 만큼 떨어진 자리로 도착
+          assert.strictEqual(cfg18.REGIONS[id].portals[0].ask, '밖으로 나가시겠습니까?', id + ' 나가기 안내');
+          const dIn = Math.hypot(link.arrive.x - cfg18.REGIONS[id].portals[0].x,
+            link.arrive.y - cfg18.REGIONS[id].portals[0].y);
+          assert.ok(dIn > cfg18.REGIONS[id].portals[0].r + 1.1, id + ' 도착지가 현관 안내 범위 밖(' + dIn.toFixed(1) + ')');
+          const dOut = Math.hypot(link.arrive.x - link.x, link.arrive.y - link.y);
+          assert.ok(dOut > link.r + 1.1, id + ' 바깥 도착지가 문 안내 범위 밖(' + dOut.toFixed(1) + ')');
+        }
+        ok('실내 맵 네 곳 — 민가·여관·도서관·상점 (' +
+          ROOMS18.map((k) => cfg18.REGIONS[k].world.w + '×' + cfg18.REGIONS[k].world.h).join(' · ') + ')',
+          '나무 0 · 구름 0 · 가구 막힘 · 현관 ↔ 문 왕복 · 포탈 문구 들어가기/나가기');
+      }
+
+      /* ── 그림자: 모든 물체가 같은 방향(오른쪽 아래)으로, 물체보다 낮은 깊이에 ── */
+      {
+        assert.ok(tex18.includes('function makeCastShadowTextures'), '바닥 그림자 그림');
+        assert.ok(tex18.includes("'shadow-cast'") && tex18.includes("'shadow-cast-s'"), '큰 그림자 · 사람 그림자');
+        assert.ok(main18.includes('addGroundShadow'), '그림자 놓는 함수');
+        const uses = [
+          ['건물', 'this.addGroundShadow(mid.x, mid.y'],
+          ['나무', 'this.addGroundShadow(c.x, c.y + 1, 54'],
+          ['바위', 'this.addGroundShadow(c.x + jx, c.y + 1, 56'],
+          ['성벽', 'this.addGroundShadow(c.x, c.y, 52'],
+          ['소품', 'this.addGroundShadow(c.x, c.y, Math.max(18'],
+          ['성문 기둥', 'this.addGroundShadow(c.x, c.y, 26'],
+          ['유물', 'this.addGroundShadow(c.x, c.y + 12, 88'],
+          ['등불', 'this.addGroundShadow(c.x, c.y + 1, 18'],
+          ['NPC', "this.add.image(s.x + 3, s.y + 1, this.shadowCast.small)"],
+          ['사람', "this.add.image(s.x + 3, s.y + 1, this.shadowCast.small)"],
+          ['몬스터 안개', 'this.add.image(0, 6, this.shadowCast.small)']
+        ];
+        for (const [name, needle] of uses) {
+          assert.ok(main18.includes(needle), name + ' 그림자');
+        }
+        // 그림자는 물체보다 낮은 깊이 (건물: 아랫변 - 2, 나무: 발밑 + 1 …)
+        assert.ok(main18.includes('depth: bottom.y - 2'), '건물 그림자 < 건물');
+        assert.ok(main18.includes('placeCharShadow'), '사람 그림자 위치·크기');
+        // 빛 방향 — 그림자는 오른쪽 아래로 비켜 깔림(모든 호출이 같은 부호)
+        assert.ok(main18.includes('x + w * (o.dx != null ? o.dx : 0.10)'), '오른쪽으로 비키는 기본값');
+        assert.ok(main18.includes('y + h * (o.dy != null ? o.dy : 0.20)'), '아래로 비키는 기본값');
+        // 실내 바닥 무늬(양탄자·발판)는 사람 발을 가리지 않게 바닥 바로 위
+        assert.ok(main18.includes('? -9200 : zc.y - 6'), '실내 깔개는 바닥 위 고정 깊이');
+        assert.ok(main18.includes('bakeIndoorGround'), '실내 나무 마루 바닥');
+        assert.ok(tex18.includes('function bakeIndoorGround'), '바닥 굽기(실내)');
+        assert.ok(tex18.includes('function makeInteriorShellTexture'), '실내 벽 그림');
+        assert.ok(main18.includes('buildInterior'), '벽을 화면에 세움');
+        ok('바닥 그림자 — 건물·나무·바위·성벽·소품·성문·유물·등불·NPC·사람·몬스터',
+          '빛은 왼쪽 위 → 그림자는 오른쪽 아래 · 물체보다 낮은 깊이');
+      }
+
+      /* ── 실제 이동: 마을 민가 → 다시 마을 · 아카데미 도서관 → 다시 아카데미 · 저장/복원 ── */
+      {
+        const acc18 = await newAccount('r');
+        const ch18 = await newCharacter(acc18, '문지기', 'male');
+        const R18 = await connectPlayer(acc18, ch18.id);
+        let s18 = R18.socket;
+        assert.strictEqual(R18.welcome.mapId, 'village', '새 캐릭터는 마을에서 시작');
+        const house = cfg18.REGIONS.village.portals.find((p) => p.to === 'village_house');
+        await sleep(BATTLE.mapEnterCooldownMs + 200);
+        walkTo(s18, { x: R18.welcome.you.x, y: R18.welcome.you.y }, { x: house.x, y: house.y });
+        await sleep(150);
+        const inP = once(s18, 'map:changed', 6000);
+        s18.emit('map:enter', { to: 'village_house' });
+        const inRoom = await inP;
+        assert.strictEqual(inRoom.mapId, 'village_house');
+        assert.strictEqual(inRoom.region.name, '민가');
+        assert.strictEqual(inRoom.you.x, house.arrive.x);
+        assert.strictEqual(inRoom.you.y, house.arrive.y);
+        assert.strictEqual(inRoom.clouds.length, 0, '민가 안 몬스터 0');
+        let pos18 = { x: inRoom.you.x, y: inRoom.you.y };
+        ok('민가 입장 — 문 앞에서 들어가 실내로',
+          inRoom.region.name + ' · 도착 (' + pos18.x + ', ' + pos18.y + ') · 구름 ' + inRoom.clouds.length);
+
+        // 나가기 — 현관 발판에서
+        await sleep(BATTLE.mapEnterCooldownMs + 200);
+        const outPt = cfg18.REGIONS.village_house.portals[0];
+        walkTo(s18, pos18, { x: outPt.x, y: outPt.y });
+        await sleep(150);
+        const outP = once(s18, 'map:changed', 6000);
+        s18.emit('map:enter', { to: 'village' });
+        const backV = await outP;
+        assert.strictEqual(backV.mapId, 'village');
+        assert.strictEqual(backV.you.x, outPt.arrive.x, '나오면 원래 건물 문 앞으로');
+        assert.strictEqual(backV.you.y, outPt.arrive.y);
+        pos18 = { x: backV.you.x, y: backV.you.y };
+        ok('민가 퇴장 — 현관 발판에서 원래 문 앞으로',
+          'village (' + pos18.x + ', ' + pos18.y + ')');
+
+        // 마을 → 평원 → 아카데미 (실내가 아니라 실제 성문 길로)
+        await sleep(BATTLE.mapEnterCooldownMs + 200);
+        const gateV = cfg18.REGIONS.village.portals.find((p) => p.to === 'plains');
+        walkTo(s18, pos18, { x: gateV.x, y: gateV.y });
+        await sleep(150);
+        const plainsP = once(s18, 'map:changed', 6000);
+        s18.emit('map:enter', { to: 'plains' });
+        const inPlains = await plainsP;
+        assert.strictEqual(inPlains.mapId, 'plains');
+        await sleep(BATTLE.mapEnterCooldownMs + 200);
+        const gateP = cfg18.REGIONS.plains.portals.find((p) => p.to === 'academy');
+        walkTo(s18, { x: inPlains.you.x, y: inPlains.you.y }, { x: gateP.x, y: gateP.y });
+        await sleep(150);
+        const acadP = once(s18, 'map:changed', 6000);
+        s18.emit('map:enter', { to: 'academy' });
+        const inAcad = await acadP;
+        assert.strictEqual(inAcad.mapId, 'academy');
+
+        // 아카데미 도서관 입장
+        const lib = cfg18.REGIONS.academy.portals.find((p) => p.to === 'academy_library');
+        await sleep(BATTLE.mapEnterCooldownMs + 200);
+        walkTo(s18, { x: inAcad.you.x, y: inAcad.you.y }, { x: lib.x, y: lib.y });
+        await sleep(150);
+        const libP = once(s18, 'map:changed', 6000);
+        s18.emit('map:enter', { to: 'academy_library' });
+        const inLib = await libP;
+        assert.strictEqual(inLib.mapId, 'academy_library');
+        assert.strictEqual(inLib.region.name, '도서관 서재');
+        assert.strictEqual(inLib.clouds.length, 0);
+        ok('도서관 입장 — 아카데미 문 앞에서', inLib.region.name + ' · 도착 (' + inLib.you.x + ', ' + inLib.you.y + ')');
+
+        // 저장 — 방 안 좌표·지역이 디스크에 남는가
+        await sleep(500);
+        let disk18 = readStore(DATA_FILE);
+        assert.strictEqual(disk18.characters[ch18.id].mapId, 'academy_library', '실내 mapId 저장');
+        assert.strictEqual(Math.round(disk18.characters[ch18.id].x * 10) / 10, Math.round(lib.arrive.x * 10) / 10);
+
+        // 복원 — 창을 닫았다 다시 들어와도 그 방·좌표 그대로
+        s18.close();
+        await sleep(500);
+        const S18 = await connectPlayer(acc18, ch18.id);
+        s18 = S18.socket;
+        assert.strictEqual(S18.welcome.mapId, 'academy_library', '다시 들어와도 도서관 안');
+        assert.strictEqual(S18.welcome.you.x, lib.arrive.x);
+        assert.strictEqual(S18.welcome.you.y, lib.arrive.y);
+        ok('실내 저장·복원 — 다시 들어와도 도서관 안 그 자리',
+          'mapId ' + S18.welcome.mapId + ' · (' + S18.welcome.you.x + ', ' + S18.welcome.you.y + ')');
+
+        // 도서관 퇴장 — 현관 발판 → 아카데미
+        await sleep(BATTLE.mapEnterCooldownMs + 200);
+        const libOut = cfg18.REGIONS.academy_library.portals[0];
+        walkTo(s18, { x: S18.welcome.you.x, y: S18.welcome.you.y }, { x: libOut.x, y: libOut.y });
+        await sleep(150);
+        const libOutP = once(s18, 'map:changed', 6000);
+        s18.emit('map:enter', { to: 'academy' });
+        const backA = await libOutP;
+        assert.strictEqual(backA.mapId, 'academy');
+        assert.strictEqual(backA.you.x, libOut.arrive.x);
+        assert.strictEqual(backA.you.y, libOut.arrive.y);
+        disk18 = readStore(DATA_FILE);
+        assert.strictEqual(disk18.characters[ch18.id].mapId, 'academy', '나온 뒤 mapId 갱신');
+        ok('도서관 퇴장 — 현관 발판에서 아카데미 문 앞으로', 'academy (' + backA.you.x + ', ' + backA.you.y + ')');
+
+        s18.close();
+        await sleep(300);
+      }
+    }
 
     c4.close();
     c3.close();

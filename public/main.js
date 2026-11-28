@@ -2131,10 +2131,17 @@
       swamp: ' 안개가 짙다. 물웅덩이를 피해 늪길을 따라가자.',
       canyon: noNpcs() ? ' 바위 벽 사이로 길이 난다.' : ' 바위 벽 사이로 길이 난다. 협곡 깊숙한 곳에 누군가 서 있다.',
       frost_peak: ' 숨이 하얗게 언다. 눈보라를 피해 능선을 넘자.',
-      frozen_ruins: ' 얼어붙은 제단이 있는 폐허다. 아직 아무것도 알지 못한다.'
+      frozen_ruins: ' 얼어붙은 제단이 있는 폐허다. 아직 아무것도 알지 못한다.',
+      /* 2026-11-28 — 작은 건물 안 */
+      village_house: ' 난롯불이 따뜻하다. 잠시 쉬어 가자.',
+      village_inn: ' 식사 냄새가 가득하다. 여관 안은 조용하다.',
+      academy_library: ' 책 냄새가 가득하다. 발소리를 낮추자.',
+      academy_shop: ' 진열대에 모험에 쓸 물건이 늘어서 있다.'
     };
     const flavor = FLAVOR[d.mapId] || '';
-    ui.log(withRo(name) + ' 이동했습니다.' + flavor, 'system');
+    const regionNow = REGIONS[d.mapId];
+    const isRoom = !!(regionNow && regionNow.world && regionNow.world.indoor);
+    ui.log(withRo(name) + (isRoom ? ' 들어갔습니다.' : ' 이동했습니다.') + flavor, 'system');
     sfx('portal');
     bgm('field');
     if (d.quests) applyQuests(d.quests);
@@ -3713,13 +3720,27 @@
       cam.setBackgroundColor('#0b1411');
       cam.setBounds(0, 0, VIEW.pxW, VIEW.pxH);
 
-      const groundKey = bakeGround(this, this.world);
+      /* 2026-11-28 — 실내 맵(작은 건물 안): 바닥을 나무 마루로 굽고, 방 둘레에 벽을 세웁니다.
+       * 방 크기가 화면보다 작을 수 있어 카메라 경계에 여유를 두고, 밖은 어두운 빛으로 둡니다. */
+      const indoor = this.region.world.indoor || null;
+      if (indoor) {
+        const pad = 240;
+        cam.setBackgroundColor('#080605');
+        cam.setBounds(-pad, -indoor.wallH - pad, VIEW.pxW + pad * 2, VIEW.pxH + indoor.wallH + pad * 2);
+      }
+
+      const groundKey = (indoor && typeof bakeIndoorGround === 'function')
+        ? bakeIndoorGround(this, this.world)
+        : bakeGround(this, this.world);
       // 바닥 텍스처는 절반 해상도로 구웠으므로 2배로 그립니다 (픽셀 느낌은 그대로)
       this.add.image(0, 0, groundKey).setOrigin(0, 0).setScale(2).setDepth(-10000);
 
       this.treeKeys = makeTreeTextures(this);
       this.shadowKey = makeShadowTexture(this);
+      // 2026-11-28 — 빛은 왼쪽 위 → 그림자는 오른쪽 아래. 큰 물체용·사람용 그림자 그림
+      this.shadowCast = makeCastShadowTextures(this);
 
+      this.buildInterior();
       this.buildDecor();
       this.createFestival();
       this.createGate();
@@ -3757,6 +3778,48 @@
       }
     }
 
+    /* 2026-11-28 — 바닥에 드리우는 그림자 한 장.
+     * (x, y)는 물체가 바닥에 닿는 자리(발밑)입니다. 그림자는 빛과 반대로 오른쪽 아래로
+     * 살짝 비껴 깔리고, 물체보다 낮은 깊이에 두어 앞에 선 사람·물체에 자연스럽게 가립니다.
+     *   w     그림자 폭(px) — 물체 밑면 너비
+     *   opts.h      그림자 높이 비율(기본 0.5)
+     *   opts.dx/dy  발밑에서 오른쪽·아래로 비키는 정도(폭·높이 비율)
+     *   opts.alpha  진하기 · opts.depth  깊이 */
+    addGroundShadow(x, y, w, opts) {
+      const o = opts || {};
+      const h = w * (o.h != null ? o.h : 0.5);
+      const img = this.add.image(
+        x + w * (o.dx != null ? o.dx : 0.10),
+        y + h * (o.dy != null ? o.dy : 0.20),
+        this.shadowCast.wide
+      )
+        .setDisplaySize(w, h)
+        .setAlpha(o.alpha != null ? o.alpha : 0.34)
+        .setDepth(o.depth != null ? o.depth : (y - 1));
+      if (o.flip) img.setFlipX(true);
+      return img;
+    }
+
+    /* 사람 발밑 그림자 — 걷는 발짝·숨쉬기에 맞춰 조금 작아집니다 */
+    placeCharShadow(shadow, x, y, k) {
+      if (!shadow) return;
+      const m = k == null ? 1 : k;
+      shadow.setPosition(x + 3, y + 1);
+      shadow.setDisplaySize(36 * m, 17 * m);
+    }
+
+    /* 2026-11-28 — 실내 맵의 벽 그림. 바닥 바로 위(깊이 -9500)에 한 장으로 깔아,
+     * 사람·가구는 그 위에서 발밑 Y로 앞뒤가 갈립니다. */
+    buildInterior() {
+      const opt = this.region.world && this.region.world.indoor;
+      if (!opt || typeof makeInteriorShellTexture !== 'function') return;
+      const key = makeInteriorShellTexture(this, this.world, opt);
+      const pad = 40;
+      const topPad = (opt.wallH || 120) + 30;
+      // 그림은 설계 크기(화면 px)로 구워졌으므로 1배로 놓습니다 — 바닥(2배)과 픽셀 크기가 같습니다
+      this.add.image(-pad, -topPad, key).setOrigin(0, 0).setDepth(-9500);
+    }
+
     /* ── 장식 ── */
     buildDecor() {
       // Step 9 — 지역 공통 틴트(늪기운·서리빛)는 나무·바위·장식 그림에 함께 곱합니다.
@@ -3771,11 +3834,12 @@
         const bottom = this.view.corner(b.x + b.w, b.y + b.h);
         const mid = this.view.center(b.x + b.w / 2, b.y + b.h / 2);
 
-        // 건물이 뜨지 않도록 바닥에 부드러운 그림자
-        this.add.image(mid.x, mid.y, this.shadowKey)
-          .setDisplaySize((b.w + b.h) * this.view.A * 0.95, (b.w + b.h) * this.view.B * 0.95)
-          .setAlpha(0.7)
-          .setDepth(bottom.y - 2);
+        /* 2026-11-28 — 건물이 바닥에서 뜨지 않게, 밑면보다 살짝 크게 오른쪽 아래로
+         * 비켜 깔리는 바닥 그림자. (그림자 < 건물·사람 깊이) */
+        const footW = (b.w + b.h) * this.view.A;
+        this.addGroundShadow(mid.x, mid.y, footW * 1.04, {
+          h: 0.58, alpha: 0.42, depth: bottom.y - 2, dx: 0.05, dy: 0.14
+        });
 
         /* Step 12 — 고품질 건물 그림: 발자국(가로+세로) 폭에 맞춰 크기를 정하고,
          * 바닥 가운데가 발자국의 가운데에 앉도록 그립니다. */
@@ -3802,9 +3866,7 @@
 
       for (const t of this.world.trees) {
         const c = this.view.center(t.x + 0.5, t.y + 0.5);
-        this.add.image(c.x, c.y - 1, this.shadowKey)
-          .setDepth(c.y - 1)
-          .setScale(0.85 * t.s, 0.6 * t.s);
+        this.addGroundShadow(c.x, c.y + 1, 54 * t.s, { h: 0.5, alpha: 0.32, depth: c.y + 1, dx: 0.16, dy: 0.16 });
         const tree = this.add.image(c.x, c.y + 4, this.treeKeys[t.v])
           .setOrigin(0.5, 1)
           .setScale(t.s * 0.8)
@@ -3820,9 +3882,7 @@
           const c = this.view.center(r.x + 0.5, r.y + 0.5);
           const jx = ((r.x * 37 + r.y * 61) % 11) - 5;
           const jy = ((r.x * 53 + r.y * 17) % 7) - 3;
-          this.add.image(c.x + jx, c.y - 1, this.shadowKey)
-            .setDepth(c.y - 1)
-            .setScale(1.2 * r.s, 0.7 * r.s);
+          this.addGroundShadow(c.x + jx, c.y + 1, 56 * r.s, { h: 0.48, alpha: 0.34, depth: c.y + 1, dx: 0.16, dy: 0.18 });
           const rk = rockLook === 'mossy' ? this.rockKeys[1] : this.rockKeys[r.v];
           const img = this.add.image(c.x + jx, c.y + 3 + jy, rk)
             .setOrigin(0.5, 1)
@@ -3851,6 +3911,8 @@
       this.wallSprites = [];
       for (const p of pieces) {
         const c = this.view.center(p.x + 0.5, p.y + 0.5);
+        // 2026-11-28 — 성벽도 바닥에 그림자를 드리웁니다 (안쪽·오른쪽 아래로 옅게)
+        this.addGroundShadow(c.x, c.y, 52, { h: 0.42, alpha: 0.16, depth: c.y + this.view.B - 0.5, dx: 0.12, dy: 0.2 });
         const img = this.add.image(c.x, c.y + this.view.B, key)
           .setOrigin(0.5, 1)
           .setDepth(c.y + this.view.B);
@@ -3898,21 +3960,21 @@
         // (긴 나무 다리처럼 그림은 아래쪽에 걸치고 앞뒤 깊이는 위쪽 끝에 두어야 하는 소품)
         const zc = p.z ? this.view.center(p.x, p.y + p.z) : c;
         if (p.flat) {
-          // Step 10 — 바닥에 까는 그림(밭 이랑·꽃밭): 캐릭터가 그 위를 걸을 수 있게 깊이를 낮춥니다
+          // Step 10 — 바닥에 까는 그림(밭 이랑·꽃밭·양탄자·발판): 캐릭터가 그 위를 걸을 수 있게
+          // 깊이를 낮춥니다. 2026-11-28 — 실내의 큰 양탄자는 가운데를 지나는 사람의 발을
+          // 가리므로, 실내 바닥 무늬는 바닥 바로 위(그림자 레이어 아래)에 깔아 둡니다.
+          const floorDepth = (this.region.world && this.region.world.indoor) ? -9200 : zc.y - 6;
           const flat = this.add.image(c.x, c.y, key)
             .setOrigin(0.5, 0.5)
             .setScale(p.s || 1)
-            .setDepth(zc.y - 6);
+            .setDepth(floorDepth);
           if (p.flip) flat.setFlipX(true);
           if (p.alpha != null) flat.setAlpha(p.alpha);
           this.props.push(flat);
           continue;
         }
-        this.add.image(c.x, c.y - 2, this.shadowKey)
-          .setScale(hdProp ? (hdW * 0.9) / 28 : 2.2 * (p.s || 1),
-            hdProp ? (hdW * 0.36) / 12 : 0.8 * (p.s || 1))
-          .setAlpha(hdProp ? 0.3 : 0.34)
-          .setDepth(zc.y - 2);
+        this.addGroundShadow(c.x, c.y, Math.max(18, this.textures.get(key).getSourceImage().width * (p.s || 1) * (hdProp ? 0.9 : 0.82)),
+          { h: 0.5, alpha: (this.region.world && this.region.world.indoor) ? 0.42 : (hdProp ? 0.32 : 0.34), depth: zc.y - 2, dx: 0.12, dy: 0.14 });
         // Step 12 — p.post: 등불처럼 장대에 매달린 소품은 장대를 세워 줍니다.
         const lift = p.post || 0;
         if (lift) {
@@ -3968,6 +4030,8 @@
           .setOrigin(0.5, 1)
           .setScale(1.15)
           .setDepth(c.y + 0.5);
+        // 2026-11-28 — 등불 장대 발밑에도 그림자
+        this.addGroundShadow(c.x, c.y + 1, 18, { h: 0.45, alpha: 0.26, depth: c.y + 0.3 });
         this.lanterns.push({ sp, glow, post, t: Math.random() * 6.28 });
         this.tweens.add({
           targets: [sp, glow],
@@ -3995,9 +4059,7 @@
           const posts = [[g.x, g.y - 1.75], [g.x, g.y + 1.75]];
           for (const [px, py] of posts) {
             const c = this.view.center(px, py);
-            this.add.image(c.x, c.y - 1, this.shadowKey)
-              .setScale(0.9, 0.7)
-              .setDepth(c.y - 1);
+            this.addGroundShadow(c.x, c.y, 26, { h: 0.5, alpha: 0.3, depth: c.y - 1 });
             const sp = this.add.image(c.x, c.y + 2, postKey)
               .setOrigin(0.5, 1)
               .setScale(0.9)
@@ -4044,8 +4106,7 @@
         ];
         for (const s of spots) {
           const c = this.view.center(s.x, s.y);
-          this.add.image(c.x, c.y - 2, this.shadowKey)
-            .setScale(3.2, 1.1).setAlpha(0.38).setDepth(c.y - 2);
+          this.addGroundShadow(c.x, c.y - 2, 92, { h: 0.46, alpha: 0.3, depth: c.y - 2, dx: 0.12, dy: 0.14 });
           this.add.image(c.x, c.y, wallKey)
             .setOrigin(0.5, 1).setScale(1.0).setFlipX(s.flip).setDepth(c.y);
         }
@@ -4059,8 +4120,7 @@
       const list = (typeof relicsForMap === 'function') ? relicsForMap(this.region.key) : [];
       for (const r of list) {
         const c = this.view.center(r.x, r.y);
-        this.add.image(c.x, c.y + 12, this.shadowKey)
-          .setScale(3.2, 0.85).setAlpha(0.34).setDepth(c.y + 11);
+        this.addGroundShadow(c.x, c.y + 12, 88, { h: 0.45, alpha: 0.32, depth: c.y + 11, dx: 0.12, dy: 0.12 });
         // Step 9 — 유물마다 그림이 다릅니다(벽화 · 진흙에 잠긴 갑옷)
         const relicKey = (typeof makeRelicTextureFor === 'function')
           ? makeRelicTextureFor(this, r.look)
@@ -4112,6 +4172,18 @@
     /* ── 지역 기운 — 바람의 평원(바람) · 늪지(슬몃) · 서리 봉우리(눈) · 협곡(먼지) ── */
     createAmbience() {
       const key = this.region.key;
+      // 2026-11-28 — 실내: 창으로 든 빛 속에 떠다니는 먼지 (화면에 고정)
+      if (this.region.world && this.region.world.indoor) {
+        this.ambient = [];
+        for (let i = 0; i < 16; i++) {
+          const obj = this.add.rectangle(0, 0, 2, 2, 0xffe6b0, 0.3)
+            .setDepth(9100)
+            .setScrollFactor(0);
+          this.ambient.push({ obj, t: Math.random(), tx: Math.random(), sp: 0.25 + Math.random() * 0.4 });
+        }
+        this.ambientStyle = { drift: 'dust', speed: 0.035, alpha: 0.30 };
+        return;
+      }
       if (key === 'plains') {
         this.windStreaks = [];
         for (let i = 0; i < 7; i++) {
@@ -4169,6 +4241,10 @@
             // 협곡 — 바닥에서 피어오르는 붉은 불티
             a.obj.setPosition(w * a.tx + Math.sin(a.t * 7 + a.tx * 9) * 18, h - a.t * h * 1.05);
             a.obj.setAlpha(st.alpha * (1 - a.t * 0.75));
+          } else if (st.drift === 'dust') {
+            // 실내 — 빛 속의 먼지가 천천히 떠오릅니다
+            a.obj.setPosition(w * a.tx + Math.sin(a.t * 6 + a.tx * 8) * 12, h * (0.92 - a.t * 0.78));
+            a.obj.setAlpha(st.alpha * (0.35 + Math.sin(a.t * Math.PI) * 0.65));
           } else {
             a.obj.setPosition(a.t * w, h * (0.15 + a.tx * 0.75));
           }
@@ -4188,8 +4264,9 @@
         const s = this.view.center(cfg.x, cfg.y);
         const key = makeNpcTexture(this, cfg.look);
 
-        const shadow = this.add.image(s.x, s.y - 2, this.shadowKey)
-          .setScale(1.0, 0.8)
+        const shadow = this.add.image(s.x + 3, s.y + 1, this.shadowCast.small)
+          .setDisplaySize(30, 14)
+          .setAlpha(0.34)
           .setDepth(s.y - 1);
         const sp = this.add.sprite(s.x, s.y, key)
           .setOrigin(0.5, 1)
@@ -4281,9 +4358,9 @@
         const root = this.add.container(0, 0);
         // Step 7 — 훈련장 허수아비는 구름이 아니라 땅에 서 있는 소품입니다(look: 'dummy').
         const isProp = def.look === 'dummy';
-        const shadow = this.add.image(0, 6, this.shadowKey)
-          .setScale(isProp ? 1.9 : 1.7, isProp ? 1.0 : 1.0)
-          .setAlpha(isProp ? 0.34 : 0.4);
+        const shadow = this.add.image(0, 6, this.shadowCast.small)
+          .setDisplaySize(isProp ? 46 : 52, isProp ? 20 : 24)
+          .setAlpha(isProp ? 0.30 : 0.36);
         const texKey = isProp
           ? makeDummyTexture(this)
           : ((typeof makeMistFormTexture === 'function'
@@ -4497,8 +4574,9 @@
       const tex = makeCharTextures(this, palIdx, gender);
       const s = this.view.center(p.x, p.y);
 
-      const shadow = this.add.image(s.x, s.y - 2, this.shadowKey)
-        .setScale(1.1, 0.85)
+      const shadow = this.add.image(s.x + 3, s.y + 1, this.shadowCast.small)
+        .setDisplaySize(36, 17)
+        .setAlpha(0.36)
         .setDepth(playerDepth(s.y) - 1);
 
       // Step 12 — 새 캐릭터 그림은 도트가 촘촘해 조금 크게(1.2배) 그립니다.
@@ -4564,7 +4642,7 @@
 
     placeVisual(v, x, y) {
       v.sp.setPosition(x, y);
-      v.shadow.setPosition(x, y - 2);
+      this.placeCharShadow(v.shadow, x, y, 1);
       v.label.setPosition(x, y - 56);
       // 2026-11-27 — 인물은 배경 그림(건물·나무)보다 앞쪽 깊이에 둡니다.
       v.sp.setDepth(playerDepth(y));
@@ -4738,8 +4816,9 @@
       if (this.portalNear && this.portalNear.id === near.id) return;
 
       this.portalNear = near;
-      if (el.portalAsk) el.portalAsk.textContent = withRo(near.label) + ' 이동하시겠습니까?';
-      if (el.portalLabel) el.portalLabel.textContent = '이동';
+      // 2026-11-28 — 성문은 '○○로 이동하시겠습니까?', 건물 문은 '들어가시겠습니까?'
+      if (el.portalAsk) el.portalAsk.textContent = near.ask || (withRo(near.label) + ' 이동하시겠습니까?');
+      if (el.portalLabel) el.portalLabel.textContent = near.action || '이동';
       if (el.portalPrompt) el.portalPrompt.classList.remove('hidden');
     }
 
@@ -5041,7 +5120,7 @@
         const lean = phase % 2 === 1 ? (me.facing < 0 ? -1 : 1) : 0;
         me.sp.y = s.y - lift;
         me.sp.x = s.x + lean;
-        me.shadow.setScale(1.1 - lift * 0.02, 0.85 - lift * 0.022);
+        this.placeCharShadow(me.shadow, s.x, s.y - lift * 0.35, 1 - lift * 0.03);
         if (phase % 2 === 1 && phase !== this.lastWalkPhase) this.footDust(s.x, s.y);
         this.lastWalkPhase = phase;
       } else {
@@ -5054,8 +5133,7 @@
         const breath = Math.sin(this.time.now / 560) * 1.1;
         me.sp.x = s.x;
         me.sp.y = s.y + breath;
-        me.shadow.setPosition(s.x, s.y - 2);
-        me.shadow.setScale(1.1, 0.85 - breath * 0.02);
+        this.placeCharShadow(me.shadow, s.x, s.y, 1 - breath * 0.012);
         me.label.setPosition(s.x, s.y - 56);
         if (me.elBadge) me.elBadge.setPosition(s.x + me.label.width / 2 + 3, s.y - 56);
       }
@@ -5282,7 +5360,7 @@
           const lift = phase % 2 === 1 ? 3 : 0;
           v.sp.y = v.sy - lift;
           v.sp.x = v.sx + (phase % 2 === 1 ? (v.facing < 0 ? -1 : 1) : 0);
-          v.shadow.setScale(1.1, 0.85);
+          v.shadow.setDisplaySize(36, 17);
         } else {
           const idleKey = this.heroTexFor(v.tex, 0, 1, false, 0);
           if (v.sp.texture.key !== idleKey) v.sp.setTexture(idleKey);
@@ -5290,7 +5368,7 @@
           const breath = Math.sin(this.time.now / 560 + v.sx * 0.013) * 1.0;
           v.sp.x = v.sx;
           v.sp.y = v.sy + breath;
-          v.shadow.setScale(1.1, 0.85 - breath * 0.02);
+          this.placeCharShadow(v.shadow, v.sx, v.sy, 1 - breath * 0.012);
         }
       }
     }
@@ -5298,7 +5376,16 @@
     applyZoom() {
       const w = this.scale.width;
       const h = this.scale.height;
-      let z = Phaser.Math.Clamp(Math.min(w, h) / 620, 0.75, 1.25);
+      const indoor = this.region && this.region.world && this.region.world.indoor;
+      let z;
+      if (indoor) {
+        /* 2026-11-28 — 실내는 방이 한눈에 들어오도록 맞춥니다. 화면이 작으면(폰) 최소 1배로
+         * 두고 사람을 따라가며 보여 줍니다. */
+        z = Math.min((w - 36) / this.view.pxW, (h - 96) / (this.view.pxH + (indoor.wallH || 120) * 0.7));
+        z = Phaser.Math.Clamp(z, 1, 2.5);
+      } else {
+        z = Phaser.Math.Clamp(Math.min(w, h) / 620, 0.75, 1.25);
+      }
       z = Math.round(z * 4) / 4;
       this.cameras.main.setZoom(z);
       if (this.veil) this.veil.setSize(w, h);
