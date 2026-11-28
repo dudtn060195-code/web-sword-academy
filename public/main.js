@@ -40,16 +40,22 @@
   }
 
   /** 지역 이름 (HUD·로그) */
+  /* 2026-11-28 — 몬스터 강함 단계(1~4) — 안개 색이 이 값으로 갈립니다. */
+  function cloudTier(def) {
+    if (typeof cloudTierOf === 'function') return cloudTierOf(def);
+    return 1;
+  }
+
   function regionNameOf(mapId) {
     const r = REGIONS[mapId] || REGIONS[DEFAULT_MAP];
     return r.name;
   }
 
-  /* 2026-11-27 — 캐릭터를 가장 앞 레이어에 그립니다.
-   * 건물·나무·소품 소옆을 지나가도 인물이 가려지지 않게, 사람은 배경 그림보다
-   * 높은 깊이에 두고 서로 사이에서는 발끼리(y) 순서로 겹립니다. */
-  const PLAYER_DEPTH = 600000;
-  const playerDepth = (screenY) => PLAYER_DEPTH + screenY;
+  /* 2026-11-28 — 인물 깊이를 배경과 같은 발밑 Y 기준으로 되돌립니다.
+   * (앞서 인물을 최상단 레이어에 고정했더니 건물 뒤로 가도 인물이 지붕 위로 보였습니다.)
+   * 배경 그림(건물·나무·울타리·분수·성벽)도 모두 발밑/아랫변 화면 Y를 깊이로 쓰므로,
+   * 인물만 같은 자(Y)에 세우면 건물 앞에서는 앞에, 뒤에서는 뒤에 자연스럽게 가려집니다. */
+  const playerDepth = (screenY) => screenY;
 
   /* ───────── 캐릭터 일러스트 ─────────
    * 2026-11-28 — 남/여 검사 일러스트(투명 PNG)를 캐릭터 선택 카드와
@@ -177,6 +183,8 @@
     log: document.getElementById('log'),
     chatForm: document.getElementById('chat-form'),
     chatInput: document.getElementById('chat-input'),
+    chatChannel: document.getElementById('chat-channel'),
+    chatTarget: document.getElementById('chat-target'),
     region: document.getElementById('region-name'),
     continent: document.getElementById('continent-name'),
 
@@ -2464,7 +2472,21 @@
 
     socket.on('chat', (m) => {
       if (m.id === net.id) return; // 내 메시지는 이미 보임
+      if (m.channel === 'whisper') {
+        ui.log('(귓속말) ' + m.nickname + ': ' + m.text, 'chat');
+        return;
+      }
+      if (m.channel === 'all') {
+        ui.log('[전체] ' + m.nickname + ': ' + m.text, 'chat');
+        return;
+      }
       ui.log(m.nickname + ': ' + m.text, 'chat');
+    });
+
+    /* 2026-11-28 — 귓속말 상대를 찾지 못했을 때 */
+    socket.on('chat:notice', (d) => {
+      if (!d) return;
+      if (d.reason === 'no-user') ui.log('‘' + (d.to || '') + '’ 님은 지금 접속해 있지 않습니다.', 'system');
     });
 
     socket.on('clouds', (d) => {
@@ -3678,6 +3700,10 @@
       this.clickTarget = null;
       this.clickMarker = null;
       this.clickMarkerDot = null;
+      /* 2026-11-28 — 카메라는 인물 그림(sp)이 아니라 '발밑 타일 좌표'를 따라갑니다.
+       * 인물의 숨쉬기·발짝 들림 때문에 카메라가 같이 오르내리면 배경 전체가
+       * 위아래로 흔들려 멀미가 납니다. 흔들림 없는 보이지 않는 기준점을 세웁니다. */
+      this.camAnchor = this.add.zone(0, 0, 1, 1);
       this.lastWalkPhase = -1;
       this.portalArmed = {};
       this.portalNear = null;
@@ -3851,8 +3877,7 @@
             .setBlendMode(Phaser.BlendModes.ADD);
           this.tweens.add({
             targets: glow,
-            alpha: { from: glow.alpha * 0.6, to: glow.alpha },
-            scale: { from: glow.scale * 0.92, to: glow.scale * 1.06 },
+            alpha: { from: glow.alpha * 0.66, to: glow.alpha },
             duration: 1400 + Math.round(Math.random() * 900),
             yoyo: true,
             repeat: -1,
@@ -4259,7 +4284,7 @@
         const texKey = isProp
           ? makeDummyTexture(this)
           : ((typeof makeMistFormTexture === 'function'
-            ? makeMistFormTexture(this, def.look, def.element)
+            ? makeMistFormTexture(this, def.look, def.element, cloudTier(def))
             : null) || this.cloudTextures[def.element] || this.cloudTextures.earth);
         const body = this.add.image(0, 0, texKey)
           .setOrigin(0.5, isProp ? 1 : 0.86)
@@ -4292,7 +4317,7 @@
     /** 안개 형체 — 필드의 몬스터는 안개로 떠다니고, 실체는 전투에서만 보입니다 (2026-11-27) */
     cloudMistTexture(def) {
       if (typeof makeMistFormTexture !== 'function') return null;
-      return makeMistFormTexture(this, def.look, def.element);
+      return makeMistFormTexture(this, def.look, def.element, cloudTier(def));
     }
 
     applyCloudStates(states) {
@@ -4455,7 +4480,11 @@
       this.cameras.main.fadeIn(220, 8, 12, 10);
       this.setLocked(false);
       this.lastSent = { x: -1, y: -1, f: 1 };
-      if (this.me) this.cameras.main.startFollow(this.me.sp, true, 0.18, 0.18, 0, 26);
+      if (this.me) {
+        const cs = this.view.center(this.me.x, this.me.y);
+        this.moveCamAnchor(cs.x, cs.y);
+        this.cameras.main.startFollow(this.camAnchor, true, 0.18, 0.18, 0, 26);
+      }
     }
 
     /* ── 플레이어 스프라이트 (성별에 맞는 16×24 픽셀 캐릭터) ── */
@@ -4593,7 +4622,9 @@
       this.me.y = d.you.y;
       this.me.facing = d.you.facing || 1;
 
-      this.cameras.main.startFollow(this.me.sp, true, 0.18, 0.18, 0, 26);
+      const cs = this.view.center(this.me.x, this.me.y);
+      this.moveCamAnchor(cs.x, cs.y);
+      this.cameras.main.startFollow(this.camAnchor, true, 0.18, 0.18, 0, 26);
       this.cameras.main.setRoundPixels(true);
       this.locked = false;
       this.lastSent = { x: -1, y: -1, f: 1 };
@@ -4860,6 +4891,16 @@
       this.joyKnob = document.getElementById('joy-knob');
     }
 
+    /** 카메라가 따라갈 흔들림 없는 기준점 — 인물의 발밑 타일 자리(화면 좌표) */
+    moveCamAnchor(x, y) {
+      if (!this.camAnchor) {
+        this.camAnchor = this.add.zone(x, y, 1, 1);
+        return;
+      }
+      this.camAnchor.x = x;
+      this.camAnchor.y = y;
+    }
+
     drawJoystick() {
       const el = this.joyEl;
       if (!el) return;
@@ -4985,6 +5026,7 @@
         const s = this.view.center(me.x, me.y);
         me.sx = s.x;
         me.sy = s.y;
+        this.moveCamAnchor(s.x, s.y);
         this.placeVisual(me, s.x, s.y);
         me.sp.setFlipX(me.facing < 0);
 
@@ -5005,6 +5047,7 @@
         const s = this.view.center(me.x, me.y);
         me.sx = s.x;
         me.sy = s.y;
+        this.moveCamAnchor(s.x, s.y);
         const breath = Math.sin(this.time.now / 560) * 1.1;
         me.sp.x = s.x;
         me.sp.y = s.y + breath;
@@ -5928,13 +5971,53 @@
   renderGenderPreviews();
   bootstrapAuth();
 
+  /* ── 2026-11-28 — 채팅 보낼 대상(전체·지역·귓속말) ──
+   * 귓속말을 고르면 닉네임 칸이 나오고, 마지막에 귓속말한 사람을 기억합니다. */
+  const WHISPER_KEY = 'sword-academy-whisper-to';
+  function chatChannel() {
+    return (el.chatChannel && el.chatChannel.value) || 'all';
+  }
+  function syncChatChannel() {
+    const whisper = chatChannel() === 'whisper';
+    if (el.chatTarget) el.chatTarget.classList.toggle('hidden', !whisper);
+    if (el.chatForm) el.chatForm.classList.toggle('whisper', whisper);
+    if (el.chatInput) {
+      el.chatInput.placeholder = whisper ? '귓속말 내용' : (chatChannel() === 'map' ? '지역 메시지' : '메시지');
+    }
+    if (whisper && el.chatTarget) {
+      try { if (!el.chatTarget.value) el.chatTarget.value = localStorage.getItem(WHISPER_KEY) || ''; } catch (_) { /* 무시 */ }
+      el.chatTarget.focus();
+    }
+  }
+  if (el.chatChannel) el.chatChannel.addEventListener('change', syncChatChannel);
+  try {
+    if (el.chatTarget) el.chatTarget.value = localStorage.getItem(WHISPER_KEY) || '';
+  } catch (_) { /* 무시 */ }
+  syncChatChannel();
+
   el.chatForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = (el.chatInput.value || '').trim();
     if (!text) return;
+    const channel = chatChannel();
     if (net.socket && net.socket.connected && net.joined) {
-      net.socket.emit('chat', { text });
-      ui.log(net.nickname + ': ' + text, 'chat mine');
+      if (channel === 'whisper') {
+        const to = (el.chatTarget && el.chatTarget.value || '').trim();
+        if (!to) {
+          ui.log('귓속말할 닉네임을 적어 주세요.', 'system');
+          if (el.chatTarget) el.chatTarget.focus();
+          return;
+        }
+        try { localStorage.setItem(WHISPER_KEY, to); } catch (_) { /* 무시 */ }
+        net.socket.emit('chat', { text, channel: 'whisper', to });
+        ui.log('→ ' + to + ' (귓속말): ' + text, 'chat mine');
+      } else if (channel === 'map') {
+        net.socket.emit('chat', { text, channel: 'map' });
+        ui.log(net.nickname + ': ' + text, 'chat mine');
+      } else {
+        net.socket.emit('chat', { text, channel: 'all' });
+        ui.log(net.nickname + ': ' + text, 'chat mine');
+      }
     }
     el.chatInput.value = '';
   });

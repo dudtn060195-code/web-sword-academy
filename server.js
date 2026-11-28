@@ -87,6 +87,18 @@ function roomOf(mapId) {
   return 'map:' + (REGIONS[mapId] ? mapId : DEFAULT_REGION_KEY);
 }
 
+/** 2026-11-28 — 닉네임으로 접속자 찾기(귓속말). 대소문자·앞뒤 공백은 무시합니다. */
+function findPlayerByNickname(nickname) {
+  const want = String(nickname || '').trim().toLowerCase();
+  if (!want) return null;
+  for (const [socketId, player] of players) {
+    if (String(player.nickname || '').trim().toLowerCase() === want) {
+      return { socketId, player };
+    }
+  }
+  return null;
+}
+
 function mapWorld(mapId) {
   const r = REGIONS[mapId] || REGIONS[DEFAULT_REGION_KEY];
   return r.world;
@@ -1075,6 +1087,10 @@ io.on('connection', (socket) => {
     socket.broadcast.to(roomOf(p.mapId)).emit('playerMoved', { id: p.id, x: p.x, y: p.y, f: p.facing });
   });
 
+  /* ── 2026-11-28 — 채팅: 전체 / 지역 / 귓속말 ──
+   *   all     접속한 모든 지역의 사람에게 (기본)
+   *   map     같은 지역(room) 사람에게만
+   *   whisper 지정한 닉네임 한 사람에게 — 어느 지역에 있든 전달합니다. */
   socket.on('chat', (data) => {
     const p = socket.data.player;
     if (!p) return;
@@ -1083,8 +1099,32 @@ io.on('connection', (socket) => {
     const text = cleanChat(data && data.text);
     if (!text) return;
 
-    // Step 5 — 채팅도 같은 지역 사람끼리만 오갑니다.
-    io.to(roomOf(p.mapId)).emit('chat', { id: p.id, nickname: p.nickname, text, at: Date.now(), mapId: p.mapId });
+    const raw = data && data.channel;
+    const channel = (raw === 'map' || raw === 'whisper') ? raw : 'all';
+    const base = { id: p.id, nickname: p.nickname, text, at: Date.now(), mapId: p.mapId };
+
+    if (channel === 'whisper') {
+      const to = String((data && data.to) || '').trim().slice(0, 12);
+      if (!to) return;
+      const hit = findPlayerByNickname(to);
+      if (!hit) {
+        socket.emit('chat:notice', { reason: 'no-user', to });
+        return;
+      }
+      const payload = Object.assign({}, base, { channel: 'whisper', to: hit.player.nickname });
+      socket.emit('chat', payload);                       // 보낸 사람(다른 창에서도 보이게)
+      if (hit.socketId !== socket.id) io.to(hit.socketId).emit('chat', payload);
+      return;
+    }
+
+    if (channel === 'map') {
+      // Step 5 — 지역 채팅은 같은 지역 사람끼리만 오갑니다.
+      io.to(roomOf(p.mapId)).emit('chat', Object.assign({}, base, { channel: 'map' }));
+      return;
+    }
+
+    // 전체 — 지역이 달라도 모두에게
+    io.emit('chat', Object.assign({}, base, { channel: 'all' }));
   });
 
   /* ── 1차 전직: 오러 선택(변경) ── */

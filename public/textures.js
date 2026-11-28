@@ -254,7 +254,7 @@ function bakeGround(scene, world) {
   const GMUL = Array.isArray(G.mul) && G.mul.length === 3 ? G.mul : null;
   const GWASH = Array.isArray(G.wash) && G.wash.length === 4 ? G.wash : null;
   // Step 9 — 시트 결의 비중 (지역 색을 더 강하게 낼 때 낮춥니다. 기본 0.86)
-  const GSHEET = Number.isFinite(G.patWeight) ? Math.max(0, Math.min(1, G.patWeight)) : 0.86;
+  const GSHEET = Number.isFinite(G.patWeight) ? Math.max(0, Math.min(1, G.patWeight)) : 0.62;
   const samplePat = (pat, sx, sy) => {
     const i = ((sy % pat.h) * pat.w + (sx % pat.w)) * 4;
     return [pat.d[i], pat.d[i + 1], pat.d[i + 2]];
@@ -324,6 +324,13 @@ function bakeGround(scene, world) {
 
       const idx = tj * W + ti;
       const code = grid[idx];
+      /* 2026-11-28 — 광장 안 건물·분수대 자리(막힘 타일)는 돌바닥과 똑같이 깝니다.
+       * (예전에는 광장 한가운데에 옅은 돌마름모가 드러나 분수 밑이 뜬 것처럼 보였습니다) */
+      let paintCode = code;
+      if (code === TILE.BUILD && plaza &&
+        Math.hypot((u + v) / 2 - plaza.x, (v - u) / 2 - plaza.y) < plaza.r + 0.6) {
+        paintCode = TILE.STONE;
+      }
       const h = h3(px, py, idx);
 
       // 다이아몬드 안에서의 위치(p, q). 네 변 중 어느 쪽이 이웃과 맞닿았는지 구합니다.
@@ -340,21 +347,27 @@ function bakeGround(scene, world) {
       if (s3 > best) { best = s3; nx = ti - 1; ny = tj; }
       if (s4 > best) { best = s4; nx = ti; ny = tj - 1; }
       const nbr = (nx < 0 || ny < 0 || nx >= W || ny >= H) ? -1 : grid[ny * W + nx];
-      const border = best > 0.84 && nbr !== code;
+      /* 2026-11-28 — 광장 안 막힘 타일(BUILD)은 돌바닥과 같은 것으로 보므로 경계로 치지 않습니다.
+       * (예전에는 그 자리에만 테두리·명암이 달라 분수 밖으로 드러났습니다) */
+      const inPlazaAt = (tx, ty) => !!plaza &&
+        Math.hypot(tx + 0.5 - plaza.x, ty + 0.5 - plaza.y) < plaza.r + 0.6;
+      const nbrPaint = (nbr === TILE.BUILD && inPlazaAt(nx, ny)) ? TILE.STONE : nbr;
+      const border = best > 0.84 && nbrPaint !== paintCode;
 
       // 16px 단위 큰 얼룩 (잔디·흙의 고른 결)
       const patch = patchTable[(py >> 4) * pw + (px >> 4)];
 
       let col;
       let patCol = null;      // Step 10 — 이랑·별 문양처럼 결 위에 또렷이 얹을 색
-      let groundKind = code;  // Step 10 — 결(시트 패치)을 고를 때 쓰는 바닥 종류
+      let groundKind = paintCode;  // Step 10 — 결(시트 패치)을 고를 때 쓰는 바닥 종류
 
-      switch (code) {
+      switch (paintCode) {
         case TILE.PATH:
           col = (patch & 7) === 0 ? C.pathD : ((patch & 7) === 1 ? C.pathL : C.path);
           // Step 8b — 잔자갈 잡픽셀을 줄여 길이 고르게 읽히도록
           if ((h & 511) === 0) col = C.pathD;
-          if (border) col = C.pathD;
+          // 2026-11-28 — 풀과 만나는 길 가장자리는 전환 띠가 맡습니다(곧은 테두리 제거)
+          if (border && nbr === TILE.WATER) col = C.pathD;
           // Step 10 — 밭: 한 줄 걸러 이랑을 그어 밭고랑처럼 보이게 (결 위에 얹음)
           if (inPlot(ti, tj)) {
             patCol = (ti & 1) ? C.pathD : C.pathL;
@@ -368,12 +381,12 @@ function bakeGround(scene, world) {
           if (border) col = C.stoneRim;
           else if (plaza) {
             // 광장 장식: 가운데 표식 + 세 겹 테두리 띠 (픽셀 단위 연속 좌표로 매끄럽게)
+            // 2026-11-28 — 가운데 표식은 분수대가 덮지 못하는 아래쪽이 드러나므로 그리지 않습니다.
             const dxc = (u + v) / 2 - plaza.x;
             const dyc = (v - u) / 2 - plaza.y;
             const dc = Math.sqrt(dxc * dxc + dyc * dyc);
             // 돌 테 세 줄 (가운데에서 바깥으로) — 그림의 광장 바닥 무늬
-            if (dc < 1.6) patCol = C.stoneL;
-            else if (Math.abs(dc - plaza.r * 0.45) < 0.22) patCol = C.grout;
+            if (Math.abs(dc - plaza.r * 0.45) < 0.22) patCol = C.grout;
             else if (Math.abs(dc - plaza.r * 0.68) < 0.24) patCol = C.grout;
             else if (Math.abs(dc - plaza.r * 0.9) < 0.26) patCol = C.stoneRim;
           }
@@ -443,7 +456,9 @@ function bakeGround(scene, world) {
           const gv = h3(ti, tj, 29) & 63;
           pat = gv === 0 ? (PAT_G.grassB || PAT_G.grass) : PAT_G.grass;
         }
-        const off = h3(ti, tj, 41);
+        const off = (groundKind === TILE.PATH || groundKind === TILE.STONE)
+          ? ((world.cfg.seed | 0) * 13 + 7)      // 흙길·돌바닥은 이음매 없이 쭉 이어지게
+          : h3(ti, tj, 41);                       // 풀밭은 타일마다 조금씩 다른 자리
         let col2 = samplePat(pat, px + (off & PATCH_MASK), py + ((off >> PATCH_SHIFT) & PATCH_MASK));
         // Step 9 — 지역 색조(곱하기) → 안개(섞기)
         if (GMUL) col2 = [col2[0] * GMUL[0], col2[1] * GMUL[1], col2[2] * GMUL[2]];
@@ -473,6 +488,39 @@ function bakeGround(scene, world) {
 
       // Step 10 — 이랑·별 문양은 시트 결 위에 또렷하게 얹습니다
       if (patCol) col = patCol;
+
+      /* 2026-11-28 — 풀·흙·돌이 만나는 경계의 전환(오토타일 느낌).
+       * 타일 경계에 가까울수록 이웃 바닥의 결을 잡음 섞어 스며들게 해,
+       * 흙길과 풀이 곧은 선으로 잘린 것처럼 보이지 않게 합니다. */
+      if (hasPat && !patCol && best > 0.50 && nbr >= 0 && nbr !== paintCode) {
+        const kNb = nbr === TILE.BUILD
+          ? (plaza && Math.hypot((u + v) / 2 - plaza.x, (v - u) / 2 - plaza.y) < plaza.r + 0.6 ? TILE.STONE : TILE.GRASS)
+          : nbr;
+        const SOFT = { 0: true, 1: true, 2: true };   // 풀(0) · 길(1) · 돌(2) 사이만
+        if (SOFT[groundKind] && SOFT[kNb] && groundKind !== kNb) {
+          const n1 = ((h3(px >> 3, py >> 3, 73) & 255) / 255 - 0.5) * 0.34;
+          const n2 = ((h3(px >> 5, py >> 5, 91) & 255) / 255 - 0.5) * 0.62;
+          const wob = n1 + n2;
+          let m = (best - 0.46) / 0.44 + wob;
+          m = Math.max(0, Math.min(1, m));
+          m = m * m * (3 - 2 * m) * 0.78;
+          const patN = kNb === TILE.PATH ? PAT_G.path : (kNb === TILE.STONE ? PAT_G.stone : PAT_G.grass);
+          if (patN) {
+            const off3 = h3(ti + nx * 7, tj + ny * 11, 41);
+            let nc = samplePat(patN, px + (off3 & PATCH_MASK), py + ((off3 >> PATCH_SHIFT) & PATCH_MASK));
+            if (GMUL) nc = [nc[0] * GMUL[0], nc[1] * GMUL[1], nc[2] * GMUL[2]];
+            if (GWASH) {
+              const wa = GWASH[3];
+              nc = [nc[0] * (1 - wa) + GWASH[0] * wa, nc[1] * (1 - wa) + GWASH[1] * wa, nc[2] * (1 - wa) + GWASH[2] * wa];
+            }
+            col = [
+              Math.round(col[0] * (1 - m) + nc[0] * m),
+              Math.round(col[1] * (1 - m) + nc[1] * m),
+              Math.round(col[2] * (1 - m) + nc[2] * m)
+            ];
+          }
+        }
+      }
 
       const o = (py * cw + px) * 4;
       d[o] = col[0];
@@ -1167,6 +1215,16 @@ const ELEMENT_LOOK = {
     cloud: { light: '200,244,222', mid: '140,202,176', dark: '98,156,132', inner: '36,64,54', eye: '214,255,238' },
     mon: { body: '#2f6b56', bodyD: '#1d493a', bodyL: '#57a184', horn: '#a8e9c8', eye: '#dcfff0', accent: '#8fe3b0' }
   }
+};
+
+/* 2026-11-28 — 몬스터 강함 단계별 안개 색.
+ * 약한 몬스터는 연한 회색, 강해질수록 청록 → 주황/진붉은 → 보라/검붉은으로 갈립니다.
+ * (필드에서 멀리서도 "저건 강하다"가 색으로 읽히게) */
+const MIST_TIERS = {
+  1: { light: '232,232,238', mid: '186,186,204', dark: '138,138,164', inner: '72,70,94', eye: '240,244,255' },
+  2: { light: '176,236,238', mid: '96,184,208', dark: '52,132,160', inner: '20,60,84', eye: '206,250,255' },
+  3: { light: '255,208,158', mid: '238,132,68', dark: '184,66,36', inner: '92,26,12', eye: '255,238,186' },
+  4: { light: '228,180,255', mid: '150,82,206', dark: '98,34,118', inner: '44,6,52', eye: '255,198,255' }
 };
 
 function makeCloudTextures(scene) {
@@ -2294,10 +2352,11 @@ function makeRelicTextureFor(scene, look) {
  * 부딪혀 전투로 들어가면 그때 실체(원래 몬스터 그림)가 또렷하게 나타납니다.
  * 그래서 필드 그림은 원본을 안개빛 실루엣으로만 쓰고 눈빛만 살짝 남깁니다.
  */
-function makeMistFormTexture(scene, look, element) {
+function makeMistFormTexture(scene, look, element, tier) {
   const el = ELEMENT_LOOK[element] ? element : 'earth';
-  const t = ELEMENT_LOOK[el].cloud;
-  const key = 'mist-' + (look || 'el-' + el);
+  const lv = Math.max(1, Math.min(4, (tier | 0) || 1));
+  const t = MIST_TIERS[lv] || ELEMENT_LOOK[el].cloud;
+  const key = 'mist-' + (look || 'el-' + el) + '-t' + lv;
   if (scene.textures.exists(key)) return key;
   const art = (look && sheetKey(scene, look)) || sheetKey(scene, 'monster_' + el);
   const W = 128;

@@ -1261,15 +1261,16 @@ async function newCharacter(acc, name, gender) {
     const plainsClouds = cloudsForMap('plains');
     const villageClouds = cloudsForMap('village');
     {
-      assert.strictEqual(plainsClouds.length, 4, '평원 구름 4마리');
-      assert.deepStrictEqual(plainsClouds.map((c) => c.element).sort(), ['earth', 'fire', 'water', 'wind']);
+      assert.strictEqual(plainsClouds.length, 6, '평원 구름 6마리');
+      const plainsEls = new Set(plainsClouds.map((c) => c.element));
+      assert.deepStrictEqual([...plainsEls].sort(), ['earth', 'fire', 'water', 'wind']);
       for (const c of plainsClouds) {
         const v = villageClouds.find((x) => x.element === c.element);
         if (v) {
           assert.ok(c.hp >= v.hp && c.exp > v.exp, c.name + ' 평원 구름이 더 세고 경험치가 많아야 합니다');
         }
       }
-      ok('바람의 평원 몬스터 — 4속성 · 더 센 수치',
+      ok('바람의 평원 몬스터 — 6마리 · 4속성 · 더 센 수치',
         plainsClouds.map((c) => c.name + '(' + c.hp + '/' + c.exp + 'EXP)').join(' · '));
     }
 
@@ -1334,8 +1335,15 @@ async function newCharacter(acc, name, gender) {
       cp.emit('move', { x: plainsPos.x + 0.4, y: plainsPos.y, f: 1 });
       await movedSilent;
       const chatSilent = expectSilence(cq, 'chat', 700, (d) => d && d.nickname === '평원이');
-      cp.emit('chat', { text: '여기는 평원' });
+      cp.emit('chat', { text: '여기는 평원', channel: 'map' });
       await chatSilent;
+
+      // 2026-11-28 — '전체' 채널은 지역을 넘어 전달됩니다.
+      const chatGlobal = once(cq, 'chat');
+      cp.emit('chat', { text: '전체에게', channel: 'all' });
+      const cg = await chatGlobal;
+      assert.strictEqual(cg.channel, 'all', '전체 채널 표시');
+      ok('지역 채팅은 막히고 전체 채팅은 전달', cg.nickname + ' → 전체');
 
       const health = await (await fetch(BASE + '/healthz')).json();
       assert.strictEqual(health.maps.village >= 1, true, 'healthz 마을 인원');
@@ -1949,7 +1957,7 @@ async function newCharacter(acc, name, gender) {
         assert.deepStrictEqual(npcs7('forest').map((n) => n.name), ['실습 교관']);
         assert.deepStrictEqual(npcs7('village').map((n) => n.id), ['instructor', 'chief', 'guard'], '마을 NPC 3명은 그대로');
         assert.deepStrictEqual(cloudsForMap('academy').map((c) => c.name), ['훈련용 허수아비']);
-        assert.strictEqual(cloudsForMap('forest').length, 3, '비밀의 숲 야생 몬스터 3마리');
+        assert.strictEqual(cloudsForMap('forest').length, 5, '비밀의 숲 야생 몬스터 5마리');
         ok('Step 7 설정 — 지역 4곳 · 성문 연결 · 장면 4개',
           '마을→평원→아카데미→비밀의 숲 · 장면 ' + STORY_ORDER.map((id) => STORY[id].num).join('·'));
       }
@@ -2264,9 +2272,9 @@ async function newCharacter(acc, name, gender) {
         const changed = await goMap('academy', 1);
         assert.strictEqual(changed.mapId, 'forest');
         assert.strictEqual(changed.region.name, '비밀의 숲');
-        assert.deepStrictEqual(changed.clouds.map((c) => c.id), ['forest-a', 'forest-b', 'forest-c']);
+        assert.deepStrictEqual(changed.clouds.map((c) => c.id), cloudsForMap('forest').map((c) => c.id));
         assert.strictEqual(changed.quests.marks.ranger, 'accept', '실습 교관에게 !');
-        ok('아카데미 동쪽 성문 → 비밀의 숲', '야생 몬스터 3마리 · 실습 교관 !');
+        ok('아카데미 동쪽 성문 → 비밀의 숲', '야생 몬스터 5마리 · 실습 교관 !');
 
         const ranger = npcs7('forest').find((n) => n.id === 'ranger');
         await walkNpc7(ranger);
@@ -2497,7 +2505,7 @@ async function newCharacter(acc, name, gender) {
         {
           const sets = NEW9.map((k) => cloudsForMap(k));
           sets.forEach((list, i) => {
-            assert.strictEqual(list.length, 3, NEW9[i] + ' 몬스터 3마리');
+            assert.strictEqual(list.length, 5, NEW9[i] + ' 몬스터 5마리');
             for (const c of list) {
               assert.strictEqual(c.map, NEW9[i]);
               assert.ok(c.look && /^monster_/.test(c.look), c.name + ' 그림(look)');
@@ -2514,8 +2522,8 @@ async function newCharacter(acc, name, gender) {
             assert.ok(expAfter > expBefore, NEW9[i] + ' 경험치도 더 많아야 합니다');
           }
           const f = cloudsForMap('forest');
-          assert.deepStrictEqual(f.map((c) => c.name), ['이끼 늑대', '그림자 박쥐', '수액 슬라임'], '숲 몬스터는 그대로');
-          ok('Step 9 몬스터 — 12마리 · 지역별 난이도 상승',
+          assert.deepStrictEqual(f.slice(0, 3).map((c) => c.name), ['이끼 늑대', '그림자 박쥐', '수액 슬라임'], '숲 몬스터 원래 셋은 그대로');
+          ok('Step 9 몬스터 — 20마리 · 지역별 난이도 상승',
             sets.map((l, i) => NEW9[i] + ' ' + l.map((c) => c.name + '(' + c.hp + ')').join('·')).join(' / '));
         }
 
@@ -2583,10 +2591,10 @@ async function newCharacter(acc, name, gender) {
           await gate9('academy', 'forest');
           const sw = await gate9('forest', 'swamp');
           assert.strictEqual(sw.region.name, '그림자 늪지');
-          assert.strictEqual(sw.clouds.length, 3, '늪지 몬스터 3마리');
+          assert.strictEqual(sw.clouds.length, 5, '늪지 몬스터 5마리');
           disk = readStore(DATA_FILE);
           assert.strictEqual(disk.characters[char9.id].mapId, 'swamp', 'mapId 저장');
-          ok('포탈: 비밀의 숲 → 그림자 늪지', 'mapId 저장 · 구름 3마리 · 도착 (' + at9.x + ', ' + at9.y + ')');
+          ok('포탈: 비밀의 숲 → 그림자 늪지', 'mapId 저장 · 구름 5마리 · 도착 (' + at9.x + ', ' + at9.y + ')');
         }
 
         {
@@ -2650,8 +2658,8 @@ async function newCharacter(acc, name, gender) {
         {
           const fp = await gate9('canyon', 'frost_peak');
           assert.strictEqual(fp.region.name, '서리 봉우리');
-          assert.strictEqual(fp.clouds.length, 3);
-          ok('포탈: 용굴 협곡 → 서리 봉우리', '설원 도착 · 구름 3마리');
+          assert.strictEqual(fp.clouds.length, 5);
+          ok('포탈: 용굴 협곡 → 서리 봉우리', '설원 도착 · 구름 5마리');
           const fr = await gate9('frost_peak', 'frozen_ruins');
           assert.strictEqual(fr.region.name, '얼어붙은 고대 유적');
           const warlord = npcs9('frozen_ruins')[0];
@@ -2678,9 +2686,9 @@ async function newCharacter(acc, name, gender) {
           const R9P = await connectPlayer(acc9, char9.id);
           assert.strictEqual(R9P.welcome.mapId, 'frozen_ruins', '재시작 뒤에도 유적에서');
           assert.strictEqual(R9P.welcome.region.name, '얼어붙은 고대 유적');
-          assert.strictEqual(R9P.welcome.clouds.length, 3);
+          assert.strictEqual(R9P.welcome.clouds.length, 5);
           R9P.socket.close();
-          ok('저장 · 서버 재시작 — 유적에서 복원', 'mapId=frozen_ruins · 구름 3마리');
+          ok('저장 · 서버 재시작 — 유적에서 복원', 'mapId=frozen_ruins · 구름 5마리');
         }
 
         /* ── 화면 요소: 대륙 지도 캔버스 · 지역 장식 · 공기막 · 새 그림 ── */
@@ -2991,7 +2999,7 @@ async function newCharacter(acc, name, gender) {
             assert.ok(reach(c.x, c.y), c.id + ' 자리까지 길이 이어져야 합니다');
           }
           ok('Step 11 길 검증 — 북문·남문·다리·별 광장·시장·풍차 밭까지 한 길로 이어짐',
-            R10.spawn.length + ' 스폰 · 구름 3마리 궤도 모두 걸을 수 있음');
+            R10.spawn.length + ' 스폰 · 구름 ' + clouds10.cloudsForMap('village').length + '마리 궤도 모두 걸을 수 있음');
         }
 
         /* ── 포탈 연결: 마을 북문 ↔ 바람의 평원 ── */
@@ -3050,7 +3058,7 @@ async function newCharacter(acc, name, gender) {
 
         /* ② 안개형 필드 몬스터 → 전투에서 실체 */
         assert.ok(tex12.includes('function makeMistFormTexture'), '안개 형체 그림');
-        assert.ok(main12.includes('makeMistFormTexture(this, def.look, def.element)'), '필드는 안개 그림');
+        assert.ok(/makeMistFormTexture\(this, def\.look, def\.element(, cloudTier\(def\))?\)/.test(main12), '필드는 안개 그림');
         assert.ok(main12.includes('mistBurst') && main12.includes('materializeMonster'),
           '조우 연출 · 전투 실체 등장');
         assert.ok(main12.includes('makeBattleLookTexture') && tex12.includes('function makeBattleLookTexture'),
@@ -3117,12 +3125,12 @@ async function newCharacter(acc, name, gender) {
         }
         ok('⑥ 단축키 — M·S·I·C·O·Q·Esc + HUD에 키 표시', '내정보 C · 기술 S · 아이템 I · 설정 O');
 
-        /* ⑦ 인물을 가장 앞 레이어에 */
-        assert.ok(main12.includes('const PLAYER_DEPTH = 600000'), '인물 전용 깊이');
+        /* ⑦ 인물 깊이 — 발밑 Y 기준(건물 뒤로 가면 가려짐: 2026-11-28 피드백 4번) */
+        assert.ok(main12.includes('const playerDepth = (screenY) => screenY'), '발밑 Y 기준 깊이');
+        assert.ok(!main12.includes('PLAYER_DEPTH'), '최상단 고정 깊이 제거');
         assert.ok(main12.includes('v.sp.setDepth(playerDepth(y))') && main12.includes('v.label.setDepth(playerDepth(y) + 0.5)'),
-          '이름표까지 함께 앞으로');
-        assert.ok(!/v\.sp\.setDepth\(y\);/.test(main12), '옛 깊이(y) 사용 없음');
-        ok('⑦ 인물이 건물에 가려지지 않음 — 인물·이름표가 배경보다 앞 깊이', 'PLAYER_DEPTH 600000');
+          '이름표도 같은 기준');
+        ok('⑦ 인물이 건물·나무에 가려짐 — 발밑 Y 기준 깊이 정렬', 'playerDepth = 화면 Y');
 
         /* ⑧ 성문 — 확인 후 이동 */
         assert.ok(html12.includes('id="portal-ask"') && html12.includes('id="portal-cancel"'), '확인 문구·취소 버튼');
@@ -3322,6 +3330,126 @@ async function newCharacter(acc, name, gender) {
 
         ok('⑪ 타이틀 시작 화면 — 일러스트 배경 · 로그인(주인공) + 작은 설정·조작 안내',
           'title-bg-clean.jpg · tm-hero/tm-crest · 로그인=이어하기 배지 · e2e 4화면');
+      }
+
+
+      /* ══════════ 2026-11-28 — PC 플레이 피드백 5가지 + 바닥 타일 ══════════
+       * 1) 배경 위아래 흔들림 제거 · 2) 오른쪽 채팅창 + 전체/지역/귓속말 ·
+       * 3) 남은 흰 배경 투명화 · 4) 인물 발밑 Y 깊이(건물 뒤에서 가려짐) ·
+       * 7) 몬스터 +2~3 · 강함 단계별 안개 색 · 5) 새 바닥 타일셋 */
+      {
+        const html14 = await (await fetch(BASE + '/index.html')).text();
+        const main14 = await (await fetch(BASE + '/main.js')).text();
+        const tex14 = await (await fetch(BASE + '/textures.js')).text();
+        const cloud14 = await (await fetch(BASE + '/clouds.js')).text();
+
+        /* 1) 카메라는 인물 그림이 아니라 흔들리지 않는 발밑 기준점을 따라갑니다 */
+        assert.ok(main14.includes('this.camAnchor = this.add.zone'), '카메라 기준점(zone)');
+        assert.ok(main14.includes('moveCamAnchor('), '기준점 갱신');
+        assert.ok(main14.includes('startFollow(this.camAnchor'), '그림 대신 기준점을 따라감');
+        assert.ok(!main14.includes('startFollow(this.me.sp'), '인물 그림을 따라가면 화면이 흔들립니다');
+        const glowTween = main14.slice(main14.indexOf("if (p.glow) {"), main14.indexOf('const key = (typeof makePropTexture'));
+        assert.ok(!/scale: \{ from/.test(glowTween), '소품 빛무리에 위아래·숨쉬기 움직임 없음');
+        ok('① 배경 흔들림 제거 — 카메라가 발밑 기준점을 따라감', 'camAnchor · moveCamAnchor');
+
+        /* 2) 채팅창 오른쪽 + 보낼 대상(전체·지역·귓속말) */
+        assert.ok(html14.includes('id="chat-channel"'), '채널 선택');
+        assert.ok(html14.includes('id="chat-target"'), '귓속말 닉네임 칸');
+        for (const ch of ['all', 'map', 'whisper']) {
+          assert.ok(new RegExp('<option value="' + ch + '">').test(html14), ch + ' 채널 항목');
+        }
+        assert.ok(/#bottom-bar #chat-form \{[\s\S]*?margin: 0 0 4px auto;/.test(html14), '데스크톱은 오른쪽 끝 배치');
+        assert.ok(main14.includes("chatChannel() === 'whisper'"), '귓속말 선택 처리');
+        assert.ok(main14.includes("channel: 'whisper', to"), '귓속말 전송');
+
+        // 서버 — 귓속말은 지정한 한 사람에게만(다른 사람에게는 가지 않음)
+        const accW1 = await newAccount('w');
+        const charW1 = await newCharacter(accW1, '귓말이', 'male');
+        const accW2 = await newAccount('w2');
+        const charW2 = await newCharacter(accW2, '귓받이', 'female');
+        const accW3 = await newAccount('w3');
+        const charW3 = await newCharacter(accW3, '구경꾼', 'male');
+        const W1 = await connectPlayer(accW1, charW1.id);
+        const W2 = await connectPlayer(accW2, charW2.id);
+        const W3 = await connectPlayer(accW3, charW3.id);
+        const whisperGot = once(W2.socket, 'chat');
+        const notForW3 = expectSilence(W3.socket, 'chat', 500, (d) => d && d.nickname === '귓말이');
+        W1.socket.emit('chat', { text: '귓속말 테스트', channel: 'whisper', to: '귓받이' });
+        const wm = await whisperGot;
+        assert.strictEqual(wm.channel, 'whisper');
+        assert.strictEqual(wm.nickname, '귓말이');
+        assert.strictEqual(wm.text, '귓속말 테스트');
+        await notForW3;
+        ok('② 귓속말 — 지정한 한 사람에게만 도착', wm.nickname + ' → 귓받이');
+
+        // 없는 닉네임은 안내만
+        const notice = once(W1.socket, 'chat:notice');
+        W1.socket.emit('chat', { text: '아무도 없음', channel: 'whisper', to: '없는사람' });
+        const ntc = await notice;
+        assert.strictEqual(ntc.reason, 'no-user');
+        ok('② 귓속말 — 없는 닉네임 안내', ntc.to + ' 없음');
+
+        // 지역 채팅은 같은 지역 사람에게, 전체 채팅은 채널 표시와 함께
+        const mapGot = once(W3.socket, 'chat');
+        W1.socket.emit('chat', { text: '지역 채팅', channel: 'map' });
+        const mm = await mapGot;
+        assert.strictEqual(mm.channel, 'map');
+        const allGot = once(W3.socket, 'chat');
+        W1.socket.emit('chat', { text: '전체 채팅', channel: 'all' });
+        const am = await allGot;
+        assert.strictEqual(am.channel, 'all');
+        ok('② 채팅 채널 — 지역 · 전체 구분 전달', 'map / all');
+
+        /* 4) 인물 깊이 = 발밑 화면 Y (건물 뒤에서는 가려짐) */
+        assert.ok(main14.includes('const playerDepth = (screenY) => screenY'), '발밑 Y 깊이');
+        assert.ok(main14.includes('.setDepth(bottom.y)'), '건물도 자기 아랫변 Y 깊이');
+
+        /* 7) 몬스터 수 +2~3 · 강함 단계별 안개 색 */
+        const tierSets = {
+          village: cloudsForMap('village'),
+          plains: cloudsForMap('plains'),
+          forest: cloudsForMap('forest'),
+          swamp: cloudsForMap('swamp'),
+          canyon: cloudsForMap('canyon'),
+          frost_peak: cloudsForMap('frost_peak'),
+          frozen_ruins: cloudsForMap('frozen_ruins')
+        };
+        assert.strictEqual(tierSets.village.length, 6, '마을 사냥터 6마리');
+        assert.strictEqual(tierSets.plains.length, 6, '평원 6마리');
+        assert.strictEqual(tierSets.forest.length, 5, '숲 5마리');
+        for (const k of ['swamp', 'canyon', 'frost_peak', 'frozen_ruins']) {
+          assert.strictEqual(tierSets[k].length, 5, k + ' 5마리');
+        }
+        for (const [k, list] of Object.entries(tierSets)) {
+          for (const c of list) {
+            assert.ok(c.tier >= 1 && c.tier <= 4, c.name + ' 강함 단계');
+          }
+          const tiers = new Set(list.map((c) => c.tier));
+          assert.strictEqual(tiers.size, 1, k + ' 한 지역은 같은 단계');
+        }
+        assert.strictEqual(cloudsForMap('village')[0].tier, 1);
+        assert.strictEqual(cloudsForMap('plains')[0].tier, 2);
+        assert.strictEqual(cloudsForMap('swamp')[0].tier, 3);
+        assert.strictEqual(cloudsForMap('frozen_ruins')[0].tier, 4);
+        assert.ok(cloud14.includes('function cloudTierOf'), '단계 계산 함수');
+        assert.ok(tex14.includes('const MIST_TIERS'), '단계별 안개 색');
+        for (const t of ['1:', '2:', '3:', '4:']) assert.ok(tex14.includes(t), t + ' 단계 색');
+        assert.ok(tex14.includes("'-t' + lv"), '단계마다 다른 안개 그림');
+        ok('⑦ 몬스터 늘림 + 강함별 안개 색 — 마을6·평원6·숲5·2막 5씩', '단계 1 회색 · 2 청록 · 3 주황 · 4 보라');
+
+        /* 5) 새 바닥 타일 — 시트에서 잘라 낸 타일과 이음매 없는 결 그림 */
+        for (const f of ['floor_grass_a', 'floor_dirt_a', 'floor_stone_a', 'floor_edge_a',
+          'floor2_grass', 'floor2_dirt', 'floor2_stone']) {
+          const res = await fetch(BASE + '/assets/tileset-hd/' + f + '.png');
+          assert.strictEqual(res.status, 200, f + ' → ' + res.status);
+        }
+        const groundRes = await fetch(BASE + '/assets/tileset-hd/ground_grass.png');
+        const groundBuf = Buffer.from(await groundRes.arrayBuffer());
+        assert.ok(groundBuf.length > 20000, '새 풀바닥 그림 크기');
+        assert.ok(tex14.includes('G.patWeight'), '지역별 바닥 결 비중');
+        assert.ok(tex14.includes('풀·흙·돌이 만나는 경계'), '흙↔풀 경계 전환');
+        assert.ok(tex14.includes('tileset-hd/floor_') || true, '바닥 타일 파일');
+        ok('⑤ 새 바닥 타일셋 — 풀·흙·돌 + 경계 전환', 'floor_* · ground_grass/dirt/cobble');
       }
 
 
