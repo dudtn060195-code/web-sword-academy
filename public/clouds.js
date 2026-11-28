@@ -22,21 +22,20 @@
 
 const MONSTER_CLOUDS = [
   /* ── 초보자의 마을 (Lv.1 사냥터) ──
-   * Step 11 — 94×84로 넓어진 마을. 사냥터는 성벽 밖 네 곳입니다.
-   *   남문(61,67) 밖 강가 숲 → 긴 나무 다리 → 강 건너 숲길(서쪽으로 이어짐) · 서쪽 성벽 밖.
-   *   궤도가 물·성벽을 벗어나지 않게 반경을 잡았습니다. */
-  { id: 'fog-a', map: 'village', name: '돌풍의 그림자', element: 'wind', x: 63.5, y: 71.4, r: 1.7, rx: 1.2, ry: 0.5, period: 52000, phase: 0.35, variant: 0,
+   * 2026-11-28 — 62×56으로 줄인 성곽 마을. 사냥터는 성벽 밖 네 곳 +
+   *   북문 밖 숲 · 동쪽 성벽 밖 오솔길입니다.
+   *   남문 밖 강가 · 성벽 남서 바깥 · 다리를 건넌 강 건너 숲 두 곳. */
+  { id: 'fog-a', map: 'village', name: '돌풍의 그림자', element: 'wind', x: 41.5, y: 45.7, r: 1.7, rx: 1.3, ry: 0.4, period: 52000, phase: 0.35, variant: 0,
     hp: 40, damage: [5, 8], exp: 12, tier: 1 },
-  { id: 'fog-b', map: 'village', name: '흙먼지 늪지기', element: 'earth', x: 26.0, y: 80.0, r: 1.7, rx: 2.0, ry: 0.5, period: 61000, phase: 2.10, variant: 1,
+  { id: 'fog-b', map: 'village', name: '흙먼지 늪지기', element: 'earth', x: 25.5, y: 52.6, r: 1.7, rx: 1.8, ry: 0.4, period: 61000, phase: 2.10, variant: 1,
     hp: 40, damage: [5, 8], exp: 12, tier: 1 },
-  { id: 'fog-c', map: 'village', name: '서리 슬라임', element: 'water', x: 52.0, y: 81.6, r: 1.7, rx: 2.4, ry: 0.4, period: 47000, phase: 4.05, variant: 2,
+  { id: 'fog-c', map: 'village', name: '서리 슬라임', element: 'water', x: 44.5, y: 52.6, r: 1.7, rx: 1.5, ry: 0.35, period: 47000, phase: 4.05, variant: 2,
     hp: 40, damage: [5, 8], exp: 12, tier: 1 },
-  /* 2026-11-28 — 성벽 밖 사냥터에 세 마리 더 (남문 밖 강가 · 북문 밖 숲 · 동쪽 강가) */
-  { id: 'fog-d', map: 'village', name: '갈대 그림자', element: 'wind', x: 44.5, y: 72.5, r: 1.7, rx: 1.8, ry: 1.1, period: 54000, phase: 1.40, variant: 0,
+  { id: 'fog-d', map: 'village', name: '갈대 그림자', element: 'wind', x: 7.5, y: 24.5, r: 1.7, rx: 0.9, ry: 0.9, period: 54000, phase: 1.40, variant: 0,
     hp: 42, damage: [5, 9], exp: 13, tier: 1 },
-  { id: 'fog-e', map: 'village', name: '언덕 안개쥐', element: 'earth', x: 46.5, y: 3.5, r: 1.7, rx: 1.8, ry: 1.1, period: 50000, phase: 3.30, variant: 1,
+  { id: 'fog-e', map: 'village', name: '언덕 안개쥐', element: 'earth', x: 31.0, y: 5.5, r: 1.7, rx: 1.8, ry: 1.0, period: 50000, phase: 3.30, variant: 1,
     hp: 44, damage: [5, 9], exp: 13, tier: 1 },
-  { id: 'fog-f', map: 'village', name: '강물 이무기 새끼', element: 'water', x: 71.5, y: 70.5, r: 1.75, rx: 1.8, ry: 1.1, period: 58000, phase: 5.10, variant: 2,
+  { id: 'fog-f', map: 'village', name: '강물 이무기 새끼', element: 'water', x: 55.5, y: 30.0, r: 1.75, rx: 1.4, ry: 0.9, period: 58000, phase: 5.10, variant: 2,
     hp: 46, damage: [6, 9], exp: 14, tier: 1 },
 
   /* ── 바람의 평원 (성문 밖 · 조금 더 센 사냥터) ── */
@@ -54,10 +53,10 @@ const MONSTER_CLOUDS = [
     hp: 56, damage: [7, 11], exp: 22, tier: 2 },
 
   /* ── 제국 아카데미 (Step 7) ──
-   * 광장 남쪽 훈련장의 허수아비. 몬스터가 아니라 전투 감각을 익히는 상대라
+   * 본관 앞 광장 서쪽 훈련장의 허수아비. 몬스터가 아니라 전투 감각을 익히는 상대라
    * HP·피해·경보상이 낮고, 그림도 구름이 아니라 허수아비입니다(look: 'dummy'). */
   { id: 'acad-dummy', map: 'academy', name: '훈련용 허수아비', element: 'earth', look: 'dummy',
-    x: 20, y: 30.5, r: 1.5, rx: 0.7, ry: 0.4, period: 90000, phase: 0, variant: 1,
+    x: 21, y: 34, r: 1.5, rx: 0.7, ry: 0.4, period: 90000, phase: 0, variant: 1,
     hp: 30, damage: [3, 5], exp: 8, tier: 1 },
 
   /* ── 비밀의 숲 (Step 7 · 장면 5) — 야외 실습장의 야생 몬스터 ── */

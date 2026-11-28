@@ -2884,7 +2884,7 @@ async function newCharacter(acc, name, gender) {
     }
 
       /* ============================================================
-       * 16. Step 10 — 초보자의 마을: 영무 님 그림대로 다시 지은 성곽 도시
+       * 16. Step 10 — 초보자의 마을: 아담하고 밀도 있는 성곽 마을 (62×56)
        * ============================================================ */
       {
         const cfg10 = require('../public/config.js');
@@ -2897,34 +2897,34 @@ async function newCharacter(acc, name, gender) {
 
         /* ── 설정: 크기·광장·성벽·성문·포탈 ── */
         {
-          assert.deepStrictEqual([R10.world.w, R10.world.h], [94, 84], '마을 94×84 (Step 11 — 그림 비율로 약 2배 확장)');
+          assert.deepStrictEqual([R10.world.w, R10.world.h], [62, 56], '마을 62×56 (2026-11-28 — 아담한 시작 마을로 축소)');
           assert.strictEqual(R10.portals.length, 1, '성문 포탈은 하나(북문)');
           assert.strictEqual(R10.portals[0].to, 'plains');
-          assert.deepStrictEqual(R10.world.plaza, { x: 47.5, y: 41.5, r: 9.8 }, '가운데 분수 광장');
+          assert.deepStrictEqual(R10.world.plaza, { x: 31, y: 27.6, r: 6.2 }, '가운데 분수 광장');
           assert.strictEqual(R10.world.plazaCross, false, '광장 십자길은 그리지 않음');
-          assert.deepStrictEqual(R10.world.starPaving, [{ x: 70, y: 54, r: 6.4 }], '별 문양 수련 광장');
+          assert.deepStrictEqual(R10.world.starPaving, [{ x: 43.5, y: 33, r: 3.9 }], '별 문양 수련 광장');
           assert.strictEqual(R10.world.plots.length, 4, '북서쪽 밭 네 블록');
           assert.ok(R10.world.streams.length >= 1, '남쪽으로 흐르는 강');
           assert.ok(R10.world.bridges.length >= 1, '강을 건너는 다리');
           assert.strictEqual(R10.world.walls.length, 1, '성벽 한 줄');
           assert.strictEqual(R10.world.wallGaps.length, 2, '성문 둘(북문·남문)');
-          assert.deepStrictEqual(R10.world.blockers, [{ x: 46, y: 40, w: 3, h: 3 }], '분수대 자리');
+          assert.deepStrictEqual(R10.world.blockers, [{ x: 30, y: 26, w: 3, h: 3 }], '분수대 자리');
           assert.deepStrictEqual(R10.portals.map((p) => p.to), ['plains']);
           assert.deepStrictEqual(R10.world.gates.map((g) => g.label), ['바람의 평원 →', '남문 · 강가']);
-          ok('Step 11 설정 — 94×84 성곽 도시 · 분수 광장 · 남북 성문',
+          ok('2026-11-28 설정 — 62×56 아담한 성곽 마을 · 분수 광장 · 남북 성문',
             '성벽 + 성문 2 · 별 광장 · 밭 4블록 · 강 · 다리');
         }
 
         /* ── 성벽: 벽 타일 · 그림 조각 · 통행 ── */
         {
           const wallTiles = tileCount(T.WALL);
-          assert.ok(wallTiles > 200, '성벽 타일 ' + wallTiles);
+          assert.ok(wallTiles > 120, '성벽 타일 ' + wallTiles);
           assert.strictEqual(W10.wallPieces.length, wallTiles, '성벽 그림 조각 수 = 성벽 타일 수');
-          assert.strictEqual(world10.isWalkable(W10, 13.5, 42.5), false, '성벽 위는 걸을 수 없음');
+          assert.strictEqual(world10.isWalkable(W10, 9.5, 28.5), false, '성벽 위는 걸을 수 없음');
           assert.strictEqual(world10.isWalkable(W10, R10.portals[0].x, R10.portals[0].y), true,
             '북문 통로는 걸을 수 있음');
-          assert.ok(tileCount(T.WATER) > 400, '강물 타일 ' + tileCount(T.WATER));
-          ok('Step 11 성벽 — 타일 ' + wallTiles + '칸이 마을을 두르고 그림도 같은 수',
+          assert.ok(tileCount(T.WATER) > 150, '강물 타일 ' + tileCount(T.WATER));
+          ok('2026-11-28 성벽 — 타일 ' + wallTiles + '칸이 마을을 두르고 그림도 같은 수',
             '벽은 막히고 북문 통로는 열려 있음 · 강물 ' + tileCount(T.WATER) + '칸');
         }
 
@@ -2934,15 +2934,15 @@ async function newCharacter(acc, name, gender) {
             assert.ok(world10.isWalkable(W10, s[0], s[1]), '스폰 (' + s[0] + ',' + s[1] + ')');
           }
           assert.ok(world10.isWalkable(W10, R10.safe.x, R10.safe.y), '안전 지점(분수 광장 남쪽)');
-          assert.strictEqual(W10.grid[40 * W10.W + 46], T.BUILD, '분수대 자리는 막혀 있음');
+          assert.strictEqual(W10.grid[27 * W10.W + 30], T.BUILD, '분수대 자리는 막혀 있음');
           for (const b of W10.buildings) {
             for (let y = b.y; y < b.y + b.h; y++) {
               for (let x = b.x; x < b.x + b.w; x++) {
                 assert.strictEqual(W10.grid[y * W10.W + x], T.BUILD, '건물 (' + b.x + ',' + b.y + ') 발자국');
               }
             }
-            const ex = (b.x + b.w / 2 - 47) / 34;
-            const ey = (b.y + b.h / 2 - 42) / 28;
+            const ex = (b.x + b.w / 2 - 31) / 21.5;
+            const ey = (b.y + b.h / 2 - 28) / 17;
             assert.ok(ex * ex + ey * ey < 0.9, '건물 (' + b.x + ',' + b.y + ') 은 성벽 안');
           }
           for (let i = 0; i < W10.buildings.length; i++) {
@@ -2953,7 +2953,7 @@ async function newCharacter(acc, name, gender) {
               assert.ok(apart, '건물끼리 겹치지 않음');
             }
           }
-          ok('Step 11 스폰·건물 — 스폰 10곳과 안전 지점이 광장 돌바닥 위',
+          ok('2026-11-28 스폰·건물 — 스폰 10곳과 안전 지점이 광장 돌바닥 위',
             R10.spawn.length + '곳 · 건물 ' + W10.buildings.length + '채 · 분수대 자리 막힘');
         }
 
@@ -2977,14 +2977,14 @@ async function newCharacter(acc, name, gender) {
           const reach = (x, y) => seen.has(Math.floor(y) * W10.W + Math.floor(x));
           const spots = {
             '북문': [R10.portals[0].x, R10.portals[0].y],
-            '북문 밖': [47, 10],
-            '남문 밖': [62.5, 70],
-            '나무 다리': [63, 77.5],
-            '다리 건너 숲': [52, 81.5],
-            '별 광장': [70, 54],
-            '시장길': [66, 43.5],
-            '풍차 밭': [26, 35],
-            '대저택 앞': [64, 30.5]
+            '북문 밖': [31, 6],
+            '남문 밖': [40.1, 45.5],
+            '나무 다리': [40.9, 50.4],
+            '다리 건너 숲': [30, 52.6],
+            '별 광장': [43.5, 33],
+            '시장길': [40, 25],
+            '풍차 밭': [17, 20],
+            '대저택 앞': [41, 20]
           };
           for (const name in spots) {
             assert.ok(reach(spots[name][0], spots[name][1]), name + ' 까지 길이 이어져야 합니다');
@@ -2998,7 +2998,7 @@ async function newCharacter(acc, name, gender) {
             }
             assert.ok(reach(c.x, c.y), c.id + ' 자리까지 길이 이어져야 합니다');
           }
-          ok('Step 11 길 검증 — 북문·남문·다리·별 광장·시장·풍차 밭까지 한 길로 이어짐',
+          ok('2026-11-28 길 검증 — 북문·남문·다리·별 광장·시장·풍차 밭까지 한 길로 이어짐',
             R10.spawn.length + ' 스폰 · 구름 ' + clouds10.cloudsForMap('village').length + '마리 궤도 모두 걸을 수 있음');
         }
 
@@ -3011,7 +3011,7 @@ async function newCharacter(acc, name, gender) {
           assert.ok(world10.isWalkable(W10, back.arrive.x, back.arrive.y), '평원 → 마을 도착지(북문 안쪽)');
           const d = Math.hypot(back.arrive.x - R10.portals[0].x, back.arrive.y - R10.portals[0].y);
           assert.ok(d > R10.portals[0].r + cfg10.BATTLE.contactPad, '도착지가 성문 포탈 밖');
-          ok('Step 11 포탈 — 마을 북문 ↔ 바람의 평원 왕복', '도착지 (' + back.arrive.x + ', ' + back.arrive.y + ')');
+          ok('2026-11-28 포탈 — 마을 북문 ↔ 바람의 평원 왕복', '도착지 (' + back.arrive.x + ', ' + back.arrive.y + ')');
         }
 
         /* ── 그림: 성곽 도시 소품이 코드 픽셀로 그려지는가 ── */
@@ -3032,7 +3032,7 @@ async function newCharacter(acc, name, gender) {
           for (const p of R10.world.props) {
             assert.ok(/^v-/.test(p.look) || looks.has(p.look), '소품 그림 이름 ' + p.look);
           }
-          ok('Step 11 그림 — 성벽·분수·풍차·성문·노점·다리·깃발·이랑·화단',
+          ok('2026-11-28 그림 — 성벽·분수·풍차·성문·노점·다리·깃발·이랑·화단',
             R10.world.props.length + '개 소품 · 성벽 ' + W10.wallPieces.length + '장');
         }
       }
@@ -3069,18 +3069,18 @@ async function newCharacter(acc, name, gender) {
         /* ③ 클릭 이동 + 길찾기 (A*) */
         const vw = world12.buildWorld(REGIONS.village);
         const gate = REGIONS.village.portals[0];
-        const road = world12.findPath(vw, 45.8, 45.4, gate.x, gate.y);
+        const road = world12.findPath(vw, 29.9, 30.6, gate.x, gate.y);
         assert.ok(road.length > 0, '마을 스폰 → 북문 길');
         assert.ok(road.every((p) => world12.isWalkable(vw, p.x, p.y)), '길의 모든 지점을 걸을 수 있음');
         assert.ok(road.length < 60, '길이 곧게 줄어듦(' + road.length + '칸)');
-        assert.deepStrictEqual(world12.findPath(vw, 45.8, 45.4, 45.8, 45.4), [], '제자리 클릭은 빈 길');
+        assert.deepStrictEqual(world12.findPath(vw, 29.9, 30.6, 29.9, 30.6), [], '제자리 클릭은 빈 길');
         // 막힌 자리(성벽)를 누르면 가까운 걸을 수 있는 칸으로
         const wallSpot = (() => {
           for (const p of vw.wallPieces) return p;
           return null;
         })();
         if (wallSpot) {
-          const near = world12.findPath(vw, 45.8, 45.4, wallSpot.x + 0.5, wallSpot.y + 0.5);
+          const near = world12.findPath(vw, 29.9, 30.6, wallSpot.x + 0.5, wallSpot.y + 0.5);
           assert.ok(near.length > 0, '막힌 자리 클릭 → 가까운 빈 칸');
           const last = near[near.length - 1];
           assert.ok(world12.isWalkable(vw, last.x, last.y), '도착지는 걸을 수 있는 곳');
@@ -3451,6 +3451,171 @@ async function newCharacter(acc, name, gender) {
         assert.ok(tex14.includes('tileset-hd/floor_') || true, '바닥 타일 파일');
         ok('⑤ 새 바닥 타일셋 — 풀·흙·돌 + 경계 전환', 'floor_* · ground_grass/dirt/cobble');
       }
+
+      /* ============================================================
+       * 17. 2026-11-28 — 초보자 마을 축소 · 제국 아카데미 도시 확장
+       *   (영무 님 6번 선택: 아카데미 맵 자체를 도시처럼 — 상점가·주택·콜로세움)
+       * ============================================================ */
+      {
+        const cfg16 = require('../public/config.js');
+        const world16 = require('../public/world.js');
+        const clouds16 = require('../public/clouds.js');
+        const fs16 = require('fs');
+        const V = cfg16.REGIONS.village;
+        const A = cfg16.REGIONS.academy;
+        const WV = world16.buildWorld(V);
+        const WA = world16.buildWorld(A);
+        const travel = (world, region) => {
+          const start = [Math.floor(region.spawn[0][0]), Math.floor(region.spawn[0][1])];
+          const seen = new Set([start[1] * world.W + start[0]]);
+          const q = [start];
+          while (q.length) {
+            const [x, y] = q.shift();
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+              const nx = x + dx;
+              const ny = y + dy;
+              if (nx < 0 || ny < 0 || nx >= world.W || ny >= world.H) continue;
+              const id = ny * world.W + nx;
+              if (seen.has(id)) continue;
+              if (!world16.isWalkable(world, nx + 0.5, ny + 0.5)) continue;
+              seen.add(id);
+              q.push([nx, ny]);
+            }
+          }
+          return (x, y) => seen.has(Math.floor(y) * world.W + Math.floor(x));
+        };
+
+        /* ── 마을: 62×56으로 줄고, 광장→북문 거리가 짧아졌는가 ── */
+        {
+          assert.deepStrictEqual([V.world.w, V.world.h], [62, 56], '마을 62×56');
+          const far = Math.abs(V.portals[0].y - V.world.plaza.y);
+          assert.ok(far < 18, '광장 → 북문 세로 거리 ' + far.toFixed(1) + '타일 (예전 26.5)');
+          assert.strictEqual(clouds16.cloudsForMap('village').length, 6, '마을 사냥터 6마리 유지');
+          for (const c of clouds16.cloudsForMap('village')) {
+            assert.strictEqual(c.tier, 1, c.name + ' tier 1');
+            for (let i = 0; i < 48; i++) {
+              const pt = clouds16.cloudPosAt(c, (i / 48) * c.period);
+              assert.ok(world16.isWalkable(WV, pt.x, pt.y), c.id + ' 궤도');
+            }
+          }
+          ok('마을 축소 — 62×56 · 광장→북문 ' + far.toFixed(1) + '타일 · 사냥터 6마리 tier 1',
+            '성벽·분수 광장·풍차 밭·강과 다리·시장·별 광장 그대로');
+        }
+
+        /* ── 아카데미: 88×76 도시 · 네 구역(본관·콜로세움·상점가·주택가) ── */
+        {
+          assert.deepStrictEqual([A.world.w, A.world.h], [88, 76], '아카데미 88×76 (예전 40×40)');
+          const hall = WA.buildings.find((b) => b.kind === 'hall' && b.w >= 12 && !b.art);
+          assert.ok(hall && hall.w === 14 && hall.h === 7, '본관 14×7 발자국');
+          const col = WA.buildings.find((b) => b.art === 'colosseum');
+          assert.ok(col, '콜로세움 배치');
+          assert.deepStrictEqual([col.w, col.h], [10, 10], '콜로세움 발자국 10×10');
+          let colTiles = 0;
+          for (let y = col.y; y < col.y + col.h; y++) {
+            for (let x = col.x; x < col.x + col.w; x++) {
+              if (WA.grid[y * WA.W + x] === world16.TILE.BUILD) colTiles++;
+            }
+          }
+          assert.strictEqual(colTiles, 100, '콜로세움 발자국 전체가 막힘(' + colTiles + ')');
+          const hdset = fs16.readFileSync(path.join(__dirname, '..', 'public', 'hdset.js'), 'utf8');
+          assert.ok(hdset.includes('"colosseum"') && hdset.includes('assets/tileset-hd/colosseum.png'),
+            '콜로세움 그림(hdset)');
+          assert.ok(WA.buildings.filter((b) => b.x < 40 && b.y > 40).length >= 3, '상점가 건물 3채 이상');
+          assert.ok(WA.buildings.filter((b) => b.x > 42 && b.y > 40).length >= 5, '주택가 집 5채 이상');
+          assert.ok(A.world.pavings.length >= 10, '대로·골목 ' + A.world.pavings.length + '줄');
+          assert.deepStrictEqual(A.world.blockers, [{ x: 43, y: 37, w: 3, h: 3 }], '중앙 분수대 자리');
+          const propsA = A.world.props || [];
+          assert.ok(propsA.some((p) => p.look === 'v-fountain'), '중앙 광장 분수대');
+          assert.ok(propsA.some((p) => p.look === 'hd_weapon_rack'), '무기 거치대(훈련장)');
+          assert.ok(propsA.filter((p) => p.look === 'v-stall' || p.look === 'v-stall-red').length >= 5,
+            '상점가 노점');
+          assert.ok(propsA.some((p) => p.look === 'v-pillar-banner' && p.x > 55), '콜로세움 앞 깃발 기둥');
+          assert.ok(propsA.filter((p) => p.look === 'hd_well').length >= 2, '주택가 우물');
+          ok('아카데미 도시 확장 — 88×76 · 본관 14×7 · 콜로세움 10×10(전체 막힘)',
+            '상점가 ' + WA.buildings.filter((b) => b.x < 40 && b.y > 40).length + '채 · 주택가 ' +
+            WA.buildings.filter((b) => b.x > 42 && b.y > 40).length + '채 · 소품 ' + propsA.length + '개');
+        }
+
+        /* ── 아카데미: 스폰·포탈·구역별 길 연결 ── */
+        {
+          assert.strictEqual(A.spawn.length, 8, '아카데미 스폰 8곳');
+          for (const s of A.spawn) assert.ok(world16.isWalkable(WA, s[0], s[1]), '스폰 (' + s[0] + ',' + s[1] + ')');
+          assert.ok(world16.isWalkable(WA, A.safe.x, A.safe.y), '안전 지점');
+          assert.strictEqual(WA.grid[38 * WA.W + 44], world16.TILE.BUILD, '분수대 자리는 막힘');
+          assert.deepStrictEqual(A.portals.map((p) => p.to), ['plains', 'forest'], '포탈 둘');
+          const west = A.portals.find((p) => p.to === 'plains');
+          const east = A.portals.find((p) => p.to === 'forest');
+          const WPlains = world16.buildWorld(cfg16.REGIONS.plains);
+          const WForest = world16.buildWorld(cfg16.REGIONS.forest);
+          assert.ok(world16.isWalkable(WPlains, west.arrive.x, west.arrive.y), '아카데미 → 평원 도착지');
+          assert.ok(world16.isWalkable(WForest, east.arrive.x, east.arrive.y), '아카데미 → 숲 도착지');
+          const fromPlains = cfg16.REGIONS.plains.portals.find((p) => p.to === 'academy');
+          const fromForest = cfg16.REGIONS.forest.portals.find((p) => p.to === 'academy');
+          assert.ok(world16.isWalkable(WA, fromPlains.arrive.x, fromPlains.arrive.y), '평원 → 아카데미 도착지');
+          assert.ok(world16.isWalkable(WA, fromForest.arrive.x, fromForest.arrive.y), '숲 → 아카데미 도착지');
+          for (const p of [A.portals[0], A.portals[1], fromPlains, fromForest]) {
+            const target = cfg16.REGIONS[p.to];
+            const tw = world16.buildWorld(target);
+            assert.ok(world16.isWalkable(tw, p.arrive.x, p.arrive.y), p.id + ' 도착지가 걸을 수 있음');
+            // 도착지에서 그 지역의 짝 성문 포탈까지 거리 — 성문 안내가 바로 뜨지 않을 만큼 떨어져 있어야 합니다
+            for (const back of target.portals || []) {
+              if (back.to !== A.key) continue;
+              const d = Math.hypot(back.arrive.x - back.x, back.arrive.y - back.y);
+              assert.ok(d > back.r + 1.1, p.id + ' → ' + target.key + ' 도착지가 성문 안내 범위 밖(' + d.toFixed(1) + ')');
+            }
+          }
+          const reachA = travel(WA, A);
+          const spots = {
+            '서쪽 성문': [west.x, west.y],
+            '동쪽 성문': [east.x, east.y],
+            '중앙 광장': [44, 41],
+            '본관 앞 광장': [31, 33],
+            '훈련장': [21, 34],
+            '콜로세움 앞': [64, 27],
+            '상점가': [34, 45],
+            '주택가': [50, 50],
+            '공원': [22, 58]
+          };
+          for (const name in spots) {
+            const [x, y] = spots[name];
+            assert.ok(world16.isWalkable(WA, x, y), name + ' 자리가 막혀 있음');
+            assert.ok(reachA(x, y), name + ' 까지 길이 이어져야 합니다');
+          }
+          const dummy = clouds16.cloudsForMap('academy')[0];
+          for (let i = 0; i < 36; i++) {
+            const pt = clouds16.cloudPosAt(dummy, (i / 36) * dummy.period);
+            assert.ok(world16.isWalkable(WA, pt.x, pt.y), '허수아비 궤도');
+          }
+          assert.ok(reachA(dummy.x, dummy.y), '허수아비 자리까지 길');
+          ok('아카데미 길 검증 — 성문·광장·본관 앞·훈련장·콜로세움·상점가·주택가·공원',
+            '포탈 왕복 + 도착지가 포탈 밖 · 허수아비 궤도 걸을 수 있음');
+        }
+
+        /* ── 소품이 건물·나무 위에 얹히지 않았는가 (두 지도) ── */
+        {
+          for (const [name, world, region] of [['마을', WV, V], ['아카데미', WA, A]]) {
+            let bad = 0;
+            const inBlocker = (x, y) => (region.world.blockers || []).some((b) =>
+              x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+            for (const p of region.world.props || []) {
+              if (p.glow) continue;
+              // 분수대처럼 '막힘 자리' 위에 세우는 소품은 제외
+              if (inBlocker(Math.floor(p.x), Math.floor(p.y))) continue;
+              const c = world.grid[Math.floor(p.y) * world.W + Math.floor(p.x)];
+              if (c === world16.TILE.BUILD || c === world16.TILE.TREE) bad++;
+            }
+            assert.strictEqual(bad, 0, name + ' 소품이 건물·나무 위: ' + bad);
+          }
+          const main16 = await (await fetch(BASE + '/main.js')).text();
+          assert.ok(main16.includes('const hd = (typeof hdKey === \'function\' && key.indexOf(\'art-hd_\') === 0)'),
+            '건물 그림이 HD 시트 그림을 씀');
+          assert.ok(main16.includes('sp.setDepth(bottom.y)'), '건물 깊이 = 아랫변 화면 Y (앞뒤 가림)');
+          assert.ok(cfg16.WORLD_LIMIT.w >= 88 && cfg16.WORLD_LIMIT.h >= 76, '저장 좌표 한계도 새 지도 크기');
+          ok('앞뒤 가림 — 소품 0건이 건물·나무 위 · 건물 깊이 Y · 좌표 한계 ' +
+            cfg16.WORLD_LIMIT.w + '×' + cfg16.WORLD_LIMIT.h, '콜로세움도 같은 규칙');
+        }
+      }
+
 
 
     c4.close();
