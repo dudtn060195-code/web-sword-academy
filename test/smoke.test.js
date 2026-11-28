@@ -3614,6 +3614,31 @@ async function newCharacter(acc, name, gender) {
           ok('앞뒤 가림 — 소품 0건이 건물·나무 위 · 건물 깊이 Y · 좌표 한계 ' +
             cfg16.WORLD_LIMIT.w + '×' + cfg16.WORLD_LIMIT.h, '콜로세움도 같은 규칙');
         }
+
+        /* ── 2026-11-28 분수 광장 정중앙 — 받침 타원 중심이 광장 원의 중심에 ── */
+        {
+          const mainF = await (await fetch(BASE + '/main.js')).text();
+          assert.ok(mainF.includes('.setOrigin(p.ax != null ? p.ax : 0.5, p.ay != null ? p.ay : 1)'),
+            '소품마다 발밑 기준점(p.ax·p.ay)을 옮길 수 있음');
+          const hdText = require('fs').readFileSync(path.join(__dirname, '..', 'public', 'hdset.js'), 'utf8');
+          const hdF = hdText.match(/"fountain":\s*{\s*src:[^}]*?w:\s*(\d+),\s*h:\s*(\d+)/);
+          assert.ok(hdF, '고품질 분수대 그림 크기');
+          const spriteH = Number(hdF[2]);
+          // 그림 아래끝에서 받침 타원 중심까지 — 스프라이트 픽셀을 재서 잰 값(150px 그림에서 36px)
+          const FOOT_PX = 36;
+          for (const [name, region] of [['마을', V], ['아카데미', A]]) {
+            const plaza = region.world.plaza;
+            const f = (region.world.props || []).find((p) => p.look === 'v-fountain');
+            assert.ok(f, name + ' 분수대 소품');
+            assert.deepStrictEqual([f.x, f.y], [plaza.x, plaza.y], name + ' 분수대 자리 = 광장 원의 중심');
+            assert.strictEqual(typeof f.ay, 'number', name + ' 분수대 발밑 기준점(ay)');
+            const footFromAnchor = (1 - f.ay) * spriteH;   // 기준점에서 그림 아래끝까지(px)
+            assert.ok(Math.abs(footFromAnchor - FOOT_PX) <= 1.5,
+              name + ' 분수대 받침 타원 중심이 타일 좌표에 옴 (' + footFromAnchor.toFixed(1) + 'px)');
+          }
+          ok('2026-11-28 분수 광장 정중앙 — 받침 타원 중심 = 광장 원의 중심',
+            '마을 (31, 27.6) · 아카데미 (44, 38) · ay ' + (V.world.props.find((p) => p.look === 'v-fountain').ay));
+        }
       }
 
 

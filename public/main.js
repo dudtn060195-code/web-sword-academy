@@ -3919,8 +3919,11 @@
           this.add.rectangle(c.x, c.y + 2 - lift / 2, 4, lift, 0x6b4c2c).setDepth(zc.y + 1);
           this.add.rectangle(c.x - 1, c.y + 2 - lift / 2, 2, lift, 0x8a6a42).setDepth(zc.y + 1);
         }
+        /* 2026-11-28 — p.ax · p.ay: 그림의 '발밑 기준점'을 옮깁니다(0~1 비율).
+         * 분수대처럼 받침 타원이 그림 아래 끝에 붙어 있지 않은 소품은 ay = 타원 중심 높이로
+         * 두어야 타일 좌표(=광장 원의 중심)에 받침 한가운데가 놓입니다. */
         const img = this.add.image(c.x, c.y + 2 - lift, key)
-          .setOrigin(0.5, 1)
+          .setOrigin(p.ax != null ? p.ax : 0.5, p.ay != null ? p.ay : 1)
           .setScale(p.s || 1)
           .setDepth(zc.y + 2);
         if (p.flip) img.setFlipX(true);
