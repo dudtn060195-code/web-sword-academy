@@ -2998,6 +2998,18 @@
     pointer-events: none;
   }
 
+  /* 2026-11-29 — 4대 오러 교관은 4분할 일러스트를 초상화 칸에 꽉 채워 씁니다 */
+  .nd-portrait.photo { background: #0a0d0b; }
+  .nd-portrait.photo img {
+    left: 0;
+    top: 0;
+    margin-left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 12%;
+  }
+
   .nd-portrait.empty { display: none; }
 
   .nd-col { flex: 1; min-width: 0; }

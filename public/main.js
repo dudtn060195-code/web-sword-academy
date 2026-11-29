@@ -1635,8 +1635,9 @@
     return cv.toDataURL('image/png');
   }
 
-  function setDialogPortrait(box, img, url) {
+  function setDialogPortrait(box, img, url, photo) {
     if (!box || !img) return;
+    box.classList.toggle('photo', !!url && !!photo);
     if (url) {
       img.src = url;
       box.classList.remove('empty');
@@ -3361,9 +3362,11 @@
     el.npcDialog.classList.remove('hidden');
     if (el.hud) el.hud.classList.add('in-dialog');
     if (el.ndName) el.ndName.textContent = d.name || 'NPC';
-    // Step 8 — 말하는 NPC의 도트 초상화 (그 사람 그림 그대로)
+    // Step 8 — 말하는 NPC의 초상화 (그 사람 그림 그대로)
+    // 2026-11-29 — 4대 오러 교관은 대화창에 4분할 일러스트 초상화(portrait)를 씁니다.
     const npcDef = (typeof npcOf === 'function') ? npcOf(net.mapId, d.npcId) : null;
-    setDialogPortrait(el.ndPortraitBox, el.ndPortrait, npcPortraitDataUrl(npcDef && npcDef.look));
+    const portrait = (npcDef && npcDef.portrait) || (d && d.portrait) || null;
+    setDialogPortrait(el.ndPortraitBox, el.ndPortrait, portrait || npcPortraitDataUrl(npcDef && npcDef.look), !!portrait);
     renderDialogPage();
     renderDialogQuests(d.quests || []);
 
@@ -4345,6 +4348,10 @@
       for (const cfg of list) {
         const s = this.view.center(cfg.x, cfg.y);
         const key = makeNpcTexture(this, cfg.look);
+        /* 2026-11-29 — 영무 님이 보내준 도트는 54~62px 그림이라, 이름표·퀘스트 표시를
+         * 그림 높이에 맞춰 머리 위로 올립니다(예전 코드 픽셀 52px와 같은 규칙). */
+        const artH = (typeof npcArtHeight === 'function') ? npcArtHeight(this, key) : 52;
+        const headY = s.y - Math.max(46, artH + 4);
 
         const shadow = this.add.image(s.x + 6, s.y + 8, this.shadowCast.small)
           .setOrigin(0.34, 0.38)
@@ -4355,14 +4362,14 @@
           .setOrigin(0.5, 1)
           .setScale(1)
           .setDepth(s.y);
-        const label = this.add.text(s.x, s.y - 58, cfg.name, {
+        const label = this.add.text(s.x, headY, cfg.name, {
           fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
           fontSize: '13px',
           color: '#ffe9a8',
           stroke: '#241a08',
           strokeThickness: 4
         }).setOrigin(0.5, 1).setDepth(s.y + 0.5);
-        const mark = this.add.text(s.x, s.y - 80, '', {
+        const mark = this.add.text(s.x, headY - 22, '', {
           fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
           fontSize: '20px',
           fontStyle: 'bold',
@@ -4372,7 +4379,7 @@
         }).setOrigin(0.5, 1).setDepth(s.y + 0.6).setAlpha(0);
 
         this.npcs.push({
-          def: cfg, sp, shadow, label, mark,
+          def: cfg, sp, shadow, label, mark, headY,
           x: s.x, y: s.y, tileX: cfg.x, tileY: cfg.y, markKind: null
         });
       }
@@ -4395,11 +4402,11 @@
         n.mark.setAlpha(text ? (kind === 'progress' ? 0.85 : 1) : 0);
 
         this.tweens.killTweensOf(n.mark);
-        n.mark.setY(n.y - 80);
+        n.mark.setY(n.headY - 22);
         if (text && kind !== 'progress') {
           this.tweens.add({
             targets: n.mark,
-            y: n.y - 86,
+            y: n.headY - 28,
             duration: 950,
             yoyo: true,
             repeat: -1,
@@ -6125,12 +6132,15 @@
     ['— 건물·나무·바위 —', ['hd_house_blue', 'hd_house_red', 'hd_manor', 'hd_watchtower', 'hd_windmill',
       'hd_stall_red', 'hd_stall_blue', 'hd_tree_lush', 'hd_tree_broad', 'hd_tree_fruit', 'hd_well',
       'hd_barrel', 'hd_crates', 'hd_brazier', 'hd_signpost', 'hd_fence', 'hd_rocks', 'hd_academy_pillar']],
-    /* 2026-11-29 — 본관 홀 고품질 타일셋 (영무 님 시트 4장에서 잘라 낸 그림) */
-    ['— 본관 홀 —', ['hd_hall_column', 'hd_hall_column_short', 'hd_hall_banner_v_large', 'hd_hall_banner_v_small',
-      'hd_hall_banner_v_long', 'hd_hall_banner_h', 'hd_hall_door_arch', 'hd_hall_door_arch_tall',
-      'hd_hall_door_small', 'hd_hall_carpet_star', 'hd_hall_runner', 'hd_hall_runner_L',
-      'hd_hall_medallion', 'hd_hall_block_gold', 'hd_hall_stairs_a', 'hd_hall_stairs_b',
-      'hd_hall_stairs_c', 'hd_hall_stairs_d', 'hd_hall_floor_light', 'hd_hall_floor_dark', 'hd_hall_floor_gold']]
+    /* 2026-11-29 — 본관 홀 마스터 타일셋 (영무 님 시트에서 잘라 낸 그림) */
+    ['— 본관 홀 —', ['hd_hall_floor_light', 'hd_hall_floor_dark', 'hd_hall_carpet_star', 'hd_hall_carpet',
+      'hd_hall_medallion', 'hd_hall_railing', 'hd_hall_wall', 'hd_hall_wall_banners', 'hd_hall_wall_window',
+      'hd_hall_window', 'hd_hall_door', 'hd_hall_door_small', 'hd_hall_arch', 'hd_hall_column',
+      'hd_hall_column_alt', 'hd_hall_column_short', 'hd_hall_banner_h', 'hd_hall_banner_v_large',
+      'hd_hall_banner_v_long', 'hd_hall_banner_v_small', 'hd_hall_stairs_a', 'hd_hall_stairs_b',
+      'hd_hall_stairs_c', 'hd_hall_stairs_d', 'hd_hall_stairs_wide', 'hd_hall_bust', 'hd_hall_bookcase',
+      'hd_hall_desk', 'hd_hall_lectern', 'hd_hall_candle_triple', 'hd_hall_crystal', 'hd_hall_chest',
+      'hd_hall_board', 'hd_hall_vase', 'hd_hall_stool', 'hd_hall_candle']]
       ];
   }
 

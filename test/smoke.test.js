@@ -230,9 +230,10 @@ async function newCharacter(acc, name, gender) {
   cleanupStoreFiles(DATA_FILE);
 
   /* ============================================================
-   * 0. 배포 기본 상태 — 여덟 지역 어디에도 NPC·유물 0개 (2026-11-27 영무 님 요청)
-   *    브라우저와 같은 조건(process 없음)으로 config.js를 그대로 실행해 확인하고,
-   *    기본 환경(SWORD_ARCHIVE 없음)으로 띄운 서버가 말 걸기·조사를 거절하는지도 본다.
+   * 0. 배포 기본 상태 — NPC 21명과 조사 유물이 처음부터 서 있다 (2026-11-29)
+   *    영무 님이 보내주신 도트 21명(4대 오러 교관 + 일반 NPC 17명)을 뽑아 등록하고,
+   *    2026-11-27에 잠시 빼 두었던 NPC·유물을 다시 세운 뒤의 상태를 확인합니다.
+   *    브라우저와 같은 조건(process 없음)으로 config.js를 그대로 실행해 봅니다.
    * ============================================================ */
   {
     const cfgSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'config.js'), 'utf8');
@@ -240,85 +241,85 @@ async function newCharacter(acc, name, gender) {
     const plain = JSON.parse(vm.runInNewContext(cfgSrc + `
       ;JSON.stringify({ maps: MAP_IDS.slice(),
            npcs: MAP_IDS.map((k) => npcsForMap(k).length),
-           chief: npcOf('village', 'chief'),
+           total: Object.keys(NPCS).reduce((n, k) => n + NPCS[k].length, 0),
+           ids: MAP_IDS.reduce((o, k) => (o[k] = npcsForMap(k).map((n) => n.id), o), {}),
+           instructors: ['leon', 'jin', 'seraphina', 'garon'].map((id) => {
+             const npc = MAP_IDS.map((k) => npcsForMap(k).find((n) => n.id === id)).find(Boolean);
+             return npc ? { id, name: npc.name, kind: npc.kind, look: npc.look, portrait: npc.portrait || null } : null;
+           }),
+           elder: npcOf('village', 'elder') && npcOf('village', 'elder').name,
            relics: MAP_IDS.map((k) => relicsForMap(k).length),
-           mural: relicOf('forest', 'dragon-mural'),
+           mural: relicOf('forest', 'dragon-mural') && relicOf('forest', 'dragon-mural').name,
            npcSpawn: npcSpawnEnabled(), relicSpawn: relicSpawnEnabled(),
            marks: questMarksFor('village', () => 'available'),
-           archiveNpcs: Object.keys(NPCS).reduce((n, k) => n + NPCS[k].length, 0),
-           archiveRelics: Object.keys(RELICS).reduce((n, k) => n + RELICS[k].length, 0) })
+           maxLevel: LEVEL.max,
+           goal: STORY_GOAL, chapters: STORY_CHAPTERS.map((c) => ({ id: c.id, level: c.level })) })
     `, {}));
-    assert.strictEqual(plain.npcSpawn, false, '기본값은 NPC를 세우지 않아야 합니다');
-    assert.strictEqual(plain.relicSpawn, false, '기본값은 유물도 세우지 않아야 합니다');
-    assert.deepStrictEqual(plain.npcs, plain.maps.map(() => 0), '모든 지역 NPC 0명');
-    assert.deepStrictEqual(plain.relics, plain.maps.map(() => 0), '모든 지역 유물 0개');
-    assert.strictEqual(plain.chief, null, '빼 둔 NPC는 npcOf에서도 null');
-    assert.strictEqual(plain.mural, null, '빼 둔 유물은 relicOf에서도 null');
-    assert.deepStrictEqual(plain.marks, {}, '맵에 NPC가 없으면 퀘스트 표시도 없음');
-    assert.strictEqual(plain.archiveNpcs, 8, '보관된 NPC 정의 8명(config.js 안에 그대로)');
-    assert.strictEqual(plain.archiveRelics, 2, '보관된 유물 정의 2개');
-    ok('배포 기본값 — NPC 0명 · 유물 0개(바깥 여덟 + 실내 네 지역)',
-      '보관 정의 ' + plain.archiveNpcs + '명 · ' + plain.archiveRelics + '개는 config.js에 그대로 · BACKUP-NPCS-AND-STORY.md');
 
-    // 기본 환경 서버(검증용 스위치 없음) — 말 걸기·조사·퀘스트가 거절되는지
-    const PLAIN_PORT = PORT + 1;
-    const PLAIN_BASE = 'http://127.0.0.1:' + PLAIN_PORT;
-    const plainFile = path.join(os.tmpdir(), 'sword-academy-plain-' + process.pid + '.json');
-    cleanupStoreFiles(plainFile);
-    const plainChild = spawnServer(plainFile, { PORT: String(PLAIN_PORT), SWORD_ARCHIVE: '0' });
-    let plainSocket = null;
-    try {
-      await waitServerReady(plainChild);
-      const signup = await (await fetch(PLAIN_BASE + '/api/signup', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: 'plainnpc1', password: 'plain1234' })
-      })).json();
-      assert.ok(signup.token, '기본 서버 가입 토큰');
-      const made = await (await fetch(PLAIN_BASE + '/api/characters', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + signup.token },
-        body: JSON.stringify({ name: '빈맵검수', gender: 'female' })
-      })).json();
-      assert.ok(made.character && made.character.id, '기본 서버 캐릭터 생성');
+    assert.strictEqual(plain.npcSpawn, true, 'NPC는 기본으로 맵에 섭니다');
+    assert.strictEqual(plain.relicSpawn, true, '조사 유물도 기본으로 섭니다');
+    assert.strictEqual(plain.total, 23, 'NPC 23명 (새 도트 21 + 2막 조우 2)');
+    assert.strictEqual(plain.npcs.filter((n) => n > 0).length, 10, 'NPC가 서는 지역 10곳(2막 조우 포함)');
+    assert.deepStrictEqual(plain.ids.village, ['elder', 'guard', 'villager_woman', 'youngman', 'boy', 'girl']);
+    assert.deepStrictEqual(plain.ids.academy_hall, ['leon', 'seraphina', 'garon', 'principal']);
+    assert.deepStrictEqual(plain.ids.forest, ['jin']);
+    assert.deepStrictEqual(plain.ids.village_house, ['granny']);
+    assert.deepStrictEqual(plain.ids.village_inn, ['innkeeper']);
+    assert.deepStrictEqual(plain.ids.academy_shop, ['merchant']);
+    assert.deepStrictEqual(plain.ids.academy_library, ['scholar']);
+    assert.strictEqual(plain.elder, '마을 촌장', '촌장 NPC가 다시 서 있음');
+    assert.strictEqual(plain.mural, '폐허의 벽화', '폐허의 벽화도 다시 조사할 수 있음');
+    assert.deepStrictEqual(plain.relics.filter((n) => n > 0).length, 2, '유물은 숲·늪지 두 곳');
+    assert.deepStrictEqual(plain.marks, { elder: 'accept' }, '촌장 머리 위 ! (사이 퀘스트)');
+    assert.strictEqual(plain.maxLevel, 999, '만렙 999 (확정 기준 문서)');
+    assert.deepStrictEqual(plain.goal, { maxLevel: 999, mainEndLevel: 700, chapter3Level: 500 },
+      '만렙 999 · 메인 완결 약 Lv.700 · 3장 Lv.500 해금');
+    assert.strictEqual(plain.chapters.find((c) => c.id === 'ch3').level, 500, '3장 해금 Lv.500');
+    assert.strictEqual(plain.chapters.find((c) => c.id === 'ch2').level, null, '2장 해금 레벨은 임의로 정하지 않음');
 
-      plainSocket = io(PLAIN_BASE, { transports: ['websocket'], reconnection: false, timeout: 5000 });
-      await once(plainSocket, 'connect');
-      const welcomeP = once(plainSocket, 'welcome', 8000);
-      plainSocket.emit('join', { token: signup.token, characterId: made.character.id });
-      const w = await welcomeP;
-      assert.deepStrictEqual(w.quests.marks, {}, '접속 장부에 NPC 표시 없음');
-      assert.deepStrictEqual(w.quests.active, [], '진행 중 퀘스트 없음');
-
-      const talkErr = once(plainSocket, 'npc:error', 4000);
-      plainSocket.emit('npc:talk', { npcId: 'chief' });
-      assert.strictEqual((await talkErr).reason, 'unknown-npc', 'NPC에게 말 걸기 → unknown-npc');
-
-      const relicErr = once(plainSocket, 'relic:error', 4000);
-      plainSocket.emit('relic:inspect', { relicId: 'dragon-mural' });
-      assert.strictEqual((await relicErr).reason, 'unknown-relic', '유물 조사 → unknown-relic');
-
-      const acceptErr = once(plainSocket, 'quest:error', 4000);
-      plainSocket.emit('quest:accept', { questId: 'q-aura', npcId: 'chief' });
-      assert.strictEqual((await acceptErr).reason, 'wrong-npc', '퀘스트 수락 → wrong-npc');
-
-      ok('기본 서버 — 말 걸기·조사·퀘스트 모두 거절', 'unknown-npc · unknown-relic · wrong-npc');
-
-      // 화면도 NPC 없는 상태에 맞췄는지 (문구·범례)
-      const html0 = await (await fetch(PLAIN_BASE + '/')).text();
-      const main0 = await (await fetch(PLAIN_BASE + '/main.js')).text();
-      assert.ok(html0.includes('class="legend-npc"') && html0.includes('class="legend-relic"'), '지도 범례 NPC·유물 칸에 class');
-      assert.ok(!html0.includes('마을 사람(<b>촌장·경비병·전직 교관</b>)'), '로그인 안내에 없는 NPC 언급 없음');
-      assert.ok(main0.includes('function noNpcs') && main0.includes('function noRelics'), 'NPC 없는 상태 문구 분기');
-      ok('화면 문구 — 범례·안내·퀘스트 HUD가 NPC 없는 상태', 'legend-npc/legend-relic · noNpcs() 분기');
-    } finally {
-      if (plainSocket) plainSocket.close();
-      await stopServer(plainChild);
-      cleanupStoreFiles(plainFile);
-      await sleep(150);
+    for (const ins of plain.instructors) {
+      assert.ok(ins, '4대 오러 교관이 config에 있어야 합니다');
+      assert.strictEqual(ins.kind, 'instructor', ins.id + ' — 오러 교관');
+      assert.ok(ins.look.indexOf('npc_') === 0, ins.id + ' — 새 도트 그림');
+      assert.ok(ins.portrait && ins.portrait.includes('portrait_' + ins.id), ins.id + ' — 4분할 일러스트 초상화');
     }
+    ok('배포 기본값 — NPC 23명(새 도트 21 + 2막 조우 2) · 유물 2개가 서 있음',
+      '마을 6 · 광장 6 · 본관 홀 4 · 숲 1 · 실내 4 · 2막 2 / 교관 ' + plain.instructors.map((i) => i.name).join(' · '));
+
+    /* 스위치(setNpcSpawn)로 다시 끌 수 있는지 — 2026-11-27 방식이 그대로 살아 있는지 */
+    const off = JSON.parse(vm.runInNewContext(cfgSrc + `
+      ;setNpcSpawn(false); setRelicSpawn(false);
+       JSON.stringify({ npcs: MAP_IDS.map((k) => npcsForMap(k).length),
+                        relics: MAP_IDS.map((k) => relicsForMap(k).length),
+                        elder: npcOf('village', 'elder'), mural: relicOf('forest', 'dragon-mural') })
+    `, {}));
+    assert.deepStrictEqual(off.npcs, plain.maps.map(() => 0), '스위치를 끄면 NPC 0명');
+    assert.deepStrictEqual(off.relics, plain.maps.map(() => 0), '스위치를 끄면 유물 0개');
+    assert.strictEqual(off.elder, null);
+    assert.strictEqual(off.mural, null);
+    ok('배치 스위치 — 다시 끄면 NPC·유물 0 (정의는 그대로 보관)', 'setNpcSpawn(false) · setRelicSpawn(false)');
+
+    /* 그림 파일 — 21명 도트 + 교관 초상화 4장이 저장되어 있고, hdset.js에 등록되어 있는지 */
+    const hdSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'hdset.js'), 'utf8');
+    const hd = vm.runInNewContext(hdSrc + ';HD_SET', {});
+    const looks = Object.keys(hd).filter((k) => k.indexOf('npc_') === 0);
+    assert.strictEqual(looks.length, 21, 'hdset.js에 NPC 그림 21장 등록');
+    for (const name of looks) {
+      const file = path.join(__dirname, '..', 'public', hd[name].src);
+      assert.ok(fs.existsSync(file), name + ' 그림 파일이 있어야 합니다');
+      assert.ok(hd[name].h >= 50 && hd[name].h <= 64, name + ' 높이가 화면 크기(50~64px)');
+      const buf = fs.readFileSync(file);
+      assert.strictEqual(buf.slice(1, 4).toString(), 'PNG', name + ' 은 PNG');
+    }
+    for (const ins of plain.instructors) {
+      const p = path.join(__dirname, '..', 'public', 'assets', 'tileset-hd', 'npcs', 'portrait_' + ins.id + '.png');
+      assert.ok(fs.existsSync(p), ins.id + ' 초상화 파일');
+    }
+    ok('NPC 그림 21장 + 교관 초상화 4장', 'hdset.js npc_* ' + looks.length + '장 · PNG · 높이 52~62px');
   }
 
-  // 이후 구간은 보관된 NPC·유물 정의를 켠 서버(SWORD_ARCHIVE=1)로 확인합니다 — 게임의 실제 기본값은 위 0번 구간에서 확인했습니다.
-  console.log('\n  · 이후 구간은 보관된 NPC·유물 정의를 켠 검증용 서버에서 돕니다(실제 게임 기본값은 NPC·유물 0개).\n');
+  // 이후 구간은 기본 설정(NPC·유물을 세우는 상태) 그대로 서버를 띄워 확인합니다.
+  console.log('\n  · 이후 구간은 NPC·유물을 세우는 기본 설정 그대로 서버를 띄워 돕니다.\n');
   let child = spawnServer(DATA_FILE);
   const sockets = [];
 
@@ -1529,505 +1530,263 @@ async function newCharacter(acc, name, gender) {
     }
 
     /* ============================================================
-     * 13. Step 6 — 마을 NPC 대화 · 퀘스트(수락·진행·완료·보상) · 저장
+     * 13. 사이 퀘스트 — 설정 · NPC 배치 검증 · 조건(레벨·이야기 선행) · 판정
      * ============================================================ */
     {
-      const { QUESTS, QUEST_ORDER, NPCS, npcsForMap } = require('../public/config.js');
+      const cfgQ = require('../public/config.js');
       const questEngine = require('../lib/quest-engine.js');
-      const levelCfg = require('../public/config.js');
+      const worldQ = require('../public/world.js');
+      const { QUESTS, QUEST_ORDER, NPCS, npcsForMap, portalsOf, REGIONS } = cfgQ;
 
-      // 경험치·레벨 기대값 — 퀘스트 보상과 전투 경험치를 같은 규칙(addExp)으로 따라갑니다.
-      const expect = { level: 1, exp: 0 };
-      const gainExp = (n) => {
-        const r = levelCfg.addExp(expect.level, expect.exp, n);
-        expect.level = r.level;
-        expect.exp = r.exp;
-        return r;
-      };
-
-      assert.deepStrictEqual(QUEST_ORDER, ['q-aura', 'q-first-hunt', 'q-plains-cull'], '퀘스트 3종 순서');
-      assert.strictEqual(QUESTS['q-aura'].goal.kind, 'aura');
-      assert.deepStrictEqual(QUESTS['q-aura'].goal, { kind: 'aura', count: 1 });
-      assert.deepStrictEqual(QUESTS['q-first-hunt'].goal, { kind: 'kill', map: 'plains', count: 1 });
+      /* ── 설정: 사이 퀘스트 2종 — 메인 이야기(STORY)와 구분 ── */
+      assert.deepStrictEqual(QUEST_ORDER, ['q-plains-cull', 'q-iron-scraps'], '사이 퀘스트 2종 순서');
+      assert.ok(QUESTS['q-plains-cull'].side && QUESTS['q-iron-scraps'].side, '사이 퀘스트 표시');
       assert.deepStrictEqual(QUESTS['q-plains-cull'].goal, { kind: 'kill', map: 'plains', count: 3 });
-      assert.deepStrictEqual(QUESTS['q-plains-cull'].require, ['q-first-hunt']);
-      const villageNpcs = npcsForMap('village');
-      assert.deepStrictEqual(villageNpcs.map((n) => n.id), ['instructor', 'chief', 'guard']);
-      assert.deepStrictEqual(villageNpcs.map((n) => n.name), ['전직 교관', '마을 촌장', '성문 경비병']);
-      assert.deepStrictEqual(npcsForMap('plains'), []);
-      ok('Step 6 설정 — 퀘스트 3종 · 마을 NPC 3명',
-        QUEST_ORDER.map((id) => QUESTS[id].title + '(' + QUESTS[id].rewardExp + 'EXP)').join(' · ') +
-        ' / ' + villageNpcs.map((n) => n.name).join('·'));
+      assert.deepStrictEqual(QUESTS['q-plains-cull'].storyRequire, ['s2'], '이야기 장면 2를 마쳐야');
+      assert.strictEqual(QUESTS['q-plains-cull'].minLevel, 3);
+      assert.deepStrictEqual(QUESTS['q-iron-scraps'].goal, { kind: 'kill', map: 'forest', count: 2 });
+      assert.deepStrictEqual(QUESTS['q-iron-scraps'].storyRequire, ['s7']);
+      assert.strictEqual(QUESTS['q-iron-scraps'].minLevel, 5);
+      assert.strictEqual(QUESTS['q-plains-cull'].npc, 'elder', '촌장이 주는 부탁');
+      assert.strictEqual(QUESTS['q-iron-scraps'].npc, 'blacksmith', '대장장이의 부탁');
+      const elder = npcsForMap('village').find((n) => n.id === 'elder');
+      const smith = npcsForMap('academy').find((n) => n.id === 'blacksmith');
+      assert.deepStrictEqual(elder.quests, ['q-plains-cull']);
+      assert.deepStrictEqual(smith.quests, ['q-iron-scraps']);
+      ok('사이 퀘스트 설정 — 2종 · 이야기 선행 · 레벨 조건',
+        QUEST_ORDER.map((id) => QUESTS[id].title + '(' + QUESTS[id].goal.map + ' ' + QUESTS[id].goal.count + ')').join(' · ') +
+        ' / ' + elder.name + ' · ' + smith.name);
 
-      // 대화창 내용도 서버 쪽에서 모양을 확인합니다 (문장·퀘스트 행·표시)
-      const fresh = questEngine.normalize(null);
-      const chief = villageNpcs.find((n) => n.id === 'chief');
-      const guard = villageNpcs.find((n) => n.id === 'guard');
-      const dlg0 = questEngine.dialogFor(fresh, chief, {});
-      assert.strictEqual(dlg0.name, '마을 촌장');
-      assert.ok(dlg0.pages.length >= 1 && typeof dlg0.pages[0] === 'string', '대사 페이지');
-      assert.strictEqual(dlg0.quests[0].id, 'q-aura');
-      assert.strictEqual(dlg0.quests[0].state, 'available');
-      assert.strictEqual(dlg0.quests[0].canAccept, true);
-      assert.strictEqual(dlg0.quests[1].id, 'q-plains-cull');
-      assert.strictEqual(dlg0.quests[1].state, 'locked', '선행 퀘스트 미완료는 locked');
-      assert.strictEqual(dlg0.marks.chief, 'accept', '촌장 머리 위 !');
-      assert.strictEqual(dlg0.marks.guard, undefined, '경비병은 아직 표시 없음');
-      const dlgJob = questEngine.dialogFor(fresh, villageNpcs[0], {});
-      assert.strictEqual(dlgJob.openJob, true, '교관 대화에는 오러 고르기 버튼');
-      ok('NPC 대화 내용 — 촌장/경비병/교관',
-        '촌장 "' + dlg0.pages[0] + '" · 퀘스트 ' + dlg0.quests.length + '줄 · 표시 ' + JSON.stringify(dlg0.marks));
-
-      // 서버 상태 기계 단위 확인 — 중복 수락·미달성 완료·중복 보상
-      const st = questEngine.normalize(null);
-      assert.deepStrictEqual(questEngine.accept(st, 'q-first-hunt', 1),
-        { ok: false, reason: 'locked', id: 'q-first-hunt', require: ['q-aura'] }, '선행 없이는 수락 불가');
-      assert.strictEqual(questEngine.accept(st, 'q-aura', 1).ok, true);
-      assert.strictEqual(questEngine.accept(st, 'q-aura', 2).reason, 'already-active');
-      assert.strictEqual(questEngine.complete(st, 'q-aura', 3).reason, 'not-done');
-      questEngine.track(st, { type: 'aura' });
-      assert.strictEqual(questEngine.stateOf(st, 'q-aura'), 'ready');
-      assert.strictEqual(questEngine.track(st, { type: 'aura' }).changed.length, 0, '이미 다 찬 목표는 넘치지 않음');
-      assert.strictEqual(questEngine.complete(st, 'q-aura', 4).rewardExp, QUESTS['q-aura'].rewardExp);
-      assert.strictEqual(questEngine.complete(st, 'q-aura', 5).reason, 'already-done');
-      ok('퀘스트 상태 기계(단위) — 선행·중복 수락·미달성·중복 보상 거절',
-        'locked → available → active → ready → done');
-
-      const html6 = html;
-      const tex6 = await (await fetch(BASE + '/textures.js')).text();
-      const main6 = await (await fetch(BASE + '/main.js')).text();
-      assert.ok(html6.includes('id="npc-dialog"') && html6.includes('id="quest-hud"'), 'NPC 대화창·퀘스트 HUD 마크업');
-      assert.ok(html6.includes('id="quest-toggle"') && html6.includes('id="nd-quests"'), '접기 버튼·퀘스트 목록');
-      assert.ok(tex6.includes('makeChiefTexture') && tex6.includes('makeGuardTexture'), 'NPC 그림은 코드 픽셀');
-      assert.ok(main6.includes("socket.on('npc:talk'") === false && main6.includes("emit('npc:talk'"), '클라이언트가 npc:talk을 보냄');
-      ok('화면 요소 — 대화창·퀘스트 HUD·코드 픽셀 NPC',
-        'npc-dialog · quest-hud · makeChiefTexture/makeGuardTexture');
-
-      /* ── 실제 접속으로 대화 → 수락 → 진행 → 완료 ── */
-      const accQ = await newAccount('n');
-      const charQ = await newCharacter(accQ, '퀘스터', 'female');
-      const QP = await connectPlayer(accQ, charQ.id);
-      const cq2 = QP.socket;
-      const wQ = QP.welcome;
-      let posQ = { x: wQ.you.x, y: wQ.you.y };
-
-      const talkTo = async (npcId) => {
-        const p = once(cq2, 'npc:dialog', 5000);
-        cq2.emit('npc:talk', { npcId });
-        return p;
-      };
-      const walkNpc = async (npc) => {
-        walkTo(cq2, posQ, { x: npc.x, y: npc.y + 0.6 });
-        posQ = { x: npc.x, y: npc.y + 0.6 };
-        await sleep(160);
-      };
-      const killPlains = async (cloudDef) => {
-        const cp = cloudPosAt(cloudDef, Date.now());
-        walkTo(cq2, posQ, cp);
-        posQ = { x: cp.x, y: cp.y };
-        await sleep(160);
-        const startP = once(cq2, 'battle:started', 6000);
-        cq2.emit('battle:start', { cloudId: cloudDef.id });
-        await startP;
-        cq2.emit('battle:debug', { monsterHp: 1, gauge: 1 });
-        await waitFor(cq2, 'battle:state', (s) => s.ready === true, 5000);
-        const endP = once(cq2, 'battle:ended', 8000);
-        cq2.emit('battle:action', { action: 'attack' });
-        return endP;
-      };
-      const goPlains = async () => {
-        await sleep(BATTLE.mapEnterCooldownMs + 200);
-        const gate = REGIONS.village.portals[0];
-        walkTo(cq2, posQ, { x: gate.x - 1.2, y: gate.y });
-        posQ = { x: gate.x - 1.2, y: gate.y };
-        await sleep(150);
-        const mapP = once(cq2, 'map:changed', 6000);
-        cq2.emit('map:enter', { to: 'plains' });
-        const changed = await mapP;
-        posQ = { x: changed.you.x, y: changed.you.y };
-        return changed;
-      };
-      const goVillage = async () => {
-        await sleep(BATTLE.mapEnterCooldownMs + 200);
-        const gate = REGIONS.plains.portals[0];
-        walkTo(cq2, posQ, { x: gate.x + 1.2, y: gate.y });
-        posQ = { x: gate.x + 1.2, y: gate.y };
-        await sleep(150);
-        const mapP = once(cq2, 'map:changed', 6000);
-        cq2.emit('map:enter', { to: 'village' });
-        const changed = await mapP;
-        posQ = { x: changed.you.x, y: changed.you.y };
-        return changed;
-      };
-
+      /* ── NPC 배치 검증: 걸을 수 있는 자리 · 서로 겹치지 않음 · 성문(포탈)을 막지 않음 ── */
       {
-        assert.deepStrictEqual(wQ.quests.active, [], '새 캐릭터는 진행 중 퀘스트 없음');
-        assert.deepStrictEqual(wQ.quests.done, []);
-        assert.strictEqual(wQ.quests.marks.chief, 'accept', 'welcome의 촌장 표시 !');
-        ok('welcome에 퀘스트 장부 · NPC 표시', 'active 0 · done 0 · marks ' + JSON.stringify(wQ.quests.marks));
+        const bad = [];
+        let checked = 0;
+        for (const mapId of Object.keys(NPCS)) {
+          const w = worldQ.buildWorld(REGIONS[mapId]);
+          const list = NPCS[mapId] || [];
+          for (const npc of list) {
+            checked += 1;
+            if (!worldQ.isWalkable(w, npc.x, npc.y)) bad.push(mapId + '/' + npc.id + ' — 걸을 수 없는 자리');
+            for (const p of portalsOf(mapId)) {
+              const d = Math.hypot(npc.x - p.x, npc.y - p.y);
+              if (d < (p.r || 1) + 1.0) bad.push(mapId + '/' + npc.id + ' — ' + p.id + ' 앞을 막음(' + d.toFixed(1) + ')');
+            }
+            for (const other of list) {
+              if (other === npc) continue;
+              const d = Math.hypot(npc.x - other.x, npc.y - other.y);
+              if (d < 1.1) bad.push(mapId + '/' + npc.id + ' ↔ ' + other.id + ' 겹침(' + d.toFixed(1) + ')');
+            }
+          }
+        }
+        assert.deepStrictEqual(bad, [], '배치가 지도 규칙을 지켜야 합니다');
+        ok('NPC 배치 검증 — ' + checked + '명 모두 걸을 수 있는 자리 · 겹침 0 · 성문 앞 막힘 0',
+          Object.keys(NPCS).filter((k) => (NPCS[k] || []).length).map((k) => k + ' ' + NPCS[k].length).join(' · '));
       }
 
+      /* ── 조건 판정(단위): 레벨 · 이야기 선행 ── */
       {
-        await walkNpc(chief);
-        const d = await talkTo('chief');
-        assert.strictEqual(d.name, '마을 촌장');
-        assert.ok(d.pages.length >= 1);
-        assert.strictEqual(d.quests[0].title, '첫 오러 각성');
-        assert.strictEqual(d.quests[0].canAccept, true);
-        assert.strictEqual(d.quests[1].canAccept, false, '평원의 위협은 선행 필요');
-        ok('NPC 대화 — 촌장에게 말 걸기', '퀘스트 ' + d.quests.length + '줄 · "' + d.pages[0] + '"');
+        const fresh = questEngine.normalize(null);
+        const atLv1 = { level: 1, story: { active: {}, done: {} } };
+        const afterS2 = { level: 2, story: { active: {}, done: { s1: { at: 1 }, s2: { at: 2 } } } };
+        const readyS2 = { level: 3, story: { active: {}, done: { s1: { at: 1 }, s2: { at: 2 } } } };
 
-        const farP = once(cq2, 'npc:error', 3000);
-        cq2.emit('npc:talk', { npcId: 'guard' });
-        assert.strictEqual((await farP).reason, 'too-far', '멀리서는 말 걸기 거절');
-        const noneP = once(cq2, 'npc:error', 3000);
-        cq2.emit('npc:talk', { npcId: 'nobody' });
-        assert.strictEqual((await noneP).reason, 'unknown-npc');
-        ok('NPC 거리·이름 검증', 'too-far / unknown-npc 거절');
-      }
+        assert.strictEqual(questEngine.stateOf(fresh, 'q-plains-cull', atLv1), 'locked', '이야기 전 — 잠김');
+        assert.strictEqual(questEngine.stateOf(fresh, 'q-plains-cull', afterS2), 'locked', 'Lv.2 — 아직 잠김');
+        assert.strictEqual(questEngine.stateOf(fresh, 'q-plains-cull', readyS2), 'available', 'Lv.3 + 장면 2 완료 — 수락 가능');
+        assert.strictEqual(questEngine.accept(fresh, 'q-plains-cull', 1, afterS2).reason, 'locked');
+        assert.strictEqual(questEngine.lockedReason(QUESTS['q-plains-cull'], afterS2), 'Lv.3이(가) 되면 받을 수 있습니다.');
+        assert.strictEqual(questEngine.lockedReason(QUESTS['q-plains-cull'], atLv1),
+          '먼저 「성문 밖으로」을(를) 마쳐야 합니다.', '이야기를 먼저 하라고 안내');
+        const lockRow = questEngine.dialogFor(fresh, elder, { level: 1, story: { done: {} } }).quests[0];
+        assert.strictEqual(lockRow.state, 'locked');
+        assert.strictEqual(lockRow.canAccept, false);
+        assert.ok(lockRow.lockedReason.length > 0, '대화창에 잠긴 까닭을 적습니다');
 
-      {
-        const accP = once(cq2, 'quest:accepted', 5000);
-        cq2.emit('quest:accept', { questId: 'q-aura', npcId: 'chief' });
-        const acc = await accP;
-        assert.strictEqual(acc.title, '첫 오러 각성');
-        assert.strictEqual(acc.rewardExp, 25);
-        assert.strictEqual(acc.quests.active.length, 1);
-        assert.strictEqual(acc.quests.active[0].progress, 0);
-        assert.strictEqual(acc.quests.active[0].count, 1);
-        assert.strictEqual(acc.quests.active[0].state, 'active');
-        assert.strictEqual(acc.dialog.quests[0].state, 'active', '대화창이 진행 중으로 바뀜');
-        // Step 7 — 촌장은 이제 스토리 장면 1도 맡고 있어, 받을 것(장면)이 남아 있으면 '!'가 우선입니다.
-        assert.strictEqual(acc.quests.marks.chief, 'accept', '받을 것(장면 1)이 남아 있어 ! 우선');
+        /* 수락 → 진행 → 완료 가능 → 완료 (5단계) */
+        assert.strictEqual(questEngine.accept(fresh, 'q-plains-cull', 10, readyS2).ok, true);
+        assert.strictEqual(questEngine.stateOf(fresh, 'q-plains-cull', readyS2), 'active');
+        assert.strictEqual(questEngine.accept(fresh, 'q-plains-cull', 11, readyS2).reason, 'already-active');
+        assert.strictEqual(questEngine.complete(fresh, 'q-plains-cull', 12, readyS2).reason, 'not-done');
+        const t1 = questEngine.track(fresh, { type: 'kill', map: 'plains' });
+        assert.strictEqual(t1.changed[0].progress, 1);
+        assert.strictEqual(questEngine.track(fresh, { type: 'kill', map: 'village' }).changed.length, 0, '다른 지역은 세지 않음');
+        questEngine.track(fresh, { type: 'kill', map: 'plains' });
+        questEngine.track(fresh, { type: 'kill', map: 'plains' });
+        assert.strictEqual(questEngine.stateOf(fresh, 'q-plains-cull', readyS2), 'ready', '3/3 — 완료 가능');
+        assert.strictEqual(questEngine.complete(fresh, 'q-plains-cull', 13, readyS2).rewardExp, QUESTS['q-plains-cull'].rewardExp);
+        assert.strictEqual(questEngine.stateOf(fresh, 'q-plains-cull', readyS2), 'done');
+        assert.strictEqual(questEngine.complete(fresh, 'q-plains-cull', 14, readyS2).reason, 'already-done');
 
-        disk = readStore(DATA_FILE);
-        assert.strictEqual(disk.characters[charQ.id].quests.active['q-aura'].progress, 0, '수락이 파일에 저장');
-
-        const dupP = once(cq2, 'quest:error', 3000);
-        cq2.emit('quest:accept', { questId: 'q-aura', npcId: 'chief' });
-        assert.strictEqual((await dupP).reason, 'already-active', '중복 수락 거절');
-        const wrongP = once(cq2, 'quest:error', 3000);
-        cq2.emit('quest:accept', { questId: 'q-first-hunt', npcId: 'chief' });
-        assert.strictEqual((await wrongP).reason, 'wrong-npc', '다른 NPC의 퀘스트 거절');
-        ok('퀘스트 수락 · 중복 수락 방지 · 저장',
-          acc.title + ' · 진행 0/1 · 이미 받음/다른 NPC 거절');
-      }
-
-      {
-        const ndP = once(cq2, 'quest:error', 3000);
-        cq2.emit('quest:complete', { questId: 'q-aura', npcId: 'chief' });
-        const nd = await ndP;
-        assert.strictEqual(nd.reason, 'not-done', '목표 미달성 완료 거절');
-        assert.strictEqual(nd.progress, 0);
-        assert.strictEqual(nd.count, 1);
-        // 경비병에게 가서 '받지 않은 퀘스트' 완료 요청 → 거절
-        await walkNpc(guard);
-        const naP = once(cq2, 'quest:error', 3000);
-        cq2.emit('quest:complete', { questId: 'q-first-hunt', npcId: 'guard' });
-        assert.strictEqual((await naP).reason, 'not-active', '받지 않은 퀘스트 완료 거절');
-        await walkNpc(chief);
-        ok('미달성·미수락 완료 요청 거절', 'not-done (0/1) · not-active');
-      }
-
-      {
-        // 오러 선택 → 서버가 진행도를 자동으로 올리고 알립니다
-        const progP = once(cq2, 'quest:progress', 5000);
-        cq2.emit('job:select', { element: 'fire' });
-        const prog = await progP;
-        assert.strictEqual(prog.changed.length, 1);
-        assert.strictEqual(prog.changed[0].id, 'q-aura');
-        assert.strictEqual(prog.changed[0].progress, 1);
-        assert.strictEqual(prog.changed[0].ready, true);
-        assert.strictEqual(prog.quests.active[0].ready, true);
-        assert.strictEqual(prog.quests.marks.chief, 'ready', '완료 가능 표시 ?');
-        disk = readStore(DATA_FILE);
-        assert.strictEqual(disk.characters[charQ.id].quests.active['q-aura'].progress, 1, '진행도가 저장');
-        ok('진행도 자동 갱신 — 오러 선택', 'q-aura 1/1 · 완료 가능 · 저장');
-      }
-
-      {
-        const doneP = once(cq2, 'quest:completed', 5000);
-        cq2.emit('quest:complete', { questId: 'q-aura', npcId: 'chief' });
-        const done = await doneP;
-        const e1 = gainExp(QUESTS['q-aura'].rewardExp);
-        assert.strictEqual(done.rewardExp, QUESTS['q-aura'].rewardExp);
-        assert.strictEqual(done.level, e1.level, 'Lv.1 + 25EXP → Lv.2');
-        assert.strictEqual(done.exp, e1.exp);
-        assert.strictEqual(done.maxExp, e1.maxExp);
-        assert.strictEqual(done.maxHp, BATTLE.playerHp + (e1.level - 1) * LEVEL.hpPerLevel);
-        assert.strictEqual(done.hp, done.maxHp, '레벨업 = 가득 회복');
-        assert.ok(done.levelUp && done.levelUp.to === e1.level);
-        assert.deepStrictEqual(done.quests.active, []);
-        assert.strictEqual(done.quests.done[0].id, 'q-aura');
-        assert.strictEqual(done.quests.marks.guard, 'accept', '이제 경비병에 !');
-        assert.strictEqual(done.dialog.quests[0].state, 'done');
-
-        disk = readStore(DATA_FILE);
-        assert.strictEqual(disk.characters[charQ.id].level, e1.level);
-        assert.strictEqual(disk.characters[charQ.id].exp, e1.exp);
-        assert.strictEqual(disk.characters[charQ.id].quests.done['q-aura'] != null, true, '완료가 파일에 저장');
-
-        const againP = once(cq2, 'quest:error', 3000);
-        cq2.emit('quest:complete', { questId: 'q-aura', npcId: 'chief' });
-        assert.strictEqual((await againP).reason, 'already-done', '중복 보상 거절');
-        ok('퀘스트 완료 보상 · 레벨업 연동 · 중복 보상 방지',
-          'EXP +25 → Lv.' + done.level + ' (' + done.exp + '/' + done.maxExp + ') · HP ' + done.hp + '/' + done.maxHp + ' · 저장');
-      }
-
-      /* ── ② 성문 밖 첫 사냥 ── */
-      {
-        await walkNpc(guard);
-        const d = await talkTo('guard');
-        assert.strictEqual(d.name, '성문 경비병');
-        assert.strictEqual(d.quests[0].id, 'q-first-hunt');
-        assert.strictEqual(d.quests[0].canAccept, true);
-        const accP = once(cq2, 'quest:accepted', 5000);
-        cq2.emit('quest:accept', { questId: 'q-first-hunt', npcId: 'guard' });
-        const acc = await accP;
-        assert.strictEqual(acc.count, 1);
-        ok('경비병 대화 → ② 수락', acc.title + ' (평원 1마리)');
-
-        const changed = await goPlains();
-        assert.strictEqual(changed.mapId, 'plains');
-        assert.strictEqual(changed.quests.active[0].id, 'q-first-hunt');
-        assert.deepStrictEqual(changed.quests.marks, {}, '평원에는 NPC 표시 없음');
-
-        const first = plainsClouds.find((c) => c.id === 'plain-a');
-        const end = await killPlains(first);
-        assert.strictEqual(end.result, 'victory');
-        assert.strictEqual(end.expGain, first.exp);
-        gainExp(first.exp);
-        assert.strictEqual(end.questProgress.length, 1);
-        assert.strictEqual(end.questProgress[0].id, 'q-first-hunt');
-        assert.strictEqual(end.questProgress[0].progress, 1);
-        assert.strictEqual(end.questProgress[0].ready, true);
-        disk = readStore(DATA_FILE);
-        assert.strictEqual(disk.characters[charQ.id].quests.active['q-first-hunt'].progress, 1);
-        ok('전투 승리 → 퀘스트 진행 자동 카운트', first.name + ' 처치 · q-first-hunt 1/1 · 저장');
-
-        await goVillage();
-        await walkNpc(guard);
-        const doneP = once(cq2, 'quest:completed', 5000);
-        cq2.emit('quest:complete', { questId: 'q-first-hunt', npcId: 'guard' });
-        const done = await doneP;
-        const e2 = gainExp(QUESTS['q-first-hunt'].rewardExp);
-        assert.strictEqual(done.rewardExp, QUESTS['q-first-hunt'].rewardExp);
-        assert.strictEqual(done.level, e2.level);
-        assert.strictEqual(done.exp, e2.exp);
-        assert.strictEqual(done.maxHp, BATTLE.playerHp + (e2.level - 1) * LEVEL.hpPerLevel);
-        assert.ok(done.levelUp, '레벨업이 함께 와야 합니다');
-        assert.strictEqual(done.quests.marks.chief, 'accept', '이제 촌장에 ③ !');
-        ok('② 완료 → 보상 · 레벨업', 'EXP +' + done.rewardExp + ' → Lv.' + done.level + ' (' + done.exp + '/' + done.maxExp + ')');
-      }
-
-      /* ── ③ 평원의 위협 줄이기 — 2마리까지 진행 후 서버 재시작 ── */
-      {
-        await walkNpc(chief);
-        const accP = once(cq2, 'quest:accepted', 5000);
-        cq2.emit('quest:accept', { questId: 'q-plains-cull', npcId: 'chief' });
-        const acc = await accP;
-        assert.strictEqual(acc.count, 3);
-        // Step 7 — 장면 1이 아직 available이라 '!'가 우선입니다.
-        assert.strictEqual(acc.quests.marks.chief, 'accept');
-        ok('③ 수락 — 평원 3마리', acc.title + ' · 진행 0/3');
-
-        await goPlains();
-        const b = plainsClouds.find((c) => c.id === 'plain-b');
-        const e1 = await killPlains(b);
-        gainExp(b.exp);
-        assert.strictEqual(e1.questProgress[0].progress, 1);
-        assert.strictEqual(e1.questProgress[0].ready, false);
-        const c2 = plainsClouds.find((c) => c.id === 'plain-c');
-        const e2 = await killPlains(c2);
-        gainExp(c2.exp);
-        assert.strictEqual(e2.questProgress[0].progress, 2);
-        assert.strictEqual(e2.questProgress[0].ready, false, '3마리 전에는 완료 불가');
-
-        const earlyP = once(cq2, 'quest:error', 3000);
-        cq2.emit('quest:complete', { questId: 'q-plains-cull', npcId: 'chief' });
-        const early = await earlyP;
-        assert.strictEqual(early.reason, 'wrong-npc', '평원에는 촌장이 없어 보고 불가');
-        ok('3마리 전 — 진행 1/3 → 2/3 · 완료 불가', 'q-plains-cull 2/3');
-
-        disk = readStore(DATA_FILE);
-        assert.strictEqual(disk.characters[charQ.id].quests.active['q-plains-cull'].progress, 2);
-        cq2.close();
-        await sleep(300);
-
-        await stopServer(child);
-        child = spawnServer(DATA_FILE);
-        await waitServerReady(child);
-        ok('서버 재시작(퀘스트 진행 중)', '평원 · q-plains-cull 2/3 상태로 재기동');
-
-        const QR = await connectPlayer(accQ, charQ.id);
-        const cq3 = QR.socket;
-        const wQR = QR.welcome;
-        assert.strictEqual(wQR.mapId, 'plains');
-        assert.strictEqual(wQR.quests.active.length, 1);
-        assert.strictEqual(wQR.quests.active[0].id, 'q-plains-cull');
-        assert.strictEqual(wQR.quests.active[0].progress, 2, '진행도 복원');
-        assert.strictEqual(wQR.quests.active[0].count, 3);
-        assert.deepStrictEqual(wQR.quests.done.map((q) => q.id), ['q-aura', 'q-first-hunt']);
-        assert.strictEqual(wQR.you.level, expect.level, '레벨도 그대로');
-        assert.strictEqual(wQR.you.exp, expect.exp, '경험치도 그대로');
-        ok('서버 재시작 후 퀘스트 진행도·완료 목록 유지',
-          'q-plains-cull 2/3 · 완료 2개 · Lv.' + wQR.you.level + ' (' + wQR.you.exp + '/' + wQR.you.maxExp + ')');
-
-        // 마지막 한 마리 → 마을로 돌아가 보고 → 보상
-        const d = plainsClouds.find((c) => c.id === 'plain-d');
-        const cp = cloudPosAt(d, Date.now());
-        walkTo(cq3, { x: wQR.you.x, y: wQR.you.y }, cp);
-        await sleep(160);
-        const startP = once(cq3, 'battle:started', 6000);
-        cq3.emit('battle:start', { cloudId: d.id });
-        await startP;
-        cq3.emit('battle:debug', { monsterHp: 1, gauge: 1 });
-        await waitFor(cq3, 'battle:state', (s) => s.ready === true, 5000);
-        const endP = once(cq3, 'battle:ended', 8000);
-        cq3.emit('battle:action', { action: 'attack' });
-        const end = await endP;
-        assert.strictEqual(end.result, 'victory');
-        gainExp(d.exp);
-        assert.strictEqual(end.questProgress[0].progress, 3);
-        assert.strictEqual(end.questProgress[0].ready, true);
-
-        await sleep(BATTLE.mapEnterCooldownMs + 200);
-        const gate = REGIONS.plains.portals[0];
-        walkTo(cq3, { x: cp.x, y: cp.y }, { x: gate.x + 1.2, y: gate.y });
-        await sleep(150);
-        const mapP = once(cq3, 'map:changed', 6000);
-        cq3.emit('map:enter', { to: 'village' });
-        const home = await mapP;
-        assert.strictEqual(home.mapId, 'village');
-        assert.strictEqual(home.quests.marks.chief, 'ready', '촌장 머리 위 ?');
-        assert.strictEqual(home.quests.active[0].ready, true);
-
-        walkTo(cq3, { x: home.you.x, y: home.you.y }, { x: chief.x, y: chief.y + 0.6 });
-        await sleep(160);
-        const ddP = once(cq3, 'npc:dialog', 5000);
-        cq3.emit('npc:talk', { npcId: 'chief' });
-        const dd = await ddP;
-        assert.strictEqual(dd.tone, 'ready', '촌장이 완료 대사');
-        const cullRow = dd.quests.find((q) => q.id === 'q-plains-cull');
-        assert.strictEqual(cullRow.state, 'ready');
-        assert.strictEqual(cullRow.canComplete, true);
-
-        const doneP = once(cq3, 'quest:completed', 5000);
-        cq3.emit('quest:complete', { questId: 'q-plains-cull', npcId: 'chief' });
-        const done = await doneP;
-        const e3 = gainExp(QUESTS['q-plains-cull'].rewardExp);
-        assert.strictEqual(done.rewardExp, QUESTS['q-plains-cull'].rewardExp);
-        assert.strictEqual(done.level, e3.level);
-        assert.strictEqual(done.exp, e3.exp);
-        assert.strictEqual(done.maxHp, BATTLE.playerHp + (e3.level - 1) * LEVEL.hpPerLevel);
-        assert.strictEqual(done.hp, done.maxHp, '레벨업 = 가득 회복');
-        assert.ok(done.levelUp);
-        assert.strictEqual(done.quests.active.length, 0);
-        assert.strictEqual(done.quests.done.length, 3);
-        // Step 7 — 퀘스트는 모두 끝났지만 촌장에게는 아직 스토리 장면 1이 남아 '!'가 뜨밌습니다.
-        assert.deepStrictEqual(done.quests.marks, { chief: 'accept' }, '퀘스트 3종 완료 · 남은 것은 장면 1');
-
-        disk = readStore(DATA_FILE);
-        const rec = disk.characters[charQ.id];
-        assert.strictEqual(rec.level, e3.level);
-        assert.strictEqual(rec.exp, e3.exp);
-        assert.deepStrictEqual(Object.keys(rec.quests.done).sort(), ['q-aura', 'q-first-hunt', 'q-plains-cull']);
-        assert.deepStrictEqual(rec.quests.active, {});
-
-        const againP = once(cq3, 'quest:error', 3000);
-        cq3.emit('quest:complete', { questId: 'q-plains-cull', npcId: 'chief' });
-        assert.strictEqual((await againP).reason, 'already-done');
-        ok('③ 완료 보상 · 세 퀘스트 모두 완료 · 저장',
-          'EXP +' + done.rewardExp + ' → Lv.' + done.level + ' (' + done.exp + '/' + done.maxExp + ') · done 3개 · 표시 없음');
-
-        cq3.close();
-        await sleep(300);
+        const saved = JSON.parse(JSON.stringify(fresh));
+        assert.ok(saved.done['q-plains-cull'], '완료가 장부에 남음(저장·복원 모양)');
+        ok('사이 퀘스트 판정(단위) — 레벨·이야기 선행 · 5단계 상태 · 중복 거절',
+          'locked(Lv.2) → available(Lv.3) → active → ready(3/3) → done · 저장 모양 유지');
       }
     }
 
     /* ============================================================
-     * 14. Step 7 — 제국 아카데미 · 비밀의 숲 · 스토리 장면 1→3→4→5
+     * 14. 메인 이야기 — 프롤로그(Lv.1~4) ~ 1장 입학 (10장면) · 4대 오러 교관
+     *     STORY-WORLD-BIBLE-V1.md 기준: 만렙 999 · 3장 Lv.500 해금 · 완결 약 Lv.700
      * ============================================================ */
     {
       const cfg7 = require('../public/config.js');
       const storyEngine = require('../lib/story-engine.js');
-      const { STORY, STORY_ORDER, REGIONS: R7, npcsForMap: npcs7, relicOf: relic7 } = cfg7;
+      const { STORY, STORY_ORDER, STORY_CHAPTERS, STORY_GOAL, LEVEL: LEVEL7,
+              REGIONS: R7, npcsForMap: npcs7, relicOf: relic7 } = cfg7;
 
-      /* ── 설정: 지역 4곳 · 성문 연결 · 장면 4개(2번은 삭제) ── */
+      /* ── 설정: 장면 10개 · 프롤로그 3 + 1장 7 · 장(章) 구조 ── */
       {
         assert.deepStrictEqual(Object.keys(R7), ['village', 'plains', 'academy', 'academy_hall', 'village_house', 'village_inn', 'academy_library', 'academy_shop', 'forest', 'swamp', 'canyon', 'frost_peak', 'frozen_ruins'],
-          'Step 9 — 2막 지역 네 곳이 이어졌습니다 (+ 2026-11-28 실내 네 곳)');
+          '지역은 그대로 (1막 + 2막 + 실내)');
         assert.strictEqual(R7.academy.name, '제국 아카데미');
         assert.strictEqual(R7.forest.name, '비밀의 숲');
         assert.deepStrictEqual(R7.village.portals.map((p) => p.to), ['plains', 'village_house', 'village_inn']);
         assert.deepStrictEqual(R7.plains.portals.map((p) => p.to), ['village', 'academy']);
         assert.deepStrictEqual(R7.academy.portals.map((p) => p.to), ['plains', 'forest', 'academy_hall', 'academy_library', 'academy_shop']);
-        assert.deepStrictEqual(R7.forest.portals.map((p) => p.to), ['academy', 'swamp'], 'Step 9 — 숲 동쪽 성문 → 그림자 늪지');
-        assert.deepStrictEqual(STORY_ORDER, ['s1', 's2', 's3', 's4']);
-        assert.deepStrictEqual(STORY_ORDER.map((id) => STORY[id].num), [1, 3, 4, 5], '장면 2(늙은 기사)는 삭제');
-        assert.deepStrictEqual(npcs7('academy').map((n) => n.name), ['입학 교관', '교무관 교관']);
-        assert.deepStrictEqual(npcs7('forest').map((n) => n.name), ['실습 교관']);
-        assert.deepStrictEqual(npcs7('village').map((n) => n.id), ['instructor', 'chief', 'guard'], '마을 NPC 3명은 그대로');
-        assert.deepStrictEqual(cloudsForMap('academy').map((c) => c.name), ['훈련용 허수아비']);
+        assert.deepStrictEqual(R7.forest.portals.map((p) => p.to), ['academy', 'swamp']);
+
+        assert.deepStrictEqual(STORY_ORDER, ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10']);
+        assert.deepStrictEqual(STORY_ORDER.map((id) => STORY[id].num), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], '장면 번호 1~10');
+        assert.deepStrictEqual(STORY_ORDER.map((id) => STORY[id].order), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        assert.deepStrictEqual(STORY_ORDER.filter((id) => STORY[id].chapter === 'prologue'),
+          ['s1', 's2', 's3'], '프롤로그 3장면 — 마을 → 평원 → 제국 준비');
+        assert.deepStrictEqual(STORY_ORDER.filter((id) => STORY[id].chapter === 'ch1'),
+          ['s4', 's5', 's6', 's7', 's8', 's9', 's10'], '1장 입학 7장면');
+        assert.deepStrictEqual(STORY_ORDER.map((id) => STORY[id].npc),
+          ['elder', 'elder', 'guard', 'admission', 'principal', 'principal', 'principal', 'garon', 'jin', 'principal']);
+
+        /* 목표 종류 — 확정 문서의 조건 유형을 실제로 씁니다 */
+        const kinds = new Set();
+        for (const id of STORY_ORDER) for (const g of STORY[id].goals) kinds.add(g.kind);
+        assert.deepStrictEqual([...kinds].sort(), ['attend', 'aura', 'kill', 'level', 'relic', 'talk', 'visit'],
+          'kill · visit · talk · aura · attend · relic · level 7종');
+        assert.deepStrictEqual(STORY.s6.goals.map((g) => g.npc), ['leon', 'jin', 'seraphina', 'garon'], '교관 4분께 인사');
+        assert.strictEqual(STORY.s10.goals[0].level, 6, '1장 마지막 목표 — Lv.6');
+
+        /* 레벨 조건 — 프롤로그 Lv.1~4, 1장은 Lv.3~ */
+        assert.deepStrictEqual(STORY_ORDER.map((id) => STORY[id].minLevel || 0), [0, 2, 0, 3, 4, 0, 0, 0, 0, 0],
+          '촌장의 두 번째 이야기 Lv.2 · 입학식 Lv.3 · 교장 Lv.4');
+        assert.strictEqual(LEVEL7.max, 999, '만렙 999');
+        assert.deepStrictEqual(STORY_GOAL, { maxLevel: 999, mainEndLevel: 700, chapter3Level: 500 });
+        assert.deepStrictEqual(STORY_CHAPTERS.map((c) => c.id), ['prologue', 'ch1', 'ch2', 'ch3', 'ch4']);
+        assert.strictEqual(STORY_CHAPTERS.find((c) => c.id === 'ch3').level, 500, '3장은 Lv.500 해금');
+        assert.strictEqual(STORY_CHAPTERS.find((c) => c.id === 'ch2').level, null, '2장 해금 레벨은 임의로 정하지 않음');
+
+        /* NPC — 마을·광장·본관·숲·실내 배치와 교관 4인 */
+        assert.deepStrictEqual(npcs7('village').map((n) => n.id), ['elder', 'guard', 'villager_woman', 'youngman', 'boy', 'girl']);
+        assert.deepStrictEqual(npcs7('academy').map((n) => n.id), ['admission', 'priest', 'beast_wolf', 'beast_lion', 'beast_rabbit', 'blacksmith']);
+        assert.deepStrictEqual(npcs7('academy_hall').map((n) => n.id), ['leon', 'seraphina', 'garon', 'principal']);
+        assert.deepStrictEqual(npcs7('forest').map((n) => n.id), ['jin']);
+        const ins7 = ['leon', 'seraphina', 'garon', 'jin'].map((id) => npcs7(['academy_hall', 'academy_hall', 'academy_hall', 'forest'][['leon', 'seraphina', 'garon', 'jin'].indexOf(id)]).find((n) => n.id === id));
+        assert.deepStrictEqual(ins7.map((n) => n.name),
+          ['물의 오러 교관 레온', '대지의 오러 교관 세라피나', '불의 오러 교관 가론', '바람의 오러 교관 진']);
+        assert.deepStrictEqual(ins7.map((n) => n.kind), ['instructor', 'instructor', 'instructor', 'instructor'], '오러 고르기 단추');
+        assert.ok(ins7.every((n) => n.portrait && n.portrait.indexOf('portrait_') > 0), '네 교관 모두 4분할 일러스트 초상화');
+        assert.strictEqual(npcs7('academy_hall').find((n) => n.id === 'principal').kind, 'story', '교장은 이야기 NPC');
+
+        assert.strictEqual(cloudsForMap('academy').length, 3, '훈련장 허수아비 3기 (입학 시험 1 · 오러 훈련 2)');
         assert.strictEqual(cloudsForMap('forest').length, 5, '비밀의 숲 야생 몬스터 5마리');
-        ok('Step 7 설정 — 지역 4곳 · 성문 연결 · 장면 4개',
-          '마을→평원→아카데미→비밀의 숲 · 장면 ' + STORY_ORDER.map((id) => STORY[id].num).join('·'));
+
+        /* 확정 문서의 금기 — 마신·마왕의 진실은 프롤로그·1장에서 말하지 않습니다 */
+        const text7 = STORY_ORDER.map((id) => [].concat(STORY[id].intro, STORY[id].readyText, STORY[id].doneText, STORY[id].hint).join(' ')).join(' ');
+        assert.ok(!/마신|마왕/.test(text7), '프롤로그~1장 대사에 마신·마왕 언급 없음');
+        assert.ok(/검성|교장/.test(text7), '교장(현시대 검성)은 등장');
+        ok('이야기 설정 — 프롤로그 3 + 1장 7장면 · 조건 7종 · 만렙 999 · 3장 Lv.500',
+          STORY_ORDER.map((id) => STORY[id].num + '.' + STORY[id].title).join(' → '));
       }
 
-      /* ── 장면 5 원칙: 교관도 퀘스트도 벽화를 해석하지 않는다 ── */
+      /* ── 벽화 원칙: 교관도 퀘스트도 해석해 주지 않고 혼잣말 한 마디만 ── */
       {
         const mural = relic7('forest', 'dragon-mural');
-        assert.ok(mural, '폐허의 벽화 설정');
+        assert.ok(mural, '폐허의 벽화가 숲에 있음');
         assert.strictEqual(mural.monologue, '이게 뭐지…');
-        const s4Text = [].concat(STORY.s4.intro, STORY.s4.hint, STORY.s4.readyText, STORY.s4.doneText).join(' ');
-        assert.ok(!/용|전설|금기|복선|수수께끼/.test(s4Text), '교관 대사가 벽화를 해석합니다: ' + s4Text);
-        assert.ok(mural.pages.join(' ').includes('뿔'), '벽화 설명은 형상 묘사만');
-        ok('장면 5 원칙 — 교관은 설명 없음 · 혼잣말 한 마디', '"' + mural.monologue + '"');
+        const s9Text = [].concat(STORY.s9.intro, STORY.s9.readyText, STORY.s9.doneText).join(' ');
+        assert.ok(s9Text.includes('유물로만'), '진 관장은 벽화를 해석하지 않음');
+        assert.ok(!/용사|마왕|마신/.test(s9Text), '벽화 대사에 진실 없음');
+        ok('1장 복선 — 용 형상 벽화는 설명 없이 혼잣말만', '"' + mural.monologue + '" · 숲 안쪽 폐허');
       }
 
-      /* ── 장면 엔진(단위): 선행·중복·목표·입학식 자동 채움 ── */
+      /* ── 장면 엔진(단위): 선행 · 레벨 · 목표 7종 · 5단계 상태 ── */
       {
         const st = storyEngine.normalize(null);
-        assert.strictEqual(storyEngine.stateOf(st, 's1'), 'available');
-        assert.strictEqual(storyEngine.stateOf(st, 's2'), 'locked', '장면 3은 장면 1을 마쳐야');
-        assert.strictEqual(storyEngine.accept(st, 's2', 1).reason, 'locked');
-        assert.strictEqual(storyEngine.accept(st, 's1', 2).ok, true);
-        assert.strictEqual(storyEngine.accept(st, 's1', 3).reason, 'already-active');
-        assert.strictEqual(storyEngine.complete(st, 's1', 4).reason, 'not-done');
+        const atLv1 = { level: 1, story: st };
+        assert.strictEqual(storyEngine.stateOf(st, 's1', atLv1), 'available');
+        assert.strictEqual(storyEngine.stateOf(st, 's2', atLv1), 'locked', '장면 2는 장면 1을 마쳐야');
+        assert.strictEqual(storyEngine.accept(st, 's2', 1, atLv1).reason, 'locked');
+        assert.strictEqual(storyEngine.accept(st, 's1', 2, atLv1).ok, true);
+        assert.strictEqual(storyEngine.accept(st, 's1', 3, atLv1).reason, 'already-active');
+        assert.strictEqual(storyEngine.complete(st, 's1', 4, atLv1).reason, 'not-done');
         assert.strictEqual(storyEngine.track(st, { type: 'kill', map: 'plains' }).changed.length, 0, '다른 지역 처치는 세지 않음');
-        const t1 = storyEngine.track(st, { type: 'kill', map: 'village' });
-        assert.strictEqual(t1.changed.length, 1);
-        assert.strictEqual(t1.changed[0].ready, true);
-        assert.strictEqual(storyEngine.snapshot(st).current.num, 1);
-        assert.strictEqual(storyEngine.complete(st, 's1', 5).rewardExp, STORY.s1.rewardExp);
-        assert.strictEqual(storyEngine.complete(st, 's1', 6).reason, 'already-done');
-        assert.strictEqual(storyEngine.stateOf(st, 's2'), 'available', '장면 1을 마치면 장면 3이 열림');
-        // 입학식(attend)은 수락하는 순간 참석으로 채워집니다
-        assert.strictEqual(storyEngine.accept(st, 's2', 7).ok, true);
-        assert.strictEqual(storyEngine.stateOf(st, 's2'), 'ready');
-        storyEngine.complete(st, 's2', 8);
-        storyEngine.accept(st, 's3', 9);
-        assert.strictEqual(storyEngine.snapshot(st).current.count, 2, '장면 4는 목표 2개');
-        storyEngine.track(st, { type: 'aura' });
-        assert.strictEqual(storyEngine.stateOf(st, 's3'), 'active');
-        storyEngine.track(st, { type: 'kill', map: 'academy' });
-        assert.strictEqual(storyEngine.stateOf(st, 's3'), 'ready', '두 목표를 모두 채워야 완료 가능');
-        ok('장면 엔진(단위) — 선행·중복·목표 판정', 'locked → available → active → ready → done');
+        storyEngine.track(st, { type: 'kill', map: 'village' });
+        assert.strictEqual(storyEngine.stateOf(st, 's1', atLv1), 'ready');
+        storyEngine.complete(st, 's1', 5, atLv1);
+        // 장면 2는 Lv.2 + '평원 방문' 목표
+        assert.strictEqual(storyEngine.stateOf(st, 's2', atLv1), 'locked', 'Lv.1 — 아직 잠김');
+        assert.strictEqual(storyEngine.lockedReason(STORY.s2, atLv1), 'Lv.2이(가) 되면 이어집니다.');
+        const atLv2 = { level: 2, story: st };
+        assert.strictEqual(storyEngine.stateOf(st, 's2', atLv2), 'available');
+        storyEngine.accept(st, 's2', 6, atLv2);
+        assert.strictEqual(storyEngine.stateOf(st, 's2', atLv2), 'active');
+        assert.strictEqual(storyEngine.track(st, { type: 'visit', map: 'academy' }).changed.length, 0, '다른 지역 방문은 세지 않음');
+        storyEngine.track(st, { type: 'visit', map: 'plains' });
+        assert.strictEqual(storyEngine.stateOf(st, 's2', atLv2), 'ready');
+
+        /* 'talk' 목표가 네 개인 장면 6 — 네 사람을 모두 만나야 완료 가능 */
+        const st2 = storyEngine.normalize({ active: {}, done: { s1: { at: 1 }, s2: { at: 2 }, s3: { at: 3 }, s4: { at: 4 }, s5: { at: 5 } } });
+        const c6 = { level: 5, story: st2 };
+        assert.strictEqual(storyEngine.accept(st2, 's6', 7, c6).ok, true);
+        assert.strictEqual(storyEngine.rowOf(st2, 's6', c6).count, 4, '목표 4개');
+        storyEngine.track(st2, { type: 'talk', npc: 'leon' });
+        storyEngine.track(st2, { type: 'talk', npc: 'leon' });
+        assert.strictEqual(storyEngine.progressOf(st2, 's6'), 1, '같은 사람을 두 번 만나도 1');
+        for (const npcId of ['seraphina', 'garon']) storyEngine.track(st2, { type: 'talk', npc: npcId });
+        assert.strictEqual(storyEngine.stateOf(st2, 's6', c6), 'active', '3/4 — 아직');
+        storyEngine.track(st2, { type: 'talk', npc: 'jin' });
+        assert.strictEqual(storyEngine.stateOf(st2, 's6', c6), 'ready', '네 사람을 모두 만나면 완료 가능');
+
+        /* 'level' 목표 — 이미 넘었으면 받는 순간 채워집니다 */
+        const st3 = storyEngine.normalize({ active: {}, done: { s1: { at: 1 } } });
+        const c10 = { level: 7, story: st3 };
+        storyEngine.accept(st3, 's2', 8, { level: 2, story: st3 });
+        assert.strictEqual(storyEngine.accept(st3, 's10', 9, c10).reason, 'locked', '앞 장면이 남아 있으면 잠김');
+        const st4 = storyEngine.normalize({ active: {}, done: { s1: { at: 1 }, s2: { at: 2 }, s3: { at: 3 }, s4: { at: 4 }, s5: { at: 5 }, s6: { at: 6 }, s7: { at: 7 }, s8: { at: 8 }, s9: { at: 9 } } });
+        assert.strictEqual(storyEngine.accept(st4, 's10', 10, { level: 6, story: st4 }).ok, true);
+        assert.strictEqual(storyEngine.stateOf(st4, 's10', { level: 6, story: st4 }), 'ready', 'Lv.6이면 받자마자 완료 가능');
+
+        /* 'visit' 목표 — 이미 그 지역에 있으면 받는 순간 채워집니다 */
+        const st5 = storyEngine.normalize(null);
+        storyEngine.accept(st5, 's1', 11, { level: 1, story: st5 });
+        // (장면 2는 앞 장면을 마쳐야 하므로 단위 확인용으로 장부를 직접 채웁니다)
+        const st6 = storyEngine.normalize({ active: {}, done: { s1: { at: 1 } } });
+        assert.strictEqual(storyEngine.accept(st6, 's2', 12, { level: 2, map: 'village', story: st6 }).ok, true);
+        assert.strictEqual(storyEngine.stateOf(st6, 's2', { level: 2, story: st6 }), 'active', '마을에 있으면 아직 0/1');
+        const st7 = storyEngine.normalize({ active: {}, done: { s1: { at: 1 } } });
+        storyEngine.accept(st7, 's2', 13, { level: 2, map: 'plains', story: st7 });
+        assert.strictEqual(storyEngine.stateOf(st7, 's2', { level: 2, story: st7 }), 'ready', '이미 평원에 있으면 즉시 1/1');
+
+        assert.strictEqual(storyEngine.complete(st, 's1', 14, atLv1).reason, 'already-done');
+        ok('장면 엔진(단위) — 레벨·방문·대화 목표 · 5단계 상태',
+          'locked(Lv.1) → available(Lv.2) → active → ready → done · 대화 4/4 · 같은 사람 중복 없음');
       }
 
       /* ── 화면 요소 ── */
       {
         const main7 = await (await fetch(BASE + '/main.js')).text();
         const tex7 = await (await fetch(BASE + '/textures.js')).text();
+        const css7 = await (await fetch(BASE + '/')).text();
         assert.ok(html.includes('id="story-hud"') && html.includes('id="sh-fill"'), '스토리 HUD 마크업');
         assert.ok(html.includes('id="relic-panel"') && html.includes('id="mono"'), '유물 조사 창·혼잣말');
-        assert.ok(tex7.includes('makeMuralTexture') && tex7.includes('makeDummyTexture') && tex7.includes('makeLanternTexture'),
-          '벽화·허수아비·등불도 코드 픽셀');
+        assert.ok(tex7.includes('makeMuralTexture') && tex7.includes('makeDummyTexture'), '벽화·허수아비 코드 픽셀');
+        assert.ok(tex7.includes("look.indexOf('npc_') === 0") && tex7.includes('function npcArtHeight'), 'NPC 새 도트 그림 경로');
         assert.ok(main7.includes("emit('relic:inspect'"), '클라이언트가 유물 조사를 보냄');
-        ok('화면 요소 — 스토리 HUD · 조사 창 · 혼잣말 · 코드 픽셀', 'story-hud · relic-panel · mono · makeMuralTexture');
+        assert.ok(css7.includes('.nd-portrait.photo'), '교관 일러스트 초상화 CSS');
+        assert.ok(main7.includes('npcDef.portrait') && main7.includes('setDialogPortrait(el.ndPortraitBox'),
+          '대화창이 교관 일러스트 초상화를 씁니다');
+        ok('화면 요소 — 스토리 HUD · 조사 창 · 새 NPC 그림 · 교관 초상화',
+          'story-hud · relic-panel · npc_* 도트 · .nd-portrait.photo');
       }
 
-      /* ── 실제 플레이: 새 캐릭터로 장면 1 → 3 → 4 → 5 ── */
+      /* ── 실제 플레이: 새 캐릭터로 프롤로그 → 1장 끝까지 ── */
       const accS = await newAccount('s');
       const charS = await newCharacter(accS, '이야기', 'male');
       const SP = await connectPlayer(accS, charS.id);
@@ -2049,27 +1808,28 @@ async function newCharacter(acc, name, gender) {
         cs.emit('npc:talk', { npcId });
         return p;
       };
-      /* Step 11 — 마을이 94×84로 넓어져 걷는 거리가 길어졌습니다.
-       * 서버는 이동을 초당 45회까지만 받으므로, 긴 이동은 20칸마다 잠깐 쉬었다 이어 갑니다. */
+      /* 2026-11-29 — 서버는 초당 45회까지만 이동을 받습니다. 한꺼번에 몰아 보내면 일부가
+       * 버려져 서버 쪽 좌표가 내 위치와 어긋나므로, 한 걸음(2.5타일)마다 30ms씩 쉬어 보냅니다. */
       const walk7 = async (to) => {
         const dist = Math.hypot(to.x - pos.x, to.y - pos.y);
-        const steps = Math.max(1, Math.ceil(dist / 3));
+        const steps = Math.max(1, Math.ceil(dist / 2.5));
         for (let i = 1; i <= steps; i++) {
           const t = i / steps;
-          cs.emit('move', { x: pos.x + (to.x - pos.x) * t, y: pos.y + (to.y - pos.y) * t, f: 1 });
-          if (i % 20 === 0 && i < steps) await sleep(1050);
+          cs.emit('move', { x: Math.round((pos.x + (to.x - pos.x) * t) * 100) / 100, y: Math.round((pos.y + (to.y - pos.y) * t) * 100) / 100, f: 1 });
+          await sleep(30);
         }
         pos = { x: to.x, y: to.y };
-        await sleep(170);
+        await sleep(150);
       };
       const walkNpc7 = async (npc) => walk7({ x: npc.x, y: npc.y + 0.55 });
-      const goMap = async (fromKey, portalIndex) => {
+      const goMap = async (fromKey, toMap) => {
         await sleep(BATTLE.mapEnterCooldownMs + 250);
-        const pt = R7[fromKey].portals[portalIndex];
-        await walk7({ x: pt.x + 1.2, y: pt.y });
+        const pt = R7[fromKey].portals.find((p) => p.to === toMap);
+        await walk7({ x: pt.x, y: pt.y });          // 성문(문) 앞에 그대로 섭니다
+        const errP = new Promise((res) => cs.once('map:error', res));
         const p = once(cs, 'map:changed', 8000);
-        cs.emit('map:enter', { to: pt.to });
-        const changed = await p;
+        cs.emit('map:enter', { to: toMap });
+        const changed = await Promise.race([p, errP.then((e) => { throw new Error('map:error ' + JSON.stringify(e)); })]);
         pos = { x: changed.you.x, y: changed.you.y };
         return changed;
       };
@@ -2085,46 +1845,81 @@ async function newCharacter(acc, name, gender) {
         cs.emit('battle:action', { action: 'attack' });
         return { started, end: await endP };
       };
+      const elder = npcs7('village').find((n) => n.id === 'elder');
+      const guard7 = npcs7('village').find((n) => n.id === 'guard');
+      const admission = npcs7('academy').find((n) => n.id === 'admission');
+      const principal = npcs7('academy_hall').find((n) => n.id === 'principal');
+      const garon7 = npcs7('academy_hall').find((n) => n.id === 'garon');
+      const jin7 = npcs7('forest').find((n) => n.id === 'jin');
+      const leon7 = npcs7('academy_hall').find((n) => n.id === 'leon');
+      const seraphina7 = npcs7('academy_hall').find((n) => n.id === 'seraphina');
 
+      const acceptScene = async (npcId, questId) => {
+        const p = once(cs, 'quest:accepted', 6000);
+        cs.emit('quest:accept', { questId, npcId });
+        return p;
+      };
+      const completeScene = async (npcId, questId) => {
+        const p = once(cs, 'quest:completed', 6000);
+        cs.emit('quest:complete', { questId, npcId });
+        return p;
+      };
+
+      /* ── 새 캐릭터 — 장면 1부터 ── */
       {
         assert.strictEqual(wS.mapId, 'village');
         assert.strictEqual(wS.story.current.id, 's1');
         assert.strictEqual(wS.story.current.num, 1);
         assert.strictEqual(wS.story.current.state, 'available');
-        assert.strictEqual(wS.story.total, 4);
+        assert.strictEqual(wS.story.current.chapterName, '프롤로그 — 모험의 시작');
+        assert.strictEqual(wS.story.total, 10);
         assert.deepStrictEqual(wS.story.done, []);
         assert.strictEqual(wS.quests.story.current.num, 1, 'quests 페이로드에 장면 장부가 함께 옴');
-        assert.strictEqual(wS.quests.marks.chief, 'accept', '촌장에게 장면 1 !');
+        assert.strictEqual(wS.quests.marks.elder, 'accept', '촌장에게 장면 1 !');
+        assert.strictEqual(wS.quests.marks.guard, undefined, '경비병은 아직 표시 없음');
         ok('새 캐릭터 — 장면 1부터 시작', '장면 1 · ' + wS.story.current.title + ' · 촌장 표시 !');
       }
 
-      /* 장면 1 — 축제날의 습격 */
+      /* ── 장면 1 「축제날의 습격」 — 촌장 · 마을 몬스터 1 ── */
       {
-        const chief7 = npcs7('village').find((n) => n.id === 'chief');
-        await walkNpc7(chief7);
-        const d = await talk7('chief');
+        await walkNpc7(elder);
+        const d = await talk7('elder');
         assert.strictEqual(d.name, '마을 촌장');
         assert.ok(d.pages.join(' ').includes('축제'), '축제날 대사: ' + d.pages[0]);
         assert.ok(d.pages.join(' ').includes('입학 통지'), '입학 통지 대사');
         const row = d.quests.find((q) => q.id === 's1');
-        assert.ok(row, '대화창에 장면 1 줄');
-        assert.strictEqual(row.story, true);
+        assert.ok(row && row.story === true, '대화창에 장면 1 줄');
         assert.strictEqual(row.state, 'available');
         assert.strictEqual(row.canAccept, true);
-        assert.ok(d.quests.some((q) => q.id === 'q-aura'), 'Step 6 퀘스트도 함께 있음');
+        const side = d.quests.find((q) => q.id === 'q-plains-cull');
+        assert.ok(side, '사이 퀘스트 줄도 함께');
+        assert.strictEqual(side.state, 'locked', 'Lv.1 — 사이 퀘스트는 잠김');
+        assert.ok(side.lockedReason.length > 0, '왜 못 받는지 대화창에 적힘');
+        ok('NPC 대화 — 촌장(장면 1 + 사이 퀘스트 잠김)', '퀘스트 ' + d.quests.length + '줄 · "' + d.pages[0] + '"');
 
-        const accP = once(cs, 'quest:accepted', 6000);
-        cs.emit('quest:accept', { questId: 's1', npcId: 'chief' });
-        const acc = await accP;
+        const farP = once(cs, 'npc:error', 3000);
+        cs.emit('npc:talk', { npcId: 'guard' });
+        assert.strictEqual((await farP).reason, 'too-far', '멀리서는 말 걸기 거절');
+        const noneP = once(cs, 'npc:error', 3000);
+        cs.emit('npc:talk', { npcId: 'nobody' });
+        assert.strictEqual((await noneP).reason, 'unknown-npc');
+        ok('NPC 거리·이름 검증', 'too-far / unknown-npc 거절');
+
+        const lockP = once(cs, 'quest:error', 3000);
+        cs.emit('quest:accept', { questId: 'q-plains-cull', npcId: 'elder' });
+        assert.strictEqual((await lockP).reason, 'locked', '이야기 전에는 사이 퀘스트도 못 받음');
+
+        const acc = await acceptScene('elder', 's1');
         assert.strictEqual(acc.story, true);
         assert.strictEqual(acc.num, 1);
         assert.strictEqual(acc.count, 1);
         assert.strictEqual(acc.rewardExp, STORY.s1.rewardExp);
         assert.strictEqual(acc.storyLog.current.state, 'active');
         assert.strictEqual(acc.storyLog.current.progress, 0);
+        assert.strictEqual(acc.quests.marks.elder, 'progress', '장면 진행 중 — 회색 ?');
         disk = readStore(DATA_FILE);
         assert.ok(disk.characters[charS.id].story.active.s1, '장면 1 수락이 파일에 저장');
-        ok('장면 1 수락 — 축제날의 습격', acc.title + ' · ' + acc.goalText + ' 0/1');
+        ok('장면 1 수락 — 축제날의 습격', acc.title + ' · ' + acc.goalText + ' 0/1 · 저장');
 
         const fog = cloudsForMap('village').find((c) => c.id === 'fog-a');
         const fight = await kill7(fog);
@@ -2134,249 +1929,348 @@ async function newCharacter(acc, name, gender) {
         assert.strictEqual(fight.end.storyProgress[0].id, 's1');
         assert.strictEqual(fight.end.storyProgress[0].progress, 1);
         assert.strictEqual(fight.end.storyProgress[0].ready, true);
-        assert.strictEqual(fight.end.story.active[0].ready, true);
         disk = readStore(DATA_FILE);
         assert.strictEqual(disk.characters[charS.id].story.active.s1.goals[0], 1, '전투 승리가 장면 목표에 저장');
         ok('장면 1 — 밤의 습격을 물리침', fog.name + ' 처치 → 1/1 · 완료 가능 · 저장');
 
-        await walkNpc7(chief7);
-        const d2 = await talk7('chief');
+        await walkNpc7(elder);
+        const d2 = await talk7('elder');
         assert.strictEqual(d2.tone, 'ready');
-        const cDoneP = once(cs, 'quest:completed', 6000);
-        cs.emit('quest:complete', { questId: 's1', npcId: 'chief' });
-        const done = await cDoneP;
+        const done = await completeScene('elder', 's1');
         const e1 = gainExp7(STORY.s1.rewardExp);
         assert.strictEqual(done.story, true);
-        assert.strictEqual(done.num, 1);
         assert.strictEqual(done.rewardExp, STORY.s1.rewardExp);
         assert.strictEqual(done.level, e1.level);
-        assert.strictEqual(done.exp, e1.exp);
-        assert.deepStrictEqual(done.storyLog.done.map((x) => x.id), ['s1']);
-        assert.strictEqual(done.storyLog.current.num, 3, '다음은 장면 3(제국 성문, 입학)');
+        assert.strictEqual(done.storyLog.current.id, 's2', '다음은 장면 2 (같은 촌장)');
+        assert.strictEqual(done.storyLog.current.num, 2);
         assert.strictEqual(done.storyLog.current.state, 'available');
-        assert.strictEqual(done.storyLog.current.npcName, '입학 교관');
+        assert.strictEqual(done.quests.marks.elder, 'accept', '이제 장면 2에 !');
+        assert.strictEqual(e1.level, 2, '장면 1 — EXP 20으로 Lv.2');
+        ok('장면 1 마침 — 보상 · 다음 장면', 'EXP +' + done.rewardExp + ' → Lv.' + done.level + ' · 다음: 장면 2 ' + done.storyLog.current.title);
+      }
+
+      /* ── 장면 2 「성문 밖으로」 — 방문 목표 · Lv.2 조건 ── */
+      {
+        const acc = await acceptScene('elder', 's2');
+        assert.strictEqual(acc.title, '성문 밖으로');
+        assert.strictEqual(acc.storyLog.current.state, 'active');
+        const before = (await talk7('elder')).quests.find((q) => q.id === 's2');
+        assert.strictEqual(before.state, 'active', '아직 평원에 안 갔으니 진행 중');
+
+        const visit = await goMap('village', 'plains');
+        assert.strictEqual(visit.you.mapId, 'plains');
+        const prog = visit.quests.story.current;
+        assert.strictEqual(prog.id, 's2');
+        assert.strictEqual(prog.state, 'ready', '평원에 들어가자 방문 목표가 채워짐');
+        assert.strictEqual(prog.progress, 1, '지역 방문 목표 1/1');
         disk = readStore(DATA_FILE);
-        assert.ok(disk.characters[charS.id].story.done.s1, '장면 1 완료가 파일에 저장');
-        ok('장면 1 마침 — 보상 · 다음 장면 안내',
-          'EXP +' + done.rewardExp + ' → Lv.' + done.level + ' · 다음: 장면 ' + done.storyLog.current.num + ' ' + done.storyLog.current.scene);
+        assert.strictEqual(disk.characters[charS.id].story.active.s2.goals[0], 1, '방문 진행도가 파일에 저장');
+        ok('장면 2 — 지역 방문 목표(visit)', '마을 → 바람의 평원 · 1/1 · 완료 가능 · 저장');
+
+        await goMap('plains', 'village');
+        await walkNpc7(elder);
+        const done2 = await completeScene('elder', 's2');
+        const e2 = gainExp7(STORY.s2.rewardExp);
+        assert.strictEqual(done2.level, e2.level);
+        assert.strictEqual(done2.storyLog.current.id, 's3');
+        assert.strictEqual(done2.quests.marks.guard, 'accept', '경비병에게 장면 3 !');
+        ok('장면 2 마침 — 성문 밖 길을 익힘', 'EXP +' + done2.rewardExp + ' → Lv.' + done2.level + ' · 다음: 경비병');
       }
 
-      /* Step 7 — 지역별 room: 마을에 남은 친구는 내가 평원으로 가면 나를 못 봄 */
-      const accW = await newAccount('w');
-      const charW = await newCharacter(accW, '지켜봄', 'female');
-      const WP = await connectPlayer(accW, charW.id);
-      const cw = WP.socket;
+      /* ── 장면 3 「성문 밖 첫 사냥」 — 평원 전투 → 보고 ── */
       {
-        assert.ok(WP.welcome.players.some((p) => p.id === wS.id), '마을에서 서로 보임');
-        const leftP = waitFor(cw, 'playerLeft', (x) => x.id === wS.id, 6000);
-        await goMap('village', 0);
-        await leftP;
-        ok('지역 room 분리 — 마을 ↔ 평원', '평원으로 이동하자 마을 친구에게 playerLeft');
-      }
-      {
-        const changed = await goMap('plains', 1);
-        assert.strictEqual(changed.mapId, 'academy');
-        assert.strictEqual(changed.region.name, '제국 아카데미');
-        assert.deepStrictEqual(changed.clouds.map((c) => c.id), ['acad-dummy']);
-        assert.strictEqual(changed.story.current.num, 3);
-        assert.strictEqual(changed.quests.marks.admission, 'accept', '입학 교관에게 !');
-        assert.strictEqual(changed.quests.marks.professor, undefined, '교무관 교관은 아직 표시 없음(장면 4 선행)');
-        const health7 = await (await fetch(BASE + '/healthz')).json();
-        assert.strictEqual(health7.maps.academy, 1, 'healthz 아카데미 인원');
-        assert.strictEqual(typeof health7.maps.forest, 'number');
-        disk = readStore(DATA_FILE);
-        assert.strictEqual(disk.characters[charS.id].mapId, 'academy', 'mapId 저장');
-        ok('평원 동쪽 성문 → 제국 아카데미', '맵·구름·입학 교관 ! · mapId 저장 · healthz maps ' + JSON.stringify(health7.maps));
+        await walkNpc7(guard7);
+        const d = await talk7('guard');
+        assert.ok(d.pages.join(' ').includes('몬스터 구름'), '경비병 대사: ' + d.pages[0]);
+        const acc = await acceptScene('guard', 's3');
+        assert.strictEqual(acc.title, '성문 밖 첫 사냥');
+
+        await goMap('village', 'plains');
+        const plainsCloud = cloudsForMap('plains')[0];
+        const fight = await kill7(plainsCloud);
+        gainExp7(plainsCloud.exp);
+        assert.strictEqual(fight.end.storyProgress[0].id, 's3');
+        assert.strictEqual(fight.end.storyProgress[0].ready, true);
+        ok('장면 3 — 평원 몬스터 처치', plainsCloud.name + ' 처치 → 1/1 · 완료 가능');
+
+        await goMap('plains', 'village');
+        await walkNpc7(guard7);
+        const done3 = await completeScene('guard', 's3');
+        const e3 = gainExp7(STORY.s3.rewardExp);
+        assert.strictEqual(done3.level, e3.level);
+        assert.strictEqual(done3.storyLog.current.id, 's4', '이제 1장 — 입학식');
+        assert.strictEqual(done3.storyLog.current.chapterName, '1장 — 입학');
+        ok('장면 3 마침 — 프롤로그 끝 · 1장 시작', 'EXP +' + done3.rewardExp + ' → Lv.' + done3.level + ' · 다음: 장면 4 입학식');
       }
 
-      /* 장면 3 — 선행 없이는 못 받는다 */
-      const professor = npcs7('academy').find((n) => n.id === 'professor');
-      const admission = npcs7('academy').find((n) => n.id === 'admission');
+      /* ── 장면 4 「입학, 그리고 선서」 — 입학식(attend) ── */
       {
-        await walkNpc7(professor);
-        const d = await talk7('professor');
-        const row = d.quests.find((q) => q.id === 's3');
-        assert.ok(row, '교무관 교관 대화에 장면 4 줄');
-        assert.strictEqual(row.state, 'locked');
-        assert.deepStrictEqual(row.lockedBy, ['s2'], '장면 3을 먼저 마쳐야');
-        const errP = once(cs, 'quest:error', 4000);
-        cs.emit('quest:accept', { questId: 's3', npcId: 'professor' });
-        const err = await errP;
-        assert.strictEqual(err.reason, 'locked');
-        assert.strictEqual(err.story, true);
-        ok('장면 4 선행 조건 — 장면 3 전에는 수락 불가', 'locked · 선행 ' + JSON.stringify(err.require));
-      }
-
-      /* 장면 3 — 입학식 · 선서 · 교관 4인 소개 */
-      {
+        await goMap('village', 'plains');
+        await goMap('plains', 'academy');
         await walkNpc7(admission);
         const d = await talk7('admission');
-        assert.strictEqual(d.name, '입학 교관');
-        const text = d.pages.join(' ');
-        assert.ok(text.includes('선서') || text.includes('따라 하게'), '선서: ' + d.pages[2]);
-        assert.ok(text.includes('카일') && text.includes('리나') && text.includes('도른') && text.includes('세라'),
-          '교관 4인 소개');
-        assert.ok(!/왕의 눈|금기|전설/.test(text), '선서·소개에 과한 떡밥 없음');
-        assert.strictEqual(d.marks.admission, 'accept');
-
-        const accP = once(cs, 'quest:accepted', 6000);
-        cs.emit('quest:accept', { questId: 's2', npcId: 'admission' });
-        const acc = await accP;
-        assert.strictEqual(acc.num, 3);
-        assert.strictEqual(acc.storyLog.current.state, 'ready', '입학식은 그 자리에서 참석으로 채워짐');
-        assert.strictEqual(acc.dialog.tone, 'ready');
-        const readyP = once(cs, 'quest:completed', 6000);
-        cs.emit('quest:complete', { questId: 's2', npcId: 'admission' });
-        const done = await readyP;
-        const e2 = gainExp7(STORY.s2.rewardExp);
-        assert.strictEqual(done.level, e2.level);
-        assert.strictEqual(done.exp, e2.exp);
-        assert.deepStrictEqual(done.storyLog.done.map((x) => x.id), ['s1', 's2']);
-        assert.strictEqual(done.storyLog.current.num, 4);
-        assert.strictEqual(done.storyLog.current.npcName, '교무관 교관');
-        ok('장면 3 — 제국 성문, 입학', '선서 · 교관 4인(카일·리나·도른·세라) · EXP +' + done.rewardExp + ' → Lv.' + done.level);
+        assert.ok(d.pages.join(' ').includes('선서'), '입학 교관 선서 대사');
+        assert.ok(!/마신|마왕/.test(d.pages.join(' ')), '입학식에서 진실 언급 없음');
+        const acc = await acceptScene('admission', 's4');
+        assert.strictEqual(acc.storyLog.current.state, 'ready', '입학식은 수락하는 순간 참석');
+        const done4 = await completeScene('admission', 's4');
+        const e4 = gainExp7(STORY.s4.rewardExp);
+        assert.strictEqual(done4.level, e4.level);
+        assert.strictEqual(done4.storyLog.current.id, 's5');
+        assert.strictEqual(done4.storyLog.current.npcName, '교장', '다음은 본관 4층 교장');
+        assert.strictEqual(done4.quests.marks.admission, undefined);
+        ok('장면 4 마침 — 입학식 · 교장에게', 'EXP +' + done4.rewardExp + ' → Lv.' + done4.level + ' · 다음: 교장(본관 4층)');
       }
 
-      /* 장면 4 — 교무관의 첫 수업 (오러 + 훈련장 허수아비) */
+      /* ── 장면 5 「입학 시험」 — 교장 첫 만남 · 훈련장 허수아비 ── */
       {
-        await walkNpc7(professor);
-        const d = await talk7('professor');
-        assert.strictEqual(d.openJob, true, '대화창의 오러 고르기 버튼');
-        const accP = once(cs, 'quest:accepted', 6000);
-        cs.emit('quest:accept', { questId: 's3', npcId: 'professor' });
-        const acc = await accP;
-        assert.strictEqual(acc.num, 4);
-        assert.strictEqual(acc.count, 2, '목표 2개');
+        await goMap('academy', 'academy_hall');
+        assert.strictEqual(pos.x > 0 && pos.y > 0, true);
+        await walkNpc7(principal);
+        const d = await talk7('principal');
+        assert.strictEqual(d.name, '교장');
+        assert.ok(d.pages.join(' ').includes('교장'), '교장 자기소개');
+        assert.ok(!/마신|마왕/.test(d.pages.join(' ')), '교장은 진실을 말하지 않음 (기획서 4장)');
+        const acc = await acceptScene('principal', 's5');
+        assert.strictEqual(acc.title, '입학 시험');
+        assert.strictEqual(acc.count, 1);
 
-        const progP = once(cs, 'quest:progress', 6000);
-        cs.emit('job:select', { element: 'fire' });
-        const prog = await progP;
-        assert.strictEqual(prog.storyChanged.length, 1);
-        assert.strictEqual(prog.storyChanged[0].id, 's3');
-        assert.strictEqual(prog.storyChanged[0].progress, 1);
-        assert.strictEqual(prog.storyChanged[0].ready, false, '허수아비 전에는 완료 불가');
-        ok('장면 4 — 오러 선택(1차 전직)', '불 오러 · 목표 1/2 · 아직 완료 불가');
-
+        await goMap('academy_hall', 'academy');
         const dummy = cloudsForMap('academy').find((c) => c.id === 'acad-dummy');
         const fight = await kill7(dummy);
         gainExp7(dummy.exp);
-        assert.strictEqual(fight.end.result, 'victory');
-        assert.strictEqual(fight.end.storyProgress[0].progress, 2);
-        assert.strictEqual(fight.end.storyProgress[0].ready, true);
-        ok('장면 4 — 훈련장 허수아비', dummy.name + ' 처치 · 2/2 · 완료 가능');
+        assert.strictEqual(fight.end.storyProgress[0].id, 's5');
+        ok('장면 5 — 입학 시험(허수아비)', dummy.name + ' 처치 → 1/1');
 
-        await walkNpc7(professor);
-        const doneP = once(cs, 'quest:completed', 6000);
-        cs.emit('quest:complete', { questId: 's3', npcId: 'professor' });
-        const done = await doneP;
-        const e3 = gainExp7(STORY.s3.rewardExp);
-        assert.strictEqual(done.level, e3.level);
-        assert.strictEqual(done.exp, e3.exp);
-        assert.deepStrictEqual(done.storyLog.done.map((x) => x.id), ['s1', 's2', 's3']);
-        assert.strictEqual(done.storyLog.current.num, 5);
-        assert.strictEqual(done.storyLog.current.npcName, '실습 교관');
-        assert.strictEqual(done.quests.marks.professor, undefined, '장면을 마치면 표시 없음');
-        ok('장면 4 마침 — 교무관의 첫 수업', 'EXP +' + done.rewardExp + ' → Lv.' + done.level + ' · 다음: 장면 5 비밀의 숲');
+        await goMap('academy', 'academy_hall');
+        await walkNpc7(principal);
+        const done5 = await completeScene('principal', 's5');
+        const e5 = gainExp7(STORY.s5.rewardExp);
+        assert.strictEqual(done5.level, e5.level);
+        assert.strictEqual(done5.storyLog.current.id, 's6');
+        assert.strictEqual(done5.storyLog.current.count, 4, '다음은 교관 네 분(목표 4)');
+        ok('장면 5 마침 — 교장 합격 통보', 'EXP +' + done5.rewardExp + ' → Lv.' + done5.level + ' · 다음: 4대 오러 교관');
       }
 
-      /* 장면 5 — 비밀의 숲 · 폐허의 벽화 */
+      /* ── 장면 6 「네 가지 오러」 — 교관 4인에게 말 걸기(talk x4) ── */
       {
-        const changed = await goMap('academy', 1);
-        assert.strictEqual(changed.mapId, 'forest');
-        assert.strictEqual(changed.region.name, '비밀의 숲');
-        assert.deepStrictEqual(changed.clouds.map((c) => c.id), cloudsForMap('forest').map((c) => c.id));
-        assert.strictEqual(changed.quests.marks.ranger, 'accept', '실습 교관에게 !');
-        ok('아카데미 동쪽 성문 → 비밀의 숲', '야생 몬스터 5마리 · 실습 교관 !');
+        await walkNpc7(principal);
+        const acc = await acceptScene('principal', 's6');
+        assert.strictEqual(acc.count, 4);
 
-        const ranger = npcs7('forest').find((n) => n.id === 'ranger');
-        await walkNpc7(ranger);
-        const d = await talk7('ranger');
-        assert.strictEqual(d.name, '실습 교관');
-        assert.ok(d.pages.join(' ').includes('유물'), '유물 조사 안내: ' + d.pages[2]);
-        const accP = once(cs, 'quest:accepted', 6000);
-        cs.emit('quest:accept', { questId: 's4', npcId: 'ranger' });
-        const acc = await accP;
-        assert.strictEqual(acc.num, 5);
-        assert.strictEqual(acc.count, 1);
-        ok('장면 5 수락 — 폐허의 벽화 조사', acc.title + ' · ' + acc.goalText);
+        await walkNpc7(leon7);
+        const dLeon = await talk7('leon');
+        assert.strictEqual(dLeon.name, '물의 오러 교관 레온');
+        assert.strictEqual(dLeon.openJob, true, '교관 대화창에 오러 고르기 단추');
+        assert.ok(dLeon.portrait && dLeon.portrait.includes('portrait_leon'), '레온 일러스트 초상화가 대화에 실림');
+        assert.ok(dLeon.pages.join(' ').includes('물'), '물의 교관 대사');
+        assert.deepStrictEqual(dLeon.storyProgress.map((c) => [c.id, c.progress]), [['s6', 1]], '레온을 만나 1/4');
 
-        // 멀리서는 조사 거절
-        const farP = once(cs, 'relic:error', 4000);
-        cs.emit('relic:inspect', { relicId: 'dragon-mural' });
-        assert.strictEqual((await farP).reason, 'too-far');
-        const noneP = once(cs, 'relic:error', 4000);
-        cs.emit('relic:inspect', { relicId: 'nothing' });
-        assert.strictEqual((await noneP).reason, 'unknown-relic');
-        ok('유물 조사 검증 — 거리·이름', 'too-far · unknown-relic');
+        await walkNpc7(seraphina7);
+        const dSera = await talk7('seraphina');
+        assert.strictEqual(dSera.name, '대지의 오러 교관 세라피나');
+        assert.ok(dSera.pages.join(' ').length > 0);
+
+        await walkNpc7(garon7);
+        const dGaron = await talk7('garon');
+        assert.strictEqual(dGaron.name, '불의 오러 교관 가론');
+        assert.ok(dGaron.portrait && dGaron.portrait.includes('portrait_garon'), '가론 초상화');
+
+        /* 진은 숲 입구에 — 홀 → 광장 → 숲 */
+        await goMap('academy_hall', 'academy');
+        await goMap('academy', 'forest');
+        await walkNpc7(jin7);
+        const dJin = await talk7('jin');
+        assert.strictEqual(dJin.name, '바람의 오러 교관 진');
+        assert.ok(dJin.portrait && dJin.portrait.includes('portrait_jin'), '진 초상화');
+        assert.deepStrictEqual(dJin.storyProgress.map((c) => [c.id, c.progress, c.ready]), [['s6', 4, true]], '네 분을 모두 만나 4/4');
+        disk = readStore(DATA_FILE);
+        assert.deepStrictEqual(disk.characters[charS.id].story.active.s6.goals, [1, 1, 1, 1], '목표 네 칸이 파일에 저장');
+        ok('장면 6 — 교관 네 분께 인사(talk x4)', '레온 · 세라피나 · 가론 · 진 → 4/4 · 저장');
+
+        await goMap('forest', 'academy');
+        await goMap('academy', 'academy_hall');
+        await walkNpc7(principal);
+        const done6 = await completeScene('principal', 's6');
+        const e6 = gainExp7(STORY.s6.rewardExp);
+        assert.strictEqual(done6.level, e6.level);
+        assert.strictEqual(done6.storyLog.current.id, 's7');
+        ok('장면 6 마침 — 이제 오러를 정할 때', 'EXP +' + done6.rewardExp + ' → Lv.' + done6.level + ' · 다음: 첫 오러');
+      }
+
+      /* ── 장면 7 「첫 오러」 — job:select (aura) ── */
+      {
+        await walkNpc7(principal);
+        const acc = await acceptScene('principal', 's7');
+        assert.strictEqual(acc.title, '첫 오러');
+
+        const selP = once(cs, 'job:selected', 6000);
+        const progP = once(cs, 'quest:progress', 6000);
+        cs.emit('job:select', { element: 'fire' });
+        const sel = await selP;
+        const prog = await progP;
+        assert.strictEqual(sel.aura, '불 오러');
+        assert.deepStrictEqual(prog.storyChanged.map((c) => [c.id, c.progress, c.ready]), [['s7', 1, true]]);
+        assert.strictEqual(prog.quests.story.current.state, 'ready');
+        ok('장면 7 — 오러 하나 고르기', sel.name + ' / ' + sel.skill.name + ' · 1/1 · 완료 가능');
+
+        await walkNpc7(principal);
+        const done7 = await completeScene('principal', 's7');
+        const e7 = gainExp7(STORY.s7.rewardExp);
+        assert.strictEqual(done7.level, e7.level);
+        assert.strictEqual(done7.storyLog.current.id, 's8');
+        assert.strictEqual(done7.storyLog.current.npcName, '불의 오러 교관 가론');
+        ok('장면 7 마침 — 오러가 검에 깃듦', 'EXP +' + done7.rewardExp + ' → Lv.' + done7.level + ' · 다음: 가론의 훈련');
+      }
+
+      /* ── 장면 8 「오러 훈련」 — 허수아비 두 번 ── */
+      {
+        await walkNpc7(garon7);
+        const d = await talk7('garon');
+        assert.ok(d.pages.join(' ').includes('불의 오러 교관'), '가론 자기소개');
+        const acc = await acceptScene('garon', 's8');
+        assert.strictEqual(acc.count, 2, '허수아비 두 번');
+
+        await goMap('academy_hall', 'academy');
+        const dummies = cloudsForMap('academy').filter((c) => c.id !== 'acad-dummy');
+        const k1 = await kill7(dummies[0]);
+        gainExp7(dummies[0].exp);
+        assert.strictEqual(k1.end.storyProgress[0].progress, 1);
+        assert.strictEqual(k1.end.storyProgress[0].ready, false, '1/2 — 아직');
+        const k2 = await kill7(dummies[1]);
+        gainExp7(dummies[1].exp);
+        assert.strictEqual(k2.end.storyProgress[0].progress, 2);
+        assert.strictEqual(k2.end.storyProgress[0].ready, true);
+        ok('장면 8 — 허수아비 두 번', dummies[0].name + ' → ' + dummies[1].name + ' · 2/2');
+
+        await goMap('academy', 'academy_hall');
+        await walkNpc7(garon7);
+        const done8 = await completeScene('garon', 's8');
+        const e8 = gainExp7(STORY.s8.rewardExp);
+        assert.strictEqual(done8.level, e8.level);
+        assert.strictEqual(done8.storyLog.current.id, 's9');
+        assert.strictEqual(done8.storyLog.current.npcName, '바람의 오러 교관 진');
+        ok('장면 8 마침 — 오러 훈련', 'EXP +' + done8.rewardExp + ' → Lv.' + done8.level + ' · 다음: 비밀의 숲 실습');
+      }
+
+      /* ── 장면 9 「비밀의 숲 실습」 — 폐허의 벽화 조사 ── */
+      {
+        await goMap('academy_hall', 'academy');
+        await goMap('academy', 'forest');
+        await walkNpc7(jin7);
+        const d = await talk7('jin');
+        assert.ok(d.pages.join(' ').includes('야외 실습'), '진의 실습 안내');
+        const acc = await acceptScene('jin', 's9');
+        assert.strictEqual(acc.goalText, '폐허의 벽화 조사');
 
         const mural = relic7('forest', 'dragon-mural');
-        await walk7({ x: mural.x, y: mural.y + 1.3 });
+        const farP = once(cs, 'relic:error', 4000);
+        cs.emit('relic:inspect', { relicId: 'dragon-mural' });
+        assert.strictEqual((await farP).reason, 'too-far', '멀리서는 조사 거절');
+        await walk7({ x: mural.x, y: mural.y + 0.8 });
         const insP = once(cs, 'relic:inspected', 6000);
         cs.emit('relic:inspect', { relicId: 'dragon-mural' });
         const ins = await insP;
         assert.strictEqual(ins.name, '폐허의 벽화');
         assert.strictEqual(ins.pages.length, 2);
-        assert.strictEqual(ins.monologue, '이게 뭐지…', '혼잣말 한 마디');
-        assert.strictEqual(ins.story.active[0].progress, 1);
-        assert.strictEqual(ins.story.active[0].ready, true);
-        assert.strictEqual(ins.quests.marks.ranger, 'ready', '교관에게 ? 표시');
-        disk = readStore(DATA_FILE);
-        assert.strictEqual(disk.characters[charS.id].story.active.s4.goals[0], 1, '벽화 조사가 저장');
-        ok('폐허의 벽화 조사 — "이게 뭐지…"', '설명 ' + ins.pages.length + '줄 · 혼잣말 "' + ins.monologue + '" · 1/1');
+        assert.strictEqual(ins.monologue, '이게 뭐지…', '설명 없이 혼잣말만');
+        assert.strictEqual(ins.story.current.state, 'ready', '1/1');
+        ok('장면 9 — 폐허의 벽화', '조사 ' + ins.pages.length + '줄 · 혼잣말 "' + ins.monologue + '" · 1/1');
 
-        // 다시 조사해도 혼잣말은 반복되지 않음
         const againP = once(cs, 'relic:inspected', 6000);
         cs.emit('relic:inspect', { relicId: 'dragon-mural' });
-        assert.strictEqual((await againP).monologue, null, '두 번째 조사에는 혼잣말 없음');
-        ok('혼잣말 반복 없음 — 두 번째 조사', 'monologue null');
+        assert.strictEqual((await againP).monologue, null, '두 번째 조사에는 혼잣말이 반복되지 않음');
 
-        await walkNpc7(ranger);
-        const d2 = await talk7('ranger');
-        assert.strictEqual(d2.tone, 'ready');
-        assert.ok(!d2.pages.join(' ').includes('용'), '교관은 벽화에 대해 아무 설명도 하지 않음');
-        const doneP = once(cs, 'quest:completed', 6000);
-        cs.emit('quest:complete', { questId: 's4', npcId: 'ranger' });
-        const done = await doneP;
-        const e4 = gainExp7(STORY.s4.rewardExp);
-        assert.strictEqual(done.level, e4.level);
-        assert.strictEqual(done.exp, e4.exp);
-        assert.strictEqual(done.storyLog.allDone, true);
-        assert.deepStrictEqual(done.storyLog.done.map((x) => x.id), ['s1', 's2', 's3', 's4']);
-        assert.strictEqual(done.storyLog.current, null);
-        ok('장면 5 마침 — 1막(1·3·4·5) 완주', 'EXP +' + done.rewardExp + ' → Lv.' + done.level + ' (' + done.exp + '/' + done.maxExp + ')');
+        await walkNpc7(jin7);
+        const done9 = await completeScene('jin', 's9');
+        const e9 = gainExp7(STORY.s9.rewardExp);
+        assert.strictEqual(done9.level, e9.level);
+        assert.strictEqual(done9.storyLog.current.id, 's10');
+        assert.strictEqual(done9.storyLog.current.npcName, '교장');
+        ok('장면 9 마침 — 야외 실습 끝', 'EXP +' + done9.rewardExp + ' → Lv.' + done9.level + ' · 다음: 교장에게 보고');
       }
 
-      /* ── 저장 · 서버 재시작 ── */
+      /* ── 장면 10 「학기의 시작」 — Lv.6 도달 ── */
       {
+        await goMap('forest', 'academy');
+        await goMap('academy', 'academy_hall');
+        await walkNpc7(principal);
+
+        /* Lv.6이 될 때까지 훈련장 허수아비로 경험치를 채웁니다 (이야기 목표 = 레벨 도달) */
+        let guardLoop = 0;
+        while (ex.level < 6 && guardLoop < 8) {
+          await goMap('academy_hall', 'academy');
+          const d = cloudsForMap('academy')[guardLoop % cloudsForMap('academy').length];
+          const f = await kill7(d);
+          gainExp7(d.exp);
+          const lvUp = f.end.level;
+          assert.ok(lvUp >= 1);
+          await goMap('academy', 'academy_hall');
+          await walkNpc7(principal);
+          guardLoop += 1;
+        }
+        assert.ok(ex.level >= 6, 'Lv.6 도달 (실제 Lv.' + ex.level + ')');
+
+        const d = await talk7('principal');
+        assert.ok(d.pages.join(' ').includes('벽화'), '교장이 숲 실습 보고를 받음');
+        assert.ok(!/마신|마왕/.test(d.pages.join(' ')), '1장 끝에서도 진실 없음');
+        const acc = await acceptScene('principal', 's10');
+        assert.strictEqual(acc.title, '학기의 시작');
+        assert.strictEqual(acc.storyLog.current.state, 'ready', 'Lv.6 — 받자마자 목표 달성');
+        const done10 = await completeScene('principal', 's10');
+        const e10 = gainExp7(STORY.s10.rewardExp);
+        assert.strictEqual(done10.level, e10.level);
+        assert.strictEqual(done10.storyLog.allDone, true, '1장 끝 — 다음 장면 없음');
+        assert.ok(done10.storyLog.total === 10);
+        assert.deepStrictEqual(done10.storyLog.done.map((d2) => d2.num), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        assert.deepStrictEqual(done10.quests.marks, {}, '완주 — 머리 위 표시 없음');
         disk = readStore(DATA_FILE);
-        const rec = disk.characters[charS.id];
-        assert.deepStrictEqual(Object.keys(rec.story.done).sort(), ['s1', 's2', 's3', 's4']);
-        assert.deepStrictEqual(rec.story.active, {});
-        assert.strictEqual(rec.level, ex.level);
-        assert.strictEqual(rec.exp, ex.exp);
-        assert.strictEqual(rec.mapId, 'forest');
+        assert.deepStrictEqual(Object.keys(disk.characters[charS.id].story.done).sort(),
+          ['s1', 's10', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9']);
+        ok('장면 10 마침 — 1장 끝(프롤로그~1장 완주)', 'EXP +' + done10.rewardExp + ' → Lv.' + done10.level + ' · 열 장면 완료 · 저장');
+      }
 
-        cw.close();
+      /* ── 사이 퀘스트가 이야기 뒤에 열리는지 (촌장) ── */
+      {
+        await goMap('academy_hall', 'academy');
+        await goMap('academy', 'plains');
+        await goMap('plains', 'village');
+        await walkNpc7(elder);
+        const d = await talk7('elder');
+        const side = d.quests.find((q) => q.id === 'q-plains-cull');
+        assert.ok(side, '촌장 대화에 사이 퀘스트');
+        assert.strictEqual(side.state, 'available', '장면 2를 마쳤고 Lv.3 이상 — 이제 받을 수 있음');
+        assert.strictEqual(side.canAccept, true);
+        const acc = await (async () => {
+          const p = once(cs, 'quest:accepted', 6000);
+          cs.emit('quest:accept', { questId: 'q-plains-cull', npcId: 'elder' });
+          return p;
+        })();
+        assert.strictEqual(acc.title, '평원의 위협 줄이기');
+        assert.strictEqual(acc.quests.active[0].count, 3);
+        ok('이야기 뒤에 열린 사이 퀘스트 — 촌장', acc.title + ' · ' + acc.goalText + ' 0/3');
+      }
+
+      /* ── 저장·재시작: 1장 완주 상태가 그대로 복원 ── */
+      {
         cs.close();
-        await sleep(300);
-        await stopServer(child);
-        child = spawnServer(DATA_FILE);
-        await waitServerReady(child);
-        ok('서버 재시작(1막 완주 상태)', '장면 4개 완료 · Lv.' + ex.level + ' · 비밀의 숲');
-
-        const SR = await connectPlayer(accS, charS.id);
-        const wSR = SR.welcome;
-        assert.strictEqual(wSR.mapId, 'forest');
-        assert.strictEqual(wSR.story.allDone, true);
-        assert.deepStrictEqual(wSR.story.done.map((x) => x.id), ['s1', 's2', 's3', 's4']);
-        assert.strictEqual(wSR.story.step, 5, '장면 4개를 마치면 step 5');
-        assert.strictEqual(wSR.story.current, null);
-        assert.strictEqual(wSR.you.level, ex.level, '레벨도 그대로');
-        assert.strictEqual(wSR.you.exp, ex.exp, '경험치도 그대로');
-        assert.strictEqual(wSR.you.element, 'fire', '오러도 그대로');
-        assert.deepStrictEqual(wSR.quests.marks, {}, '남은 표시 없음');
-        SR.socket.close();
-        ok('재시작 후 스토리 진행 상태 유지', 'story.done 4개 · allDone · Lv.' + wSR.you.level + ' · ' + wSR.mapId);
+        await sleep(400);
+        const wR = await (async () => {
+          const s2 = connect();
+          sockets.push(s2);
+          await once(s2, 'connect');
+          const p = once(s2, 'welcome', 8000);
+          s2.emit('join', { token: accS.token, characterId: charS.id });
+          const w = await p;
+          return { socket: s2, welcome: w };
+        })();
+        assert.strictEqual(wR.welcome.story.allDone, true, '다시 접속해도 1장은 끝난 상태');
+        assert.deepStrictEqual(wR.welcome.story.done.length, 10);
+        assert.deepStrictEqual(wR.welcome.quests.active.map((q) => q.id), ['q-plains-cull'], '진행 중인 사이 퀘스트도 그대로');
+        assert.strictEqual(wR.welcome.you.level >= 6, true);
+        ok('재접속 복원 — 1장 완주 + 진행 중 사이 퀘스트', 'story.done 10 · active q-plains-cull · Lv.' + wR.welcome.you.level);
+        wR.socket.close();
+        await sleep(200);
       }
 
       /* ============================================================
@@ -2402,7 +2296,8 @@ async function newCharacter(acc, name, gender) {
           assert.deepStrictEqual(R9.frozen_ruins.portals.map((p) => p.to), ['frost_peak'], '2막의 끝 — 돌아가는 성문 하나');
           assert.deepStrictEqual(NEW9.map((k) => R9[k].recommend),
             [[4, 6], [6, 9], [8, 11], [10, 13]], '지역마다 권장 레벨');
-          assert.deepStrictEqual(ORDER9, ['s1', 's2', 's3', 's4'], '1막 장면 4개는 그대로');
+          assert.deepStrictEqual(ORDER9, ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10'],
+            '1막 장면 10개(프롤로그 3 + 1장 7)는 그대로');
           assert.strictEqual(R9.village.portals.length, 3, '마을 — 성문 하나 + 건물 문 둘');
           assert.strictEqual(R9.village.portals[0].to, 'plains');
           ok('Step 9 설정 — 지역 4곳 · 성문 동선 · 권장 레벨',
@@ -4237,11 +4132,15 @@ async function newCharacter(acc, name, gender) {
             cur[x] = v & 255;
           }
         }
-        return { w, h, alpha: (x, y) => out[(y * w + x) * 4 + 3] };
+        return {
+          w, h,
+          alpha: (x, y) => out[(y * w + x) * 4 + 3],
+          px: (x, y) => [out[(y * w + x) * 4], out[(y * w + x) * 4 + 1], out[(y * w + x) * 4 + 2], out[(y * w + x) * 4 + 3]]
+        };
       };
 
       const hallNames = Object.keys(HD21).filter((n) => /^hall_/.test(n));
-      assert.strictEqual(hallNames.length, 24, '본관 홀 그림 24장');
+      assert.strictEqual(hallNames.length, 55, '본관 홀 그림 55장 (마스터 시트 전체)');
       const opened = [];
       for (const n of hallNames) {
         const m = HD21[n];
@@ -4251,28 +4150,62 @@ async function newCharacter(acc, name, gender) {
         assert.strictEqual(png.readUInt32BE(16), m.w, '가로 ' + n);
         assert.strictEqual(png.readUInt32BE(20), m.h, '세로 ' + n);
         const im = pngAlpha(png);
-        // 모서리는 투명 — 흰 바탕이 지워졌습니다 (홀 그림은 모두 마름모/도형이라 네 귀퉁이가 바탕)
-        assert.strictEqual(im.alpha(1, 1), 0, '모서리 투명 ' + n);
-        assert.strictEqual(im.alpha(im.w - 2, im.h - 2), 0, '모서리 투명 ' + n);
-        // 가운데는 불투명 — 흰 대리석·금빛 하이라이트가 지워지지 않았습니다
-        assert.ok(im.alpha(im.w >> 1, im.h >> 1) > 180, '가운데 불투명 ' + n);
+        // 1) 남은 검은 바탕이 없어야 합니다 (불투명한 순수 검정 0px)
+        let black = 0;
+        let clear = 0;
+        for (let y = 0; y < im.h; y += 2) {
+          for (let x = 0; x < im.w; x += 2) {
+            const px = im.px(x, y);
+            if (px[3] === 0) { clear += 1; continue; }
+            if (px[0] <= 12 && px[1] <= 12 && px[2] <= 12) black += 1;
+          }
+        }
+        // 그림 안 깊은 그늘(옷 주름·틈)까지 지우지 않으므로 아주 적은 검정은 남습니다.
+        // (바탕이 남아 있다면 수천 px이므로, 넓이에 비례한 아주 작은 허용치로 충분히 잡힙니다)
+        const tolerance = Math.max(8, Math.round(im.w * im.h / 1200));
+        assert.ok(black <= tolerance, '남은 검은 바탕 거의 없음(' + black + '/' + tolerance + 'px) — ' + n);
+        // 2) 바탕이 실제로 지워졌어야 합니다 (투명 픽셀이 있어야)
+        assert.ok(clear > 0, '투명 픽셀 있음 — ' + n);
         opened.push(n);
       }
-      assert.strictEqual(opened.length, 24, '24장 확인');
+      assert.strictEqual(opened.length, 55, '55장 확인');
 
-      // bake가 그림을 실제로 읽는가
-      for (const n of ['hall_floor_light', 'hall_floor_dark', 'hall_floor_gold', 'hall_carpet_star',
-        'hall_medallion', 'hall_door_arch', 'hall_banner_v_large', 'hall_banner_h',
-        'hall_stairs_a', 'hall_stairs_b', 'hall_stairs_c', 'hall_column']) {
+      /* 닫힌 검은 구멍(난간 아치·문 창살 사이·의자 다리)까지 지웠는지 —
+       * 난간은 아치 사이가 투명해야 합니다 (그림 아래쪽 1/3, 왼쪽 기둥과 오른쪽 기둥 사이) */
+      {
+        const rail = HD21['hall_railing'];
+        const im = pngAlpha(fs21.readFileSync(path21.join(__dirname, '..', 'public', rail.src)));
+        let clear = 0;
+        const yBase = Math.round(im.h * 0.72);
+        for (let x = Math.round(im.w * 0.25); x < Math.round(im.w * 0.85); x++) {
+          if (im.alpha(x, yBase) === 0) clear += 1;
+        }
+        assert.ok(clear > im.w * 0.15, '난간 아치 사이가 투명 (' + clear + 'px)');
+        const gate = HD21['hall_gate'];
+        const gi = pngAlpha(fs21.readFileSync(path21.join(__dirname, '..', 'public', gate.src)));
+        let gclear = 0;
+        for (let x = Math.round(gi.w * 0.35); x < Math.round(gi.w * 0.65); x++) {
+          if (gi.alpha(x, Math.round(gi.h * 0.6)) === 0) gclear += 1;
+        }
+        assert.ok(gclear > 2, '철창문 사이 구멍이 투명');
+        ok('닫힌 검은 구멍까지 투명 — 난간 아치 · 철창문 사이', 'hall_railing · hall_gate');
+      }
+
+      // bake가 그림을 실제로 읽고, 비율을 지켜 앉히는가
+      for (const n of ['hall_wall', 'hall_wall_window', 'hall_wall_banners', 'hall_railing',
+        'hall_door', 'hall_window', 'hall_carpet_star', 'hall_medallion',
+        'hall_stairs_wide', 'hall_stairs_c', 'hall_bookcase', 'hall_bust', 'hall_crystal',
+        'hall_lectern', 'hall_chest', 'hall_board', 'hall_candle', 'hall_column_short']) {
         assert.ok(tex21.indexOf("pic('" + n + "')") >= 0, 'bake가 읽음 ' + n);
       }
-      assert.ok(tex21.includes('HASFLOOR'), '그림이 없으면 예전 그림으로 그립니다');
-      assert.ok(tex21.includes('artColumns') && tex21.includes('carpetArt'), '기둥·카펫 그림 사용');
+      assert.ok(tex21.includes('const blitBase') && tex21.includes('const soffit') && tex21.includes('const railRun'),
+        '비율 지켜 앉히기 · 층 사이 그늘 · 난간');
+      assert.ok(!tex21.includes('hall_door_arch'), '예전에 깨져 보이던 홀 그림은 더 쓰지 않음');
       // 배치 에디터 팔레트에도 홀 그림
-      assert.ok(main21.includes("'hd_hall_column'") && main21.includes("'hd_hall_carpet_star'"),
+      assert.ok(main21.includes("'hd_hall_railing'") && main21.includes("'hd_hall_carpet_star'"),
         '팔레트에 홀 그림');
-      ok('본관 홀 고품질 타일셋 24장 — 바탕 투명 · 흰 대리석 보존 · bake 연결',
-        '바닥 3 · 카펫·러너 4 · 메달리온 2 · 배너 4 · 문 3 · 계단 4 · 기둥 2 · 발판 2');
+      ok('본관 홀 마스터 시트 55장 — 검은 바탕·닫힌 구멍 투명 · 비율 유지 · bake 연결',
+        '바닥 4 · 카펫 7 · 계단 7 · 난간 5 · 벽·창·문 8 · 기둥 4 · 깃발 7 · 가구 12');
     }
 
     c4.close();

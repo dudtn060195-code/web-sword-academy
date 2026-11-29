@@ -178,12 +178,29 @@ def main():
             page.evaluate("() => window.__game.scene.getScene(window.__regionSceneKey).clearClickMarker()")
 
             # ── ② 실제 마우스로 빠르게 10번 클릭 (걸어갈 거리가 있는 곳)
-            offsets = [(-170, -60), (160, -60), (-150, 90), (150, 90), (0, -170),
-                       (-180, 20), (180, 20), (-60, 150), (90, -120), (40, 60)]
-            page.mouse.move(cx, cy)
+            #   2026-11-29 — 마을에 NPC가 서게 되어, NPC를 누르면 '말 걸기'가 됩니다.
+            #   그래서 NPC에서 떨어진 타일을 골라 그 화면 자리를 누릅니다.
+            spots = page.evaluate(
+                "() => { const s = window.__game.scene.getScene(window.__regionSceneKey);"
+                " const cam = s.cameras.main; const box = s.game.canvas.getBoundingClientRect();"
+                " const npcs = (s.npcs || []).map((n) => ({ x: n.tileX, y: n.tileY }));"
+                " const out = [];"
+                " for (let k = 0; k < 24 && out.length < 10; k++) {"
+                "   const a = k * 0.83; const r = 4 + (k % 3);"
+                "   const tx = s.me.x + Math.cos(a) * r; const ty = s.me.y + Math.sin(a) * r * 0.8;"
+                "   if (npcs.some((n) => Math.hypot(n.x - tx, n.y - ty) < 3.0)) continue;"
+                "   if (!isWalkable(s.world, tx, ty)) continue;"
+                "   const p = s.view.center(tx, ty);"
+                "   const sx = box.left + (p.x - cam.scrollX) * cam.zoom;"
+                "   const sy = box.top + (p.y - cam.scrollY) * cam.zoom;"
+                "   out.push([Math.round(sx), Math.round(sy)]);"
+                " } return out; }"
+            )
+            assert spots and len(spots) >= 6, "클릭할 자리를 찾지 못했습니다: %s" % (spots,)
+            page.mouse.move(spots[0][0], spots[0][1])
             peak_total, peak_dots, samples = 0, 0, 0
-            for dx, dy in offsets:
-                page.mouse.click(cx + dx, cy + dy)
+            for sx, sy in spots:
+                page.mouse.click(sx, sy)
                 page.wait_for_timeout(70)
                 snap = markers(page)
                 if snap:
@@ -191,7 +208,7 @@ def main():
                     peak_total = max(peak_total, snap["total"])
                     peak_dots = max(peak_dots, snap["dots"])
             ck.check("빠른 클릭 10번 — 한 번도 2개를 넘지 않음",
-                     samples == 10 and peak_total <= 2 and peak_dots <= 1,
+                     samples == len(spots) and samples >= 6 and peak_total <= 2 and peak_dots <= 1,
                      "샘플 %d회 · 최대 전체 %d · 최대 점 %d" % (samples, peak_total, peak_dots))
 
             right_after = markers(page)
@@ -211,8 +228,23 @@ def main():
                      and not after_cancel["trackedDot"] and not after_cancel["trackedRing"],
                      str(after_cancel))
 
-            # ── ④ 클릭 → 도착까지 기다린 뒤에도 0개
-            page.mouse.click(cx + 90, cy + 70)
+            # ── ④ 클릭 → 도착까지 기다린 뒤에도 0개 (NPC에서 떨어진 타일)
+            spot2 = page.evaluate(
+                "() => { const s = window.__game.scene.getScene(window.__regionSceneKey);"
+                " const cam = s.cameras.main; const box = s.game.canvas.getBoundingClientRect();"
+                " const npcs = (s.npcs || []).map((n) => ({ x: n.tileX, y: n.tileY }));"
+                " for (let k = 0; k < 40; k++) {"
+                "   const a = k * 0.77; const r = 3 + (k % 2);"
+                "   const tx = s.me.x + Math.cos(a) * r; const ty = s.me.y + Math.sin(a) * r * 0.8;"
+                "   if (npcs.some((n) => Math.hypot(n.x - tx, n.y - ty) < 3.0)) continue;"
+                "   if (!isWalkable(s.world, tx, ty)) continue;"
+                "   const p = s.view.center(tx, ty);"
+                "   return [Math.round(box.left + (p.x - cam.scrollX) * cam.zoom),"
+                "           Math.round(box.top + (p.y - cam.scrollY) * cam.zoom)]; }"
+                " return null; }"
+            )
+            assert spot2, "클릭할 자리를 찾지 못했습니다"
+            page.mouse.click(spot2[0], spot2[1])
             page.wait_for_timeout(120)
             during = markers(page)
             page.wait_for_timeout(5000)

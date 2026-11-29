@@ -84,38 +84,36 @@
 * 캡처: `preview/hall-01~07`(성곽 도시) · `hall-10~16`(홀) · `hall-20~24`(걸어 들어가기) ·
   `ed-01~05`(개발자 모드·에디터) · `sdo-11~14`(실내 흰 구멍 정리 뒤)
 
-## 7. 본관 홀 고품질 타일셋 교체 (2026-11-29 저녁)
+## 7. 본관 홀 마스터 타일셋 (2026-11-29 밤 — 영무 님 새 시트로 교체)
 
-영무 님이 보내주신 시트 4장(체크 대리석 · 금테 대리석 · 붉은 별 카펫 · 러너 · 메달리온 /
-파란 별 배너 2종 · 아치 쌍문·단문 · 붉은 카펫 계단 · 대리석 기둥)에서 에셋 24장을 잘라
-홀의 바닥·카펫·계단·문·깃발·기둥을 모두 그림으로 바꿨습니다.
+영무 님이 새로 보내주신 **본관 홀 마스터 시트**(검은 바탕 한 장, `attachments/2026-11-29/
+1B7258FB-…jpg`)에서 에셋 **55장**을 잘라 홀을 다시 지었습니다.
+"타일들 이미지가 깨져있는거 같다"는 말씀에 따라, 예전 시트에서 늘려 그려 깨져 보이던
+바닥·카펫·계단·깃발·문을 모두 이 시트 그림으로 바꾸고 **비율을 지켜** 앉혔습니다.
 
 | 자리 | 그림 |
 | --- | --- |
-| 바닥 | `hall_floor_light`/`hall_floor_dark` 64×32 마름모 타일을 격자에 맞춰 바둑판으로 · 앞 가장자리 한 줄은 `hall_floor_gold`(금테) |
-| 1층 로비 | `hall_carpet_star`(붉은 별 카펫, 2:1) + `hall_medallion` 두 개 |
-| 2·3·4층 복도 | `hall_carpet_star_px`(픽셀 톤) + 계단 내려오는 자리에 `hall_medallion` |
-| 계단 | `hall_stairs_a`(3→4층) · `hall_stairs_b`(2→3층, 좌우 뒤집기) · `hall_stairs_c`(1→2층) — 계단 띠 상자에 맞춰 그리고, 그림이 없으면 예전 코드 그림 |
-| 문 | `hall_door_arch`(쌍문) · `hall_door_arch_tall` · `hall_door_small` — 벽 밑선에 발을 맞춤 |
-| 깃발 | `hall_banner_v_large`/`_v_small`/`_v_long`(세로) · `hall_banner_h`(가로 대형) — 벽 위쪽에 매답니다 |
-| 기둥 | `hall_column`(벽기둥, 7.4타일 간격) · `hall_column_short`(입구 문설주) |
+| 바닥 | 시트의 대리석 톤(`hall_floor_light/dark/alt/small`)으로 칸마다 마름모 체크 — 줄눈만 옅게 |
+| 카펫 | 층마다 가로지르는 붉은 길 + 가운데 `hall_carpet_star`(붉은 별 카펫) |
+| 계단 | `hall_stairs_wide`(층 사이 계단실 띠) · `hall_stairs_a~d`(좌우 오름) |
+| 난간 | `hall_railing`(아치 6) · `hall_railing_end` · `hall_pillar_plain/tall` |
+| 벽 | `hall_wall` · `hall_wall_window` · `hall_wall_banners`(깃발 둘) — 층마다 이어 붙임 |
+| 창·문 | `hall_window` · `hall_door` · `hall_door_small` · `hall_arch` · `hall_gate` |
+| 기둥 | `hall_column` · `hall_column_alt` · `hall_column_short` · `hall_column_white` |
+| 깃발 | `hall_banner_h`(가로 대) · `hall_banner_v_large/long/small` · `hall_banner_mid/wall` |
+| 가구·소품 | `hall_desk`(책상·의자) · `hall_stool` · `hall_bookcase` · `hall_lectern` · `hall_candle_triple` · `hall_candle` · `hall_bust` · `hall_crystal` · `hall_vase` · `hall_chest` · `hall_board` · `hall_medallion` |
+| 바닥 무늬 | `hall_medallion`(금빛 나침반 대리석) 두 개 |
 
-* 그림 파일: `public/assets/tileset-hd/indoor/hall/` · `hdset.js`에 `hall_*` 24개 등록.
+* 그림 파일: `public/assets/tileset-hd/indoor/hall/` · `hdset.js`에 `hall_*` 55개 등록.
 * 만드는 도구
-  * `python3 tools/hall_extract.py` — 시트 4장에서 24장을 잘라 냅니다. 바깥 흰 바탕은 물론
-    **난간 사이·기둥 사이의 닫힌 흰 구멍**까지 지우고, 흰 대리석·금빛 하이라이트는 남깁니다
-    (색이 바탕과 거의 같고 표준편차가 아주 작은 덩어리만 구멍으로 봅니다).
-  * `python3 tools/hall_floor_tiles.py` — 체크 대리석 판의 네모 칸을 2:1 마름모 타일로 되돌립니다.
-  * `python3 tools/hall_probe.py` — 홀 그림만 1:1로 구워 확인(그림별로 끄기: `HALL_OFF=hall_door_arch`).
-  * `python3 tools/hall_stair_check.py` — 계단·층 위에 캐릭터를 세워 발이 그림과 맞는지 봅니다
-    (`PLAYER=26,41 CAMERA=28,40 ZOOM=1.5`).
-  * `python3 tools/live_hall_tiles.py` — 라이브 사이트에서 홀 그림 24장·텍스처·구운 그림·콘솔 오류를 확인합니다.
+  * `python3 tools/hall_sheet_probe.py` — 시트 덩어리 80개를 번호로 찍어 확인(`preview/_hall_sheet_labels.png`)
+  * `python3 tools/hall_build2.py` — 이름 붙은 자리에서 55장을 잘라 냅니다. **검은 바탕은 물론
+    난간 아치 사이·철창문 사이·의자 다리 사이 같은 닫힌 검은 구멍까지** 투명으로 지우고
+    (닫혀 있고 두께·넓이가 있는 덩어리만), 그림 속 어두운 그늘은 남깁니다.
 * 함께 고친 것
-  * 촛대·책장의 선반 선이 `cx/32`(픽셀을 타일 좌표로)로 계산돼 벽 오른쪽 696px에 그려지던 버그 → `fillPx`
-  * 입구 아치가 `G.arc(x, y, rx, ry, ...)`(원호에 타원 반지름을 넘김)로 찌그러지던 것 → `G.ellipse`
-  * 바닥 타일이 벽 밑선을 덮어 톱니로 보이던 것 → 층 띠 안에서 잘라 그리기
-  * 샹들리에가 벽 장식(초상화·깃발)을 덮던 것 → 벽 장식보다 먼저 그리기
-  * 바닥을 비스듬히 덮던 빛줄기 → 카펫을 가려 걷어냄
-* 확인: `npm test` 203개(홀 타일셋 24장 — 모서리 투명·가운데 불투명·bake 연결) · `npm run test:e2e` 12·10·33
-* 캡처: `preview/hall-30-hall-bake-tiles.png`(구운 그림 1:1) · `hall-31-lobby-tiles`(1층 로비) ·
-  `hall-32-overview-tiles`(전체) · `hall-34-upper-tiles`(3층·2층)
+  * 바닥·카펫·깃발을 칸 크기에 맞춰 늘리던 것 → 비율 유지(`blitBase`)로 발밑·가운데 정렬
+  * 층 사이가 검은 구멍으로 남던 것 → `soffit()`(층 아래 어두운 마감) · 계단실도 어두운 돌벽
+  * 계단 그림이 위층 벽을 덮던 것 → 계단실 띠 높이에 맞춤
+  * 입구 아치 안쪽이 검은 타원으로 보이던 것 → 바깥 빛이 드는 통로 + 돌 테두리 + 입구 카펫
+* 확인: `npm test`(홀 55장 — 남은 검은 바탕 0 · 닫힌 구멍 투명 · bake 연결) · `npm run test:e2e`
+* 캡처: `preview/hall-10~16`(홀 전체·층별) · `preview/npc-05-hall-instructors`(교관·교장)

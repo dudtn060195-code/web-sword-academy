@@ -734,9 +734,10 @@ function sameMapPlayers(p) {
 
 /** 이 접속자에게 보낼 퀘스트 장부 + 지금 지역 NPC 표시 + 스토리 장면 장부 */
 function questPayload(p) {
-  const snap = questEngine.snapshot(p.quests);
-  snap.marks = questEngine.marksOf(p.quests, p.mapId, p.story);
-  snap.story = storyEngine.snapshot(p.story);      // Step 7 — HUD의 장면 줄
+  const ctx = questCtx(p);
+  const snap = questEngine.snapshot(p.quests, ctx);
+  snap.marks = questEngine.marksOf(p.quests, p.mapId, p.story, p.level);
+  snap.story = storyEngine.snapshot(p.story, ctx);      // Step 7 — HUD의 장면 줄
   snap.serverNow = Date.now();
   return snap;
 }
@@ -748,11 +749,23 @@ function emitQuests(p) {
 }
 
 /**
+ * 퀘스트·장면 판정에 함께 넘기는 접속자 정보 (2026-11-29).
+ *   level  지금 레벨 — minLevel 조건에 씁니다
+ *   story  스토리 장부 — 사이 퀘스트의 storyRequire 조건에 씁니다
+ */
+function questCtx(p) {
+  return { level: p.level, story: p.story, map: p.mapId };
+}
+
+/**
  * 진행 사건 하나를 퀘스트(Step 6)와 스토리 장면(Step 7)에 함께 반영하고,
  * 바뀐 게 있으면 바로 저장·중계합니다.
  *   { type: 'aura' }                      오러 선택
  *   { type: 'kill', map: 'plains' }       전투 승리
  *   { type: 'relic', relic: 'dragon-mural' } 벽화 조사
+ *   { type: 'talk', npc: 'garon' }        그 사람에게 말 걸기
+ *   { type: 'visit', map: 'academy' }     그 지역에 들어가기
+ *   { type: 'level', level: 7 }           레벨 도달
  * 반환: { changed, questChanged, storyChanged }
  */
 function progressEvents(p, event) {
@@ -786,6 +799,8 @@ function grantExp(p, amount) {
   let levelUp = null;
   if (res.leveled) {
     p.hp = p.maxHp;                       // 레벨업 = 최대 HP 회복
+    /* 2026-11-29 — '레벨 도달' 목표(장면 9: Lv.6)를 채웁니다. */
+    progressEvents(p, { type: 'level', level: p.level, map: p.mapId });
     levelUp = {
       from: beforeLevel,
       to: p.level,
@@ -816,7 +831,7 @@ function welcomePayload(p) {
     clouds: cloudSnapshot(p.mapId),
     world: { w: mapWorld(p.mapId).w, h: mapWorld(p.mapId).h },
     quests: questPayload(p),
-    story: storyEngine.snapshot(p.story),
+    story: storyEngine.snapshot(p.story, questCtx(p)),
     serverNow: Date.now()
   };
 }
@@ -938,7 +953,7 @@ function finishBattle(socket, p, result, now) {
     stats: p.stats,
     questProgress,
     storyProgress,
-    story: storyEngine.snapshot(p.story),
+    story: storyEngine.snapshot(p.story, questCtx(p)),
     returnTo,
     savedAt: character ? character.updatedAt : Date.now(),
     cooldownMs: BATTLE.reenterCooldownMs,
@@ -991,6 +1006,9 @@ function enterMap(p, mapId, pos, now, opts) {
   }
 
   saveCharacter(p, true);
+
+  /* 2026-11-29 — '그 지역에 들어가기' 목표를 채웁니다(도착한 뒤에 반영 → 서버 장부에 저장). */
+  progressEvents(p, { type: 'visit', map: mapId });
 
   if (socket) socket.emit('map:changed', welcomePayload(p));
   console.log(`[map] ${p.nickname} ${from} → ${mapId} (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
@@ -1265,10 +1283,14 @@ io.on('connection', (socket) => {
       return;
     }
 
-    const dialog = questEngine.dialogFor(p.quests, npc, { element: p.element, story: p.story });
+    /* 2026-11-29 — '그 사람에게 말 걸기' 목표(장면 5)를 먼저 반영하고, 그 결과가 반영된
+     * 장부로 대화창을 만듭니다. (네 교관을 다 만나면 교장 대화가 '완료 가능'으로 바뀝니다) */
+    const talkProg = progressEvents(p, { type: 'talk', npc: npcId, map: p.mapId });
+    const dialog = questEngine.dialogFor(p.quests, npc, { element: p.element, story: p.story, level: p.level });
     socket.emit('npc:dialog', Object.assign(dialog, {
       mapId: p.mapId,
       questLog: questPayload(p),      // 퀘스트 장부(HUD) — 대화창의 quests(퀘스트 줄)와 다른 키
+      storyProgress: talkProg.storyChanged,
       serverNow: Date.now()
     }));
   });
@@ -1300,7 +1322,7 @@ io.on('connection', (socket) => {
         socket.emit('quest:error', { reason: 'too-far', questId, npcId, story: true });
         return;
       }
-      const res = storyEngine.accept(p.story, questId, Date.now());
+      const res = storyEngine.accept(p.story, questId, Date.now(), questCtx(p));
       if (!res.ok) {
         socket.emit('quest:error', Object.assign({ questId, npcId, title: scene.title, story: true }, res));
         return;
@@ -1317,9 +1339,9 @@ io.on('connection', (socket) => {
         goalText: scene.goalText,
         count: storyEngine.totalOf(scene),
         rewardExp: scene.rewardExp || 0,
-        dialog: Object.assign(questEngine.dialogFor(p.quests, sceneNpc, { element: p.element, story: p.story }), { mapId: p.mapId }),
+        dialog: Object.assign(questEngine.dialogFor(p.quests, sceneNpc, { element: p.element, story: p.story, level: p.level }), { mapId: p.mapId }),
         quests: questPayload(p),
-        storyLog: storyEngine.snapshot(p.story),
+        storyLog: storyEngine.snapshot(p.story, questCtx(p)),
         serverNow: Date.now()
       });
       console.log(`[story] ${p.nickname} — 장면 ${scene.num} 시작: ${scene.title} (${sceneNpc.name})`);
@@ -1342,7 +1364,7 @@ io.on('connection', (socket) => {
       return;
     }
 
-    const res = questEngine.accept(p.quests, questId, Date.now());
+    const res = questEngine.accept(p.quests, questId, Date.now(), questCtx(p));
     if (!res.ok) {
       socket.emit('quest:error', Object.assign({ questId, npcId }, res));
       return;
@@ -1357,7 +1379,7 @@ io.on('connection', (socket) => {
       goalText: quest.goalText,
       count: questEngine.goalCount(quest),
       rewardExp: quest.rewardExp || 0,
-      dialog: Object.assign(questEngine.dialogFor(p.quests, npc, { element: p.element, story: p.story }), { mapId: p.mapId }),
+      dialog: Object.assign(questEngine.dialogFor(p.quests, npc, { element: p.element, story: p.story, level: p.level }), { mapId: p.mapId }),
       quests: questPayload(p),
       serverNow: Date.now()
     });
@@ -1390,7 +1412,7 @@ io.on('connection', (socket) => {
         socket.emit('quest:error', { reason: 'too-far', questId, npcId, story: true });
         return;
       }
-      const res = storyEngine.complete(p.story, questId, Date.now());
+      const res = storyEngine.complete(p.story, questId, Date.now(), questCtx(p));
       if (!res.ok) {
         socket.emit('quest:error', Object.assign({ questId, npcId, title: scene.title, story: true }, res));
         return;
@@ -1411,9 +1433,9 @@ io.on('connection', (socket) => {
         maxHp: grant.maxHp,
         hp: p.hp,
         levelUp: grant.levelUp,
-        dialog: Object.assign(questEngine.dialogFor(p.quests, sceneNpc, { element: p.element, story: p.story }), { mapId: p.mapId }),
+        dialog: Object.assign(questEngine.dialogFor(p.quests, sceneNpc, { element: p.element, story: p.story, level: p.level }), { mapId: p.mapId }),
         quests: questPayload(p),
-        storyLog: storyEngine.snapshot(p.story),
+        storyLog: storyEngine.snapshot(p.story, questCtx(p)),
         serverNow: Date.now()
       });
       socket.emit('hp', { hp: p.hp, maxHp: p.maxHp });
@@ -1438,7 +1460,7 @@ io.on('connection', (socket) => {
       return;
     }
 
-    const res = questEngine.complete(p.quests, questId, Date.now());
+    const res = questEngine.complete(p.quests, questId, Date.now(), questCtx(p));
     if (!res.ok) {
       socket.emit('quest:error', Object.assign({ questId, npcId, title: quest.title }, res));
       return;
@@ -1458,7 +1480,7 @@ io.on('connection', (socket) => {
       maxHp: grant.maxHp,
       hp: p.hp,
       levelUp: grant.levelUp,
-      dialog: Object.assign(questEngine.dialogFor(p.quests, npc, { element: p.element, story: p.story }), { mapId: p.mapId }),
+      dialog: Object.assign(questEngine.dialogFor(p.quests, npc, { element: p.element, story: p.story, level: p.level }), { mapId: p.mapId }),
       quests: questPayload(p),
       serverNow: Date.now()
     });
@@ -1500,7 +1522,7 @@ io.on('connection', (socket) => {
       // 이번 조사로 장면 목표가 채워졌을 때만 혼잣말이 남습니다 (반복 방지).
       monologue: prog.storyChanged.length ? relic.monologue : null,
       quests: questPayload(p),
-      story: storyEngine.snapshot(p.story),
+      story: storyEngine.snapshot(p.story, questCtx(p)),
       serverNow: Date.now()
     });
     console.log(`[relic] ${p.nickname} — ${relic.name} 조사 (${p.mapId})`);

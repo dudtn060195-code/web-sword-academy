@@ -58,6 +58,14 @@ const MONSTER_CLOUDS = [
   { id: 'acad-dummy', map: 'academy', name: '훈련용 허수아비', element: 'earth', look: 'dummy',
     x: 21, y: 34, r: 1.5, rx: 0.7, ry: 0.4, period: 90000, phase: 0, variant: 1,
     hp: 30, damage: [3, 5], exp: 8, tier: 1 },
+  /* 2026-11-29 — 입학 시험(장면 4)과 오러 훈련(장면 7, 허수아비 두 번)을 위해 훈련장에
+   * 허수아비 두 기를 더 세웠습니다. 아카데미 서쪽 훈련장 한자리에 나란히 섭니다. */
+  { id: 'acad-dummy-b', map: 'academy', name: '훈련용 허수아비', element: 'earth', look: 'dummy',
+    x: 18.5, y: 32.5, r: 1.1, rx: 0.5, ry: 0.3, period: 96000, phase: 1.5, variant: 2,
+    hp: 30, damage: [3, 5], exp: 8, tier: 1 },
+  { id: 'acad-dummy-c', map: 'academy', name: '훈련용 허수아비', element: 'earth', look: 'dummy',
+    x: 24.0, y: 36.5, r: 1.1, rx: 0.5, ry: 0.3, period: 88000, phase: 3.2, variant: 0,
+    hp: 30, damage: [3, 5], exp: 8, tier: 1 },
 
   /* ── 비밀의 숲 (Step 7 · 장면 5) — 야외 실습장의 야생 몬스터 ── */
   { id: 'forest-a', map: 'forest', name: '이끼 늑대', element: 'earth', x: 17, y: 14, r: 1.85, rx: 2.2, ry: 1.6, period: 58000, phase: 0.9, variant: 1,

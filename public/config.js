@@ -1425,26 +1425,157 @@ const REGIONS = {
  * require: 먼저 끝내야 수락할 수 있는 퀘스트 id 목록
  * ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------
+ * NPC 정의 — 2026-11-29 (영무 님 확정).
+ *
+ * 영무 님이 뽑아 보내준 도트 시트에서 뽑은 21명입니다.
+ *   4대 오러 교관 4명  (불 가론 · 대지 세라피나 · 바람 진 · 물 레온)
+ *   일반 NPC 17명      (교장 + 마을·제국·아카데미 사람들 16명)
+ * 그림: public/assets/tileset-hd/npcs/*.png (tools/npc_extract.py가 흰 배경을 지워 만든 것)
+ *      look 이름이 hdset.js의 npc_* 항목과 같습니다.
+ *      textures.js makeNpcTexture가 그 그림을 그대로 쓰고, 대화창 초상화도 그 그림입니다.
+ *      교관 넷은 대화창에 4분할 일러스트 초상화(portrait)를 따로 씁니다.
+ *
+ *   kind: 'instructor' 오러 교관 — 대화창의 '오러 고르기' 단추로 전직 화면을 엽니다
+ *         'story'      메인 이야기(장면)를 맡은 사람 — story: [장면 id]
+ *         'quest'      사이 퀘스트를 주는 사람 — quests: [퀘스트 id]
+ *         'talk'       이야기만 나누는 사람 — idleLines
+ *   idleLines: 할 말이 없을 때 건네는 대사(2~3줄)
+ *
+ * 배치 원칙
+ *   · 성문·문(포탈)을 막지 않게, 걸을 수 있는 자리(돌길·마루)에 섭니다.
+ *   · 배치는 tools/npc_place.js로 확인합니다(걸을 수 있는가 · 서로 겹치지 않는가 · 포탈을 막지 않는가).
+ * 주의 — 좌표를 옮기면 대화 거리(서버 판정)도 함께 옮겨집니다. 반드시 npc_place.js로 확인하세요.
+ * ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------
+ * NPC 정의 — 2026-11-29 (영무 님 확정).
+ *
+ * 영무 님이 뽑아 보내준 도트 시트에서 뽑은 21명입니다.
+ *   4대 오러 교관 4명  (불 가론 · 대지 세라피나 · 바람 진 · 물 레온)
+ *   일반 NPC 17명      (교장 + 마을·제국·아카데미 사람들 16명)
+ * 그림: public/assets/tileset-hd/npcs/*.png (tools/npc_extract.py가 흰 배경을 지워 만든 것)
+ *      look 이름이 hdset.js의 npc_* 항목과 같습니다.
+ *      textures.js makeNpcTexture가 그 그림을 그대로 쓰고, 대화창 초상화도 그 그림입니다.
+ *      교관 넷은 대화창에 4분할 일러스트 초상화(portrait)를 따로 씁니다.
+ *
+ *   kind: 'instructor' 오러 교관 — 대화창의 '오러 고르기' 단추로 전직 화면을 엽니다
+ *         'story'      메인 이야기(장면)를 맡은 사람 — story: [장면 id]
+ *         'quest'      사이 퀘스트를 주는 사람 — quests: [퀘스트 id]
+ *         'talk'       이야기만 나누는 사람 — idleLines
+ *   idleLines: 할 말이 없을 때 건네는 대사(2~3줄)
+ *
+ * 배치 원칙
+ *   · 성문·문(포탈)을 막지 않게, 걸을 수 있는 자리(돌길·마루)에 섭니다.
+ *   · 배치는 tools/npc_place.js로 확인합니다(걸을 수 있는가 · 서로 겹치지 않는가 · 포탈을 막지 않는가).
+ * 주의 — 좌표를 옮기면 대화 거리(서버 판정)도 함께 옮겨집니다. 반드시 npc_place.js로 확인하세요.
+ * ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------
+ * NPC 정의 — 2026-11-29 (영무 님 확정).
+ *
+ * 영무 님이 뽑아 보내준 도트 시트에서 뽑은 21명입니다.
+ *   4대 오러 교관 4명  (불 가론 · 대지 세라피나 · 바람 진 · 물 레온)
+ *   일반 NPC 17명      (교장 + 마을·제국·아카데미 사람들 16명)
+ * 그림: public/assets/tileset-hd/npcs/*.png (tools/npc_extract.py가 흰 배경을 지워 만든 것)
+ *      look 이름이 hdset.js의 npc_* 항목과 같습니다.
+ *      textures.js makeNpcTexture가 그 그림을 그대로 쓰고, 대화창 초상화도 그 그림입니다.
+ *      교관 넷은 대화창에 4분할 일러스트 초상화(portrait)를 따로 씁니다.
+ *
+ *   kind: 'instructor' 오러 교관 — 대화창의 '오러 고르기' 단추로 전직 화면을 엽니다
+ *         'story'      메인 이야기(장면)를 맡은 사람 — story: [장면 id]
+ *         'quest'      사이 퀘스트를 주는 사람 — quests: [퀘스트 id]
+ *         'talk'       이야기만 나누는 사람 — idleLines
+ *   idleLines: 할 말이 없을 때 건네는 대사(2~3줄)
+ *
+ * 배치 원칙
+ *   · 성문·문(포탈)을 막지 않게, 걸을 수 있는 자리(돌길·마루)에 섭니다.
+ *   · 배치는 tools/npc_place.js로 확인합니다(걸을 수 있는가 · 서로 겹치지 않는가 · 포탈을 막지 않는가).
+ * 주의 — 좌표를 옮기면 대화 거리(서버 판정)도 함께 옮겨집니다. 반드시 npc_place.js로 확인하세요.
+ * ------------------------------------------------------------------ */
+
 const NPCS = {
+  /* ── 초보자의 마을 ── 축제날 광장과 시장, 북문 */
   village: [
-    { id: 'instructor', name: '전직 교관', look: 'instructor', kind: 'instructor', x: 20.5, y: 17.4 },
-    { id: 'chief', name: '마을 촌장', look: 'chief', kind: 'quest', x: 16.4, y: 20.8, quests: ['q-aura', 'q-plains-cull'], story: ['s1'] },
-    { id: 'guard', name: '성문 경비병', look: 'guard', kind: 'quest', x: 33.4, y: 20.4, quests: ['q-first-hunt'] }
+    { id: 'elder', name: '마을 촌장', look: 'npc_elder', kind: 'story', x: 28.2, y: 30.4,
+      story: ['s1', 's2'], quests: ['q-plains-cull'],
+      idleLines: ['축제 등불은 광장에 다 걸렸네. 밤이 오면 더 곱지.', '바람의 평원을 지나면 제국이라네. 성문지기가 길을 알려 줄 걸세.'] },
+    { id: 'guard', name: '성문 경비병', look: 'npc_gatekeeper', kind: 'story', x: 29.6, y: 16.2,
+      story: ['s3'],
+      idleLines: ['성문 밖은 요즘 시끄럽다. 혼자 나갈 땐 검을 놓지 말게.', '평원 동쪽 성문으로 나가면 제국 아카데미가 나온다네.'] },
+    { id: 'villager_woman', name: '마을 아낙', look: 'npc_villager_woman', kind: 'talk', x: 34.6, y: 28.8,
+      idleLines: ['빵 굽는 냄새가 광장까지 퍼지네요. 오늘은 축제니까요.', '여관에도 들러 보세요. 주인분이 마을 이야기를 잘 하신답니다.'] },
+    { id: 'youngman', name: '마을 청년', look: 'npc_youngman', kind: 'talk', x: 42.2, y: 22.4,
+      idleLines: ['저도 아카데미에 가 보고 싶어요. 저도 검을 들 수 있을까요?', '시장 구경해 보세요. 천막마다 물건이 다 달라요.'] },
+    { id: 'boy', name: '남자아이', look: 'npc_boy', kind: 'talk', x: 29.4, y: 24.2,
+      idleLines: ['나는 커서 검성이 될 거야!', '분수대에 동전을 던지면 소원이 이루어진대!'] },
+    { id: 'girl', name: '여자아이', look: 'npc_girl', kind: 'talk', x: 33.2, y: 31.0,
+      idleLines: ['꽃다발 만들었어요. 축제 때 광장에 놓을 거예요.', '검사님도 축제에 오래 있을 거예요?'] }
   ],
   plains: [],
-  /* Step 7 — 제국 아카데미: 입학 교관(입학식·선서·교관 4인 소개)과 교무관 교관(오러·첫 수업) */
+
+  /* ── 제국 아카데미 광장 · 훈련장 · 상점가 (성문 안) ── */
   academy: [
-    { id: 'admission', name: '입학 교관', look: 'admission', kind: 'story', x: 39.2, y: 42.0, story: ['s2'],
-      idleLines: ['광장에서 잠시 쉬고 있게. 입학식이 끝나면 교무관으로 가면 되네.', '교무관은 광장 북쪽, 계단 위 큰 건물일세.'] },
-    { id: 'professor', name: '교무관 교관', look: 'instructor', kind: 'instructor', x: 31.0, y: 30.4, story: ['s3'],
-      idleLines: ['교무관은 언제든 열려 있네. 오러를 바꾸고 싶을 때도 여기로 오게.'] }
+    { id: 'admission', name: '입학 교관', look: 'npc_knight', kind: 'story', x: 38.6, y: 34.6,
+      story: ['s4'],
+      idleLines: ['신입생은 광장에서 기다리게. 입학식이 곧 시작되네.', '본관 4층에는 교장님이 계시네. 인사를 올리고 오게.'] },
+    { id: 'priest', name: '사제', look: 'npc_priest', kind: 'talk', x: 47.8, y: 41.6,
+      idleLines: ['빛이 자네의 검과 함께하기를.', '이 시대의 검성은 교장님이시지. 나도 자주 뵙지는 못하네.'] },
+    { id: 'beast_wolf', name: '회색 늑대 수인', look: 'npc_beast_wolf', kind: 'talk', x: 44.6, y: 43.4,
+      idleLines: ['냄새로 알겠다. 성벽 밖에서 막 들어왔군.', '훈련장 허수아비는 아무리 때려도 불평하지 않는다. 좋은 상대지.'] },
+    { id: 'beast_lion', name: '갈기 사자 수인', look: 'npc_beast_lion', kind: 'talk', x: 41.4, y: 46.4,
+      idleLines: ['상점가 물건은 값이 세다. 그래도 구경은 재밌지.', '바람의 교관님과 겨뤄 보면 팔이 저릴 걸세.'] },
+    { id: 'beast_rabbit', name: '토끼 수인', look: 'npc_beast_rabbit', kind: 'talk', x: 45.4, y: 31.8,
+      idleLines: ['도서관에서는 조용히 해야 해. 나는 책 빌리러 가는 길이야.', '네 가지 오러 중에 뭐가 좋을까? 나는 아직 못 정했어.'] },
+    { id: 'blacksmith', name: '대장장이', look: 'npc_blacksmith', kind: 'quest', x: 33.2, y: 44.0,
+      quests: ['q-iron-scraps'],
+      idleLines: ['검을 맡기게. 아니면 그냥 구경만 해도 좋네.', '불은 정직해. 쇠도 정직하고.'] }
   ],
-  /* Step 7 — 비밀의 숲: 야외 실습을 끌고 가는 실습 교관 */
+
+  /* ── 제국 아카데미 본관 · 4층 계단식 홀 ──
+   * 1층 로비(s 69~85) → 2층 → 3층 → 4층(s 21~33)으로 계단이 이어집니다.
+   * 교관 셋은 층마다 한 분씩, 교장과 불의 교관은 맨 위 4층에 계십니다. */
+  academy_hall: [
+    { id: 'leon', name: '물의 오러 교관 레온', look: 'npc_leon', portrait: 'assets/tileset-hd/npcs/portrait_leon.png',
+      kind: 'instructor', x: 38.0, y: 38.0,
+      idleLines: ['물은 서두르지 않네. 검도 그래야 하지.', '오러를 고프다면 말하게. 여기서 정할 수 있네.'] },
+    { id: 'seraphina', name: '대지의 오러 교관 세라피나', look: 'npc_seraphina', portrait: 'assets/tileset-hd/npcs/portrait_seraphina.png',
+      kind: 'instructor', x: 24.0, y: 16.0,
+      idleLines: ['땅은 서두르는 자를 기다려 주지 않네.', '대지는 지키는 힘이네. 검을 세우는 것도 지키는 일이지.'] },
+    { id: 'garon', name: '불의 오러 교관 가론', look: 'npc_garon', portrait: 'assets/tileset-hd/npcs/portrait_garon.png',
+      kind: 'instructor', x: 17.5, y: 9.5, story: ['s8'],
+      idleLines: ['불은 성급하지만 정직하네. 검도 그렇게 휘두르게.', '오늘 훈련을 받고 싶다면 말을 걸게.'] },
+    { id: 'principal', name: '교장', look: 'npc_principal', kind: 'story', x: 12.5, y: 12.5,
+      story: ['s5', 's6', 's7', 's10'],
+      idleLines: ['이 홀은 아카데미가 세워질 때부터 있었네.', '검성이라는 이름은 실력으로만 얻는 것일세. 혈통이 아니라.'] }
+  ],
+
+  /* ── 비밀의 숲 — 바람의 오러 교관 진이 야외 실습을 맡습니다 ── */
   forest: [
-    { id: 'ranger', name: '실습 교관', look: 'ranger', kind: 'story', x: 9.5, y: 18.6, story: ['s4'],
-      idleLines: ['숲은 조용하네. 폐허 쪽은 이끼가 미끄러우니 조심하게.', '길을 잃으면 서쪽 성문으로 돌아오면 되네.'] }
+    { id: 'jin', name: '바람의 오러 교관 진', look: 'npc_jin', portrait: 'assets/tileset-hd/npcs/portrait_jin.png',
+      kind: 'instructor', x: 9.5, y: 18.6, story: ['s9'],
+      idleLines: ['숲은 조용하네. 폐허 쪽은 이끼가 미끄러우니 조심하게.', '바람은 발을 가볍게 하지. 도망칠 때도, 나아갈 때도.'] }
   ],
-  /* Step 9 — 2막 조우: 덤비지 않고 한마디만 남기는 두 사람 (퀘스트·스토리 없음) */
+
+  /* ── 안(실내) ── 민가 · 여관 · 아카데미 상점 · 도서관 */
+  village_house: [
+    { id: 'granny', name: '마을 노파', look: 'npc_granny', kind: 'talk', x: 6.4, y: 9.2,
+      idleLines: ['불 좀 쬐고 가게나. 축제날은 밤이 길어.', '여행자라면 여관에서 하룻밤 묵어 가게. 주인은 내가 아는 사람일세.'] }
+  ],
+  village_inn: [
+    { id: 'innkeeper', name: '여관 주인', look: 'npc_innkeeper', kind: 'talk', x: 7.6, y: 4.2,
+      idleLines: ['어서 오게. 오늘은 축제라 방이 거의 찼다네.', '제국 아카데미까지는 하루는 걸릴 걸세. 여기서 자고 가게.'] }
+  ],
+  academy_shop: [
+    { id: 'merchant', name: '상점 주인', look: 'npc_merchant', kind: 'talk', x: 7.4, y: 8.4,
+      idleLines: ['아카데미 상점일세. 학생증이 나오면 검집과 붕대를 받아 가게.', '오늘은 물건이 들어오는 날이라 안이 어수선하네.'] }
+  ],
+  academy_library: [
+    { id: 'scholar', name: '학자 · 사서', look: 'npc_scholar', kind: 'talk', x: 12.4, y: 6.4,
+      idleLines: ['여기 기록에는 입학생들의 실습 기록도 남겨 둡니다.', '폐허의 벽화 이야기는 백 년 전 기록에서 끊겨 있어요. 이상한 일이죠.'] }
+  ],
+
+  /* ── Step 9 — 2막 조우: 덤비지 않고 한마디만 남기는 두 사람 (퀘스트·스토리 없음) ── */
   canyon: [
     { id: 'envoy', name: '마왕의 부하', look: 'envoy', kind: 'lore', x: 35.0, y: 24.0,
       idleLines: ['너희 왕이 먼저 물었다.'] }
@@ -1455,46 +1586,32 @@ const NPCS = {
   ]
 };
 
+/* ------------------------------------------------------------------
+ * 사이 퀘스트 — 2026-11-29 (영무 님 확정 「NPC·퀘스트」 지시)
+ *
+ * 메인 이야기(STORY)와 구분되는 곁가지 부탁입니다. 메인과 같은 대화창·단추·보상 규칙을
+ * 쓰지만, 메인 장면 번호(num)와 달리 퀘스트 목록에 '사이 퀘스트'로 표시됩니다.
+ *
+ *   goal     { kind, map · npc · count }  목표 하나
+ *   require  먼저 끝내야 받을 수 있는 '사이 퀘스트' id
+ *   storyRequire  먼저 끝내야 하는 '메인 장면' id (이야기가 열려야 받을 수 있음)
+ *   minLevel  이 레벨이 되어야 받을 수 있음
+ *   rewardExp 완료 경험치
+ *
+ * 수락·진행·완료 판정은 서버(lib/quest-engine.js)가 합니다. 예전 q-aura · q-first-hunt는
+ * 메인 이야기(장면 3 「입학, 그리고 선서」 · 장면 6 「첫 오러」)로 옮겨져 여기서 빠졌습니다.
+ * ------------------------------------------------------------------ */
+
 const QUESTS = {
-  'q-aura': {
-    id: 'q-aura', order: 1, npc: 'chief',
-    title: '첫 오러 각성',
-    summary: '광장의 전직 교관에게 말을 걸어 네 오러 중 하나를 검에 깃들인다.',
-    goal: { kind: 'aura', count: 1 },
-    goalText: '오러 하나 고르기',
-    require: [],
-    rewardExp: 25,
-    intro: [
-      '어서 오게, 젊은 검사. 마을에 온 걸 환영하네.',
-      '검을 휘두르려면 먼저 네 안의 오러를 깨워야 하지. 광장의 전직 교관을 찾아가 보게.'
-    ],
-    hint: '전직 교관에게 말을 걸어 오러를 하나 고르게.',
-    readyText: ['오러가 검에 깃들었구먼. 그 기운, 제법이야.'],
-    doneText: '이제 네 검에는 오러가 흐르네. 성문 밖으로 나가 볼 만하겠어.'
-  },
-  'q-first-hunt': {
-    id: 'q-first-hunt', order: 2, npc: 'guard',
-    title: '성문 밖 첫 사냥',
-    summary: '동쪽 성문으로 나가 바람의 평원에서 몬스터 1마리를 처치한다.',
-    goal: { kind: 'kill', map: 'plains', count: 1 },
-    goalText: '바람의 평원 몬스터 처치',
-    require: ['q-aura'],
-    rewardExp: 30,
-    intro: [
-      '성문 밖은 요즘 시끄럽다. 바람의 평원에 몬스터 구름이 자꾸 몰려와서 말이지.',
-      '오러를 깨웠다면 한 마리쯤은 상대할 만하다. 한 번 다녀오겠나?'
-    ],
-    hint: '성문 밖 바람의 평원에서 몬스터 구름에 닿아 한 마리를 처치하자.',
-    readyText: ['한 마리 잡고 왔구나. 성문지기로서는 고맙지.'],
-    doneText: '이제 혼자서도 평원을 걸을 만하겠어. 조심하고.'
-  },
   'q-plains-cull': {
-    id: 'q-plains-cull', order: 3, npc: 'chief',
+    id: 'q-plains-cull', order: 1, npc: 'elder', side: true,
     title: '평원의 위협 줄이기',
     summary: '바람의 평원에서 몬스터 3마리를 처치해 마을로 흘러드는 위협을 줄인다.',
     goal: { kind: 'kill', map: 'plains', count: 3 },
     goalText: '바람의 평원 몬스터 처치',
-    require: ['q-first-hunt'],
+    require: [],
+    storyRequire: ['s2'],
+    minLevel: 3,
     rewardExp: 45,
     intro: [
       '경비병이 자네 이야기를 했네. 평원에서 한 마리 잡아 왔다고?',
@@ -1503,6 +1620,24 @@ const QUESTS = {
     hint: '바람의 평원에서 몬스터를 세 마리 처치하자.',
     readyText: ['세 마리라니, 마을을 위해 큰일 했네.'],
     doneText: '이 은혜는 마을이 잊지 않겠네. 자네 검을 믿겠네.'
+  },
+  'q-iron-scraps': {
+    id: 'q-iron-scraps', order: 2, npc: 'blacksmith', side: true,
+    title: '숲의 쇠붙이',
+    summary: '비밀의 숲에서 몬스터 2마리를 쫓아내고 폐허 곁의 쇠붙이를 되찾는다.',
+    goal: { kind: 'kill', map: 'forest', count: 2 },
+    goalText: '비밀의 숲 몬스터 처치',
+    require: [],
+    storyRequire: ['s7'],
+    minLevel: 5,
+    rewardExp: 50,
+    intro: [
+      '자네, 숲에 다녀온다고 들었네. 폐허 곁에 옛 쇠붙이가 널려 있다지?',
+      '몬스터가 붙어 있어서 내가 가지를 못 하네. 두 마리만 쫓아내 주게. 쇠는 내가 알아서 챙기겠네.'
+    ],
+    hint: '비밀의 숲에서 몬스터를 두 마리 처치하자.',
+    readyText: ['숨이 차 있는 걸 보니 제대로 싸우고 왔군.'],
+    doneText: '이 쇠면 학생들 검을 벼릴 수 있겠어. 고맙네.'
   }
 };
 
@@ -1521,9 +1656,94 @@ const QUEST_ORDER = Object.keys(QUESTS).sort((a, b) => QUESTS[a].order - QUESTS[
  * num: 시나리오에서의 장면 번호 (2번은 삭제됨)
  * ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------
+ * 메인 이야기 — 프롤로그 ~ 1장 (2026-11-29)
+ *
+ * 확정 기준 문서 projects/web-sword-academy/STORY-WORLD-BIBLE-V1.md 를 그대로 따릅니다.
+ *   · 만렙 999 · 메인 이야기는 약 Lv.700에서 완결 · 3장(잊혀진 왕국)은 Lv.500 해금
+ *   · 프롤로그(Lv.1~4): 초보자의 마을 → 바람의 평원 → 제국. 마신·마왕의 진실은 말하지 않습니다.
+ *   · 1장 입학: 입학식 · 입학 시험(교장) · 4대 오러 교관 소개와 오러 훈련 · 비밀의 숲 실습
+ *     (폐허의 용 형상 벽화는 복선으로만 — 아무도 그 뜻을 설명하지 않습니다)
+ *
+ * 장면 하나의 상태 (lib/story-engine.js)
+ *   'locked' 미해금 / 'available' 수락 가능 / 'active' 진행 중 / 'ready' 완료 가능 / 'done' 완료
+ *   → NPC 머리 위 ! (수락 가능) · ? (완료 가능) · 회색 ? (진행 중)
+ *
+ *   map        이 장면이 일어나는 지역
+ *   npc        이야기를 주고 보고를 받는 사람 (NPCS의 id)
+ *   goals      목표 배열 — 하나의 장면이 목표를 여럿 가질 수 있습니다
+ *              { kind:'kill', map, count }   그 지역에서 전투 승리
+ *              { kind:'talk', npc, count }   그 사람에게 말 걸기
+ *              { kind:'visit', map, count }  그 지역에 들어가기
+ *              { kind:'aura', count }        오러 고르기(job:select)
+ *              { kind:'attend', count }      수락하는 순간 채워짐(입학식 참석)
+ *              { kind:'relic', relic, count }유물 조사
+ *              { kind:'level', level }       그 레벨 도달
+ *   require    먼저 마쳐야 하는 장면 id
+ *   minLevel   이 레벨이 되어야 수락할 수 있습니다
+ *   next       완료 뒤 화면에 적어 주는 다음 길
+ * ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------
+ * 메인 이야기 — 프롤로그 ~ 1장 (2026-11-29)
+ *
+ * 확정 기준 문서 projects/web-sword-academy/STORY-WORLD-BIBLE-V1.md 를 그대로 따릅니다.
+ *   · 만렙 999 · 메인 이야기는 약 Lv.700에서 완결 · 3장(잊혀진 왕국)은 Lv.500 해금
+ *   · 프롤로그(Lv.1~4): 초보자의 마을 → 바람의 평원 → 제국. 마신·마왕의 진실은 말하지 않습니다.
+ *   · 1장 입학: 입학식 · 입학 시험(교장) · 4대 오러 교관 소개와 오러 훈련 · 비밀의 숲 실습
+ *     (폐허의 용 형상 벽화는 복선으로만 — 아무도 그 뜻을 설명하지 않습니다)
+ *
+ * 장면 하나의 상태 (lib/story-engine.js)
+ *   'locked' 미해금 / 'available' 수락 가능 / 'active' 진행 중 / 'ready' 완료 가능 / 'done' 완료
+ *   → NPC 머리 위 ! (수락 가능) · ? (완료 가능) · 회색 ? (진행 중)
+ *
+ *   map        이 장면이 일어나는 지역
+ *   npc        이야기를 주고 보고를 받는 사람 (NPCS의 id)
+ *   goals      목표 배열 — 하나의 장면이 목표를 여럿 가질 수 있습니다
+ *              { kind:'kill', map, count }   그 지역에서 전투 승리
+ *              { kind:'talk', npc, count }   그 사람에게 말 걸기
+ *              { kind:'visit', map, count }  그 지역에 들어가기
+ *              { kind:'aura', count }        오러 고르기(job:select)
+ *              { kind:'attend', count }      수락하는 순간 채워짐(입학식 참석)
+ *              { kind:'relic', relic, count }유물 조사
+ *              { kind:'level', level }       그 레벨 도달
+ *   require    먼저 마쳐야 하는 장면 id
+ *   minLevel   이 레벨이 되어야 수락할 수 있습니다
+ *   next       완료 뒤 화면에 적어 주는 다음 길
+ * ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------
+ * 메인 이야기 — 프롤로그 ~ 1장 (2026-11-29)
+ *
+ * 확정 기준 문서 projects/web-sword-academy/STORY-WORLD-BIBLE-V1.md 를 그대로 따릅니다.
+ *   · 만렙 999 · 메인 이야기는 약 Lv.700에서 완결 · 3장(잊혀진 왕국)은 Lv.500 해금
+ *   · 프롤로그(Lv.1~4): 초보자의 마을 → 바람의 평원 → 제국. 마신·마왕의 진실은 말하지 않습니다.
+ *   · 1장 입학: 입학식 · 입학 시험(교장) · 4대 오러 교관 소개와 오러 훈련 · 비밀의 숲 실습
+ *     (폐허의 용 형상 벽화는 복선으로만 — 아무도 그 뜻을 설명하지 않습니다)
+ *
+ * 장면 하나의 상태 (lib/story-engine.js)
+ *   'locked' 미해금 / 'available' 수락 가능 / 'active' 진행 중 / 'ready' 완료 가능 / 'done' 완료
+ *   → NPC 머리 위 ! (수락 가능) · ? (완료 가능) · 회색 ? (진행 중)
+ *
+ *   map        이 장면이 일어나는 지역
+ *   npc        이야기를 주고 보고를 받는 사람 (NPCS의 id)
+ *   goals      목표 배열 — 하나의 장면이 목표를 여럿 가질 수 있습니다
+ *              { kind:'kill', map, count }   그 지역에서 전투 승리
+ *              { kind:'talk', npc, count }   그 사람에게 말 걸기
+ *              { kind:'visit', map, count }  그 지역에 들어가기
+ *              { kind:'aura', count }        오러 고르기(job:select)
+ *              { kind:'attend', count }      수락하는 순간 채워짐(입학식 참석)
+ *              { kind:'relic', relic, count }유물 조사
+ *              { kind:'level', level }       그 레벨 도달
+ *   require    먼저 마쳐야 하는 장면 id
+ *   minLevel   이 레벨이 되어야 수락할 수 있습니다
+ *   next       완료 뒤 화면에 적어 주는 다음 길
+ * ------------------------------------------------------------------ */
+
 const STORY = {
+  /* ══════════════ 프롤로그 — 모험의 시작 (Lv.1~4) ══════════════ */
   s1: {
-    id: 's1', num: 1, order: 1, npc: 'chief', map: 'village',
+    id: 's1', num: 1, order: 1, chapter: 'prologue', npc: 'elder', map: 'village',
     title: '축제날의 습격',
     scene: '초보자의 마을, 축제날',
     summary: '입학 통지를 받은 날 밤, 늪지에서 흘러든 몬스터가 마을 언저리까지 왔다.',
@@ -1540,67 +1760,175 @@ const STORY = {
     ],
     hint: '마을 언저리의 몬스터 구름에 닿아 한 마리를 쫓아내자.',
     readyText: ['정말 쫓아냈구먼. 등불 아래서 검이 제법 어울리네.'],
-    doneText: '축제는 여기까지일세. 동쪽 성문으로 나가 바람의 평원을 지나면 제국이라네. 아카데미에서 무사히 배우고 오게.',
-    next: '바람의 평원 동쪽 성문 → 제국 아카데미'
+    doneText: '검을 쥐는 법은 익혔구먼. 이번에는 성문 밖을 보고 오게. 길을 아는 것도 검만큼 중요하네.',
+    next: '마을 북문 → 바람의 평원'
   },
   s2: {
-    id: 's2', num: 3, order: 2, npc: 'admission', map: 'academy',
+    id: 's2', num: 2, order: 2, chapter: 'prologue', npc: 'elder', map: 'village',
+    title: '성문 밖으로',
+    scene: '초보자의 마을 · 북문',
+    summary: '성문을 나서 바람의 평원까지 다녀온다. 이동과 지역 이동을 익히는 첫걸음.',
+    goals: [{ kind: 'visit', map: 'plains', count: 1, text: '바람의 평원에 다녀오기' }],
+    goalText: '바람의 평원에 다녀오기',
+    require: ['s1'],
+    minLevel: 2,
+    rewardExp: 15,
+    where: '초보자의 마을 북문 ↔ 바람의 평원',
+    intro: [
+      '북문으로 나가면 바람의 평원이 나오네. 성문을 지나면 지역이 바뀌지.',
+      '오늘은 싸우지 말고 평원 어귀까지만 다녀오게. 길과 사냥터를 눈에 익혀 두면 좋네.',
+      '다녀와서 말을 걸면 다음 이야기를 해 주지.'
+    ],
+    hint: '북문으로 나가 바람의 평원에 들어갔다가 마을로 돌아오자.',
+    readyText: ['평원까지 다녀왔구먼. 길은 어땠나?'],
+    doneText: '한 번 걸어 본 길은 다시 잊지 않게 되지. 성문 곁의 경비병이 자네를 찾더군. 말을 걸어 보게.',
+    next: '북문 곁의 성문 경비병'
+  },
+  s3: {
+    id: 's3', num: 3, order: 3, chapter: 'prologue', npc: 'guard', map: 'village',
+    title: '성문 밖 첫 사냥',
+    scene: '초보자의 마을 · 북문',
+    summary: '바람의 평원에서 몬스터와 겨룬다. 전투·경험치·레벨업을 익히는 첫 사냥.',
+    goals: [{ kind: 'kill', map: 'plains', count: 1, text: '바람의 평원 몬스터 처치' }],
+    goalText: '바람의 평원 몬스터 처치',
+    require: ['s2'],
+    rewardExp: 25,
+    where: '바람의 평원 (북문 밖)',
+    intro: [
+      '길을 익혔다니 잘됐네. 그런데 평원에 몬스터 구름이 자꾸 몰려온다네.',
+      '오러는 아카데미에 가서 배우게 될 테니, 지금은 검끝만 믿고 다녀오게.',
+      '구름에 닿으면 싸움이 시작되고, 이기면 경험치가 쌓여 레벨이 오른다네.',
+      '한 마리만 잡고 돌아오게. 성문지기로서는 그걸로 충분하네.'
+    ],
+    hint: '북문을 나가 바람의 평원에서 몬스터 구름에 닿아 한 마리를 처치하자.',
+    readyText: ['한 마리 잡고 왔구나. 검을 쥐는 법은 이제 익힌 셈일세.'],
+    doneText: '이제 혼자서도 평원을 걸을 만하겠어. 평원 동쪽 성문으로 가면 제국 아카데미라네. 입학 통지를 잊지 말고.',
+    next: '바람의 평원 동쪽 성문 → 제국 아카데미'
+  },
+
+  /* ══════════════ 1장 — 입학 (Lv.4~) ══════════════ */
+  s4: {
+    id: 's4', num: 4, order: 4, chapter: 'ch1', npc: 'admission', map: 'academy',
     title: '입학, 그리고 선서',
-    scene: '제국 성문, 입학',
-    summary: '제국 아카데미 입학식. 선서를 마치고 교관 넷을 소개받는다.',
+    scene: '제국 아카데미 · 중앙 광장',
+    summary: '제국 아카데미 입학식. 선서를 마치고 본관으로 향한다.',
     goals: [{ kind: 'attend', count: 1, text: '입학식에 참석하기' }],
     goalText: '입학식에 참석하기',
-    require: ['s1'],
-    rewardExp: 25,
+    require: ['s3'],
+    minLevel: 3,
+    rewardExp: 30,
     where: '제국 아카데미 · 중앙 광장',
     intro: [
       '제국 아카데미 입학생인가? 기다리고 있었네.',
       '검을 내려놓고 앞으로 나오게. 오늘부터 자네는 이 아카데미의 학생일세.',
       '따라 하게. — 배운 검으로 약한 이를 지키고, 검을 휘두르기 전에 까닭을 묻는다.',
-      '교관은 넷일세. 카일은 불 오러, 리나는 물 오러, 도른은 대지 오러, 세라는 바람 오러를 쓰지. 넷의 검기가 전부 다르네.',
-      '교무관으로 가서 자기 오러를 정하게. 그게 첫 수업일세.'
+      '선서를 마쳤으니 입학식은 이것으로 끝일세. 본관 4층의 교장님이 자네를 부르셨네.'
     ],
     hint: '입학 교관 앞에서 선서를 마치자.',
-    readyText: ['입학식은 끝났네. 교무관은 광장 북쪽, 계단 위 건물일세.'],
-    doneText: '축하하네, 오늘부터 학생일세. 교무관의 교관이 기다리고 있네.',
-    next: '아카데미 광장 북쪽 계단 → 교무관'
+    readyText: ['선서는 잘 마쳤네. 교장님이 본관 4층에서 기다리시네.'],
+    doneText: '축하하네, 오늘부터 학생일세. 본관 정문으로 들어가 계단을 따라 4층까지 올라가게.',
+    next: '아카데미 광장 북쪽 본관 → 4층 교장'
   },
-  s3: {
-    id: 's3', num: 4, order: 3, npc: 'professor', map: 'academy',
-    title: '교무관의 첫 수업',
-    scene: '아카데미 광장과 교무관',
-    summary: '교무관에서 1차 전직(불·물·대지·바람 오러)을 마치고, 훈련장에서 전투 감각을 익힌다.',
-    goals: [
-      { kind: 'aura', count: 1, text: '오러 하나 고르기' },
-      { kind: 'kill', map: 'academy', count: 1, text: '훈련장 허수아비 베어 보기' }
-    ],
-    goalText: '오러 고르기 · 훈련장 허수아비 베어 보기',
-    require: ['s2'],
+  s5: {
+    id: 's5', num: 5, order: 5, chapter: 'ch1', npc: 'principal', map: 'academy_hall',
+    title: '입학 시험',
+    scene: '제국 아카데미 본관 · 4층',
+    summary: '현시대의 검성인 교장을 처음 만난다. 입학 시험은 훈련장 허수아비 한 번 베기.',
+    goals: [{ kind: 'kill', map: 'academy', count: 1, text: '훈련장 허수아비 베어 보기' }],
+    goalText: '훈련장 허수아비 베어 보기',
+    require: ['s4'],
+    minLevel: 4,
     rewardExp: 35,
-    where: '제국 아카데미 · 교무관 (광장 북쪽)',
+    where: '제국 아카데미 · 서쪽 훈련장',
     intro: [
-      '교무관에 온 걸 환영한다. 여기서 네 오러를 정하게 된다.',
-      '불은 화상을 남기고, 물은 상대를 느리게 하고, 대지는 몸을 지키고, 바람은 네 발을 빠르게 한다.',
-      '네 개의 상형문자 중 하나를 고르게. 한 번 깃든 오러는 언제든 바꿀 수 있다.',
-      '정했다면 광장 남쪽 돌마당에서 허수아비로 손을 풀어 보게. 그게 오늘의 첫 수업일세.',
-      '친구와 겨뤄 보고 싶다면 그때 다시 말을 걸게. 그건 수업이 아니라 연습일세.'
+      '들어오게. 나는 이 아카데미의 교장이라네.',
+      '자네가 마지막 입학생인가. 검을 다루는 눈은 사람을 속이지 않지.',
+      '입학 시험은 간단하네. 서쪽 훈련장의 허수아비를 한 번 베어 보게.',
+      '허수아비는 아무리 베어도 불평하지 않네. 초심자에게는 그것이 가장 좋은 상대일세.'
     ],
-    hint: '교무관 교관에게 말을 걸어 오러를 고르고, 광장 남쪽 훈련장에서 허수아비와 한 번 싸워 보자.',
-    readyText: ['오러가 깃들었군. 허수아비도 제법 베었고.'],
-    doneText: '첫 수업은 여기까지일세. 내일은 비밀의 숲에서 야외 실습을 한다. 동쪽 성문으로 나가면 숲이 나온다네.',
+    hint: '본관을 나가 서쪽 훈련장에서 허수아비와 한 번 겨뤄 보자.',
+    readyText: ['허수아비를 베고 왔나. 손목에 힘이 들어간 게 보이는군.'],
+    doneText: '합격일세. 다음은 교관들을 만나게. 네 오러를 정하는 것은 그분들의 몫이지.',
+    next: '본관 홀 1층 → 3층 → 4층, 교관 세 분께 인사 (바람의 교관은 숲에)'
+  },
+  s6: {
+    id: 's6', num: 6, order: 6, chapter: 'ch1', npc: 'principal', map: 'academy_hall',
+    title: '네 가지 오러',
+    scene: '제국 아카데미 본관 · 4층',
+    summary: '4대 오러 교관을 차례로 만나 인사한다. 물 레온 · 바람 진 · 대지 세라피나 · 불 가론.',
+    goals: [
+      { kind: 'talk', npc: 'leon', count: 1, text: '물의 오러 교관 레온' },
+      { kind: 'talk', npc: 'jin', count: 1, text: '바람의 오러 교관 진' },
+      { kind: 'talk', npc: 'seraphina', count: 1, text: '대지의 오러 교관 세라피나' },
+      { kind: 'talk', npc: 'garon', count: 1, text: '불의 오러 교관 가론' }
+    ],
+    goalText: '교관 네 분께 인사',
+    require: ['s5'],
+    rewardExp: 40,
+    where: '본관 1층·3층·4층 · 비밀의 숲 입구',
+    intro: [
+      '이 홀에는 세 분의 교관이 계시네. 층마다 한 분씩.',
+      '1층은 물의 오러 교관 레온, 3층은 대지의 오러 교관 세라피나, 4층은 불의 오러 교관 가론일세.',
+      '바람의 오러 교관 진은 숲을 좋아해서 아카데미 동쪽 숲 입구에 머문다네.',
+      '네 분 모두에게 인사를 올리고 오게. 검을 배우기 전에 사람을 아는 것이 먼저일세.'
+    ],
+    hint: '1층 레온 · 3층 세라피나 · 4층 가론 · 동쪽 숲의 진을 차례로 만나자.',
+    readyText: ['네 분을 다 만났나. 교관들이 자네를 어떻게 보았는지 궁금하군.'],
+    doneText: '이제 오러를 정할 때일세. 교관에게 말을 걸면 오러를 고를 수 있네. 한 번 깃든 오러는 언제든 바꿀 수 있지.',
+    next: '아무 교관에게나 말을 걸어 오러 고르기'
+  },
+  s7: {
+    id: 's7', num: 7, order: 7, chapter: 'ch1', npc: 'principal', map: 'academy_hall',
+    title: '첫 오러',
+    scene: '제국 아카데미 본관 · 4층',
+    summary: '네 가지 오러 중 하나를 골라 검에 깃들인다.',
+    goals: [{ kind: 'aura', count: 1, text: '오러 하나 고르기' }],
+    goalText: '오러 하나 고르기',
+    require: ['s6'],
+    rewardExp: 35,
+    where: '제국 아카데미 본관 · 교관 앞',
+    intro: [
+      '검은 하나지만 오러는 네 가지라네. 불 · 물 · 대지 · 바람.',
+      '불은 화상을 남기고, 물은 상대를 느리게 하고, 대지는 몸을 지키고, 바람은 네 발을 빠르게 하지.',
+      '한 번 골라 보게. 검에 깃든 힘이 어떤지 직접 겪어 봐야 알 걸세.'
+    ],
+    hint: '교관에게 말을 걸어 오러를 하나 고르자.',
+    readyText: ['오러가 깃들었군. 눈빛이 조금 달라졌네.'],
+    doneText: '가론 교관이 오늘 훈련을 맡을 걸세. 4층에 계시니 말을 걸어 보게.',
+    next: '4층 불의 오러 교관 가론'
+  },
+  s8: {
+    id: 's8', num: 8, order: 8, chapter: 'ch1', npc: 'garon', map: 'academy_hall',
+    title: '오러 훈련',
+    scene: '제국 아카데미 본관 · 4층',
+    summary: '불의 오러 교관 가론에게 검을 다루는 법을 배운다. 훈련장 허수아비 두 번 베기.',
+    goals: [{ kind: 'kill', map: 'academy', count: 2, text: '훈련장 허수아비 베기' }],
+    goalText: '훈련장 허수아비 두 번 베기',
+    require: ['s7'],
+    rewardExp: 45,
+    where: '제국 아카데미 · 서쪽 훈련장',
+    intro: [
+      '불의 오러 교관, 가론이라 하네.',
+      '오러가 깃들었다고 검을 휘두르는 법이 저절로 바뀌지는 않네. 몸이 익혀야 하지.',
+      '서쪽 훈련장의 허수아비를 두 번 베어 오게. 두 번째에야 네가 무엇을 잘못하는지 보일 걸세.'
+    ],
+    hint: '서쪽 훈련장에서 허수아비를 두 번 베자.',
+    readyText: ['두 번이면 충분하네. 첫 번째는 운이고, 두 번째는 실력이지.'],
+    doneText: '오늘 훈련은 여기까지일세. 내일은 비밀의 숲에서 야외 실습이 있네. 동쪽 성문으로 나가면 숲이 나온다네.',
     next: '아카데미 동쪽 성문 → 비밀의 숲'
   },
-  s4: {
-    id: 's4', num: 5, order: 4, npc: 'ranger', map: 'forest',
+  s9: {
+    id: 's9', num: 9, order: 9, chapter: 'ch1', npc: 'jin', map: 'forest',
     title: '비밀의 숲 실습',
-    scene: '비밀의 숲 실습',
-    summary: '첫 야외 실습. 숲 안쪽 폐허에 남은 벽화를 확인해 온다.',
+    scene: '비밀의 숲 · 폐허',
+    summary: '바람의 오러 교관 진과 첫 야외 실습. 숲 안쪽 폐허에 남은 벽화를 확인해 온다.',
     goals: [{ kind: 'relic', relic: 'dragon-mural', count: 1, text: '폐허의 벽화 조사' }],
     goalText: '폐허의 벽화 조사',
-    require: ['s3'],
-    rewardExp: 40,
+    require: ['s8'],
+    rewardExp: 50,
     where: '비밀의 숲 · 폐허 (숲 안쪽)',
     intro: [
+      '바람의 오러 교관, 진이라 하네.',
       '야외 실습이다. 오늘은 싸우는 날이 아니라 살피는 날일세.',
       '이 숲 안쪽에 폐허가 하나 있고, 거기에 옛 벽화가 남아 있네.',
       '우리 기록에는 그냥 유물로만 적혀 있지. 가서 벽화를 확인하고 돌아오게.',
@@ -1609,9 +1937,51 @@ const STORY = {
     hint: '숲 안쪽 폐허로 올라가 벽화를 조사하자.',
     readyText: ['확인하고 왔나. 수고했네.'],
     doneText: '폐허 조사는 이걸로 끝일세. 오늘 실습은 여기까지야. 해가 지기 전에 아카데미로 돌아가게.',
-    next: '— 1막 끝'
+    next: '아카데미 본관 4층 → 교장에게 보고'
+  },
+  s10: {
+    id: 's10', num: 10, order: 10, chapter: 'ch1', npc: 'principal', map: 'academy_hall',
+    title: '학기의 시작',
+    scene: '제국 아카데미 본관 · 4층',
+    summary: '숲 실습을 마치고 교장에게 보고한다. 1장의 끝, 그리고 다음 이야기의 예고.',
+    goals: [{ kind: 'level', level: 6, count: 1, text: 'Lv.6 달성' }],
+    goalText: 'Lv.6 달성',
+    require: ['s9'],
+    rewardExp: 60,
+    where: '제국 아카데미 본관 · 4층',
+    intro: [
+      '숲에서 돌아왔다지. 벽화 이야기는 나도 들었네.',
+      '그 폐허는 아카데미가 세워지기 전부터 거기 있었지. 기록에는 유물이라고만 적혀 있네.',
+      '한 가지는 분명하네. 자네는 이제 혼자서도 검을 쓸 줄 아는 학생일세.',
+      'Lv.6이 되면 다시 오게. 그때는 교관들이 각자 다른 시험을 낼 걸세.'
+    ],
+    hint: 'Lv.6을 달성하면 교장님께 돌아오자.',
+    readyText: ['Lv.6이라니. 입학한 지 얼마 안 됐는데 제법인걸.'],
+    doneText: '1장은 여기까지일세. 다음 이야기는 숲 너머, 그림자 늪지에서 시작될 걸세. — 1장 끝',
+    next: '— 1장 끝'
   }
 };
+
+/* 장(章) — 확정 기준 문서의 구조 그대로.
+ * 3장은 Lv.500에서 열리고, 메인 이야기는 약 Lv.700에서 완결, 만렙은 999입니다.
+ * 2장의 해금 레벨은 아직 확정되지 않아 null로 둡니다(임의로 정하지 않습니다). */
+const STORY_CHAPTERS = [
+  { id: 'prologue', num: 0, name: '프롤로그 — 모험의 시작', level: 1, range: 'Lv.1~4' },
+  { id: 'ch1', num: 1, name: '1장 — 입학', level: 4, range: 'Lv.4~' },
+  { id: 'ch2', num: 2, name: '2장 — 분열', level: null, range: '추후 확정' },
+  { id: 'ch3', num: 3, name: '3장 — 잊혀진 왕국', level: 500, range: 'Lv.500~' },
+  { id: 'ch4', num: 4, name: '4장 이후 — 마신과 마왕', level: null, range: '~약 Lv.700 완결' }
+];
+
+/* 이야기 전체의 확정 수치 (STORY-WORLD-BIBLE-V1.md) */
+const STORY_GOAL = { maxLevel: 999, mainEndLevel: 700, chapter3Level: 500 };
+
+/** 장면 id → 그 장면이 속한 장(章) */
+function chapterOfScene(id) {
+  const scene = STORY[id];
+  if (!scene) return null;
+  return STORY_CHAPTERS.find((c) => c.id === scene.chapter) || null;
+}
 
 const STORY_ORDER = Object.keys(STORY).sort((a, b) => STORY[a].order - STORY[b].order);
 
@@ -1670,8 +2040,12 @@ const RELICS = {
  *
  * 배치·대사 전체 백업: BACKUP-NPCS-AND-STORY.md (되살리는 법도 그 문서에 있습니다)
  * ------------------------------------------------------------------ */
-const NPC_SPAWN = false;
-const RELIC_SPAWN = false;
+/* 2026-11-29 — 영무 님 확정: NPC와 조사 유물을 다시 맵에 세웁니다.
+ *   2026-11-27에 "나중에 내가 맵 디자인해서 다시 추가하자"로 잠시 빼 두었던 것을,
+ *   영무 님이 보내주신 NPC 21명 도트·교관 일러스트와 함께 되살렸습니다.
+ *   배치 확인: node tools/npc_place.js */
+const NPC_SPAWN = true;
+const RELIC_SPAWN = true;
 const ARCHIVE_SPAWN = (typeof process !== 'undefined' && process.env && process.env.SWORD_ARCHIVE === '1');
 let npcSpawnOn = NPC_SPAWN || ARCHIVE_SPAWN;
 let relicSpawnOn = RELIC_SPAWN || ARCHIVE_SPAWN;
@@ -1873,7 +2247,10 @@ function elementMatchup(key) {
  *   검기 보너스    = (n-1) × skillPerLevel    (검기 피해에 더해짐)
  * ------------------------------------------------------------------ */
 const LEVEL = {
-  max: 30,
+  /* 2026-11-29 — 확정 기준 문서(STORY-WORLD-BIBLE-V1.md): 만렙 999.
+   * 메인 이야기는 약 Lv.700에서 완결되고, 3장은 Lv.500에서 열립니다(STORY_GOAL 참고).
+   * 경험치 곡선(baseExp 20 + 레벨당 12)은 그대로입니다. */
+  max: 999,
   baseExp: 20,          // Lv.1 → Lv.2 에 필요한 경험치
   stepExp: 12,          // 레벨마다 늘어나는 필요 경험치
   hpPerLevel: 8,        // 레벨당 최대 HP
@@ -1931,6 +2308,7 @@ if (typeof module !== 'undefined' && module.exports) {
     NPCS, QUESTS, QUEST_ORDER, npcsForMap, npcOf, questMarksFor,
     NPC_SPAWN, RELIC_SPAWN, setNpcSpawn, setRelicSpawn, npcSpawnEnabled, relicSpawnEnabled,
     STORY, STORY_ORDER, storySceneOf, storyScenesForMap, RELICS, relicsForMap, relicOf,
+    STORY_CHAPTERS, STORY_GOAL, chapterOfScene,
     elementMultiplier, elementMatchup,
     clampLevel, maxExpFor, levelStats, addExp
   };
