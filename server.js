@@ -345,6 +345,74 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
+/* ─────────────────────── 2026-11-29 — 개발자 모드 ───────────────────────
+ * 타이틀 화면의 '개발자 모드'에 코드(기본 0209)를 넣으면, 가입·로그인 없이
+ * 바로 테스트 캐릭터로 들어갑니다. 계정은 dev0209 하나만 쓰고, 그 계정에는
+ * '개발자' 캐릭터를 하나 만들어 둡니다. 일반 로그인·가입 흐름은 손대지 않습니다.
+ */
+const DEV_CODE = process.env.DEV_CODE || '0209';
+const DEV_USERNAME = 'dev0209';
+
+app.post('/api/dev', async (req, res) => {
+  try {
+    const ip = clientIp(req);
+    if (!allowAttempt('dev:' + ip, 20, 10 * 60 * 1000)) {
+      return sendError(res, 429, 'too-many', '잠시 후 다시 시도해 주세요.');
+    }
+    const code = String((req.body && req.body.code) || '').trim();
+    if (code !== DEV_CODE) {
+      console.log('[dev] 코드 불일치 (' + ip + ')');
+      return sendError(res, 401, 'bad-dev-code', '개발자 코드가 맞지 않습니다.');
+    }
+
+    let account = store.getAccountByUsername(DEV_USERNAME);
+    if (!account) {
+      const salt = newSalt();
+      const passHash = await hashPassword(crypto.randomBytes(12).toString('hex'), salt);
+      account = store.createAccount({
+        id: newId('acc_'),
+        username: DEV_USERNAME,
+        displayName: '개발자 모드',
+        passHash,
+        salt,
+        lastLoginAt: Date.now()
+      });
+      console.log('[dev] 테스트 계정 생성 — ' + account.username);
+    }
+    let chars = listCharacters(account.id);
+    if (!chars.length) {
+      const spawn = pickSpawn(DEFAULT_REGION_KEY);
+      const ch = store.createCharacter(account.id, {
+        id: newId('chr_'),
+        name: '개발자',
+        gender: 'male',
+        element: null,
+        mapId: DEFAULT_REGION_KEY,
+        x: spawn.x,
+        y: spawn.y,
+        facing: 1,
+        level: 12,
+        exp: 0,
+        hp: BATTLE.playerHp,
+        maxHp: BATTLE.playerHp,
+        stats: { battles: 0, wins: 0, flees: 0, falls: 0 }
+      });
+      chars = listCharacters(account.id);
+      console.log('[dev] 테스트 캐릭터 생성 — ' + ch.name);
+    }
+    store.touchLogin(account.id);
+    const token = newToken();
+    store.createSession(tokenHash(token), { accountId: account.id, expiresAt: Date.now() + SESSION_TTL_MS });
+    store.flush();
+
+    console.log('[dev] 개발자 모드 입장 — ' + account.username);
+    res.json({ ok: true, dev: true, token, account: publicAccount(store.getAccount(account.id)), characters: chars });
+  } catch (e) {
+    console.error('[dev] 오류:', e && e.message ? e.message : e);
+    sendError(res, 500, 'server', '개발자 모드로 들어가지 못했습니다.');
+  }
+});
+
 app.get('/api/me', attachAuth, (req, res) => {
   res.json({
     ok: true,

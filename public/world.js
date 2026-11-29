@@ -282,6 +282,46 @@ function buildWorld(region) {
     }
   }
 
+  /* 7-3) 2026-11-29 — 계단식 홀(제국 아카데미 본관)
+   * 한 방 안에 4개 층 테라스가 계단으로 이어집니다. 격자는 평면이지만, 층마다
+   * 화면 y를 elev 만큼 들어 올려(아래 view.center 참고) 그림이 층층이 쌓여 보입니다.
+   *   hall.floors []  { k, s0, s1, ... }   s = x + y  (작을수록 화면 위 = 안쪽)
+   *   hall.stairs []  { s0, s1, lowD, highD, lowK, highK }  계단(왼쪽 d 구간)
+   * 바닥은 STONE, 난간·빈 터는 BUILD(막힘)입니다. */
+  const hall = cfg.hall || null;
+  if (hall) {
+    for (let i = 0; i < grid.length; i++) grid[i] = TILE.BUILD;
+    const half = hall.half || 20;
+    const floors = hall.floors || [];
+    const stairs = hall.stairs || [];
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const s = x + y;
+        const d = x - y;
+        if (Math.abs(d) > half) continue;
+        let walk = false;
+        for (const f of floors) {
+          if (s < f.s0 || s >= f.s1) continue;
+          walk = true;
+          // 앞쪽 난간 줄 — 계단이 닿는 자리만 엽니다
+          if (f.rail === s && Array.isArray(f.open)) {
+            walk = f.open.some((o) => Math.abs(d - o) <= 2);
+          }
+          break;
+        }
+        if (!walk) {
+          for (const st of stairs) {
+            if (s < st.s0 || s >= st.s1) continue;
+            if (d > Math.max(st.lowD, st.highD)) break;   // 오른쪽은 빈 터(난간)
+            walk = true;
+            break;
+          }
+        }
+        if (walk) set(x, y, TILE.STONE);
+      }
+    }
+  }
+
   // 8) 나무 (테두리 숲 + 숲 덩어리) — 길·바위·물 위에는 서지 않습니다
   const trees = [];
   const plant = (x, y) => {
@@ -327,6 +367,28 @@ function buildWorld(region) {
   const ox = H * HA;
   const oy = HB;
 
+  /* 2026-11-29 — 계단식 홀의 층 높이. 타일 (x,y)의 화면 y에서 elev 만큼 빼면
+   * 그 층 바닥에 발이 닿습니다. 계단 구간에서는 d(=x−y)에 따라 높이가 미끄러집니다. */
+  const elevOf = (tx, ty) => {
+    if (!hall) return 0;
+    const s = tx + ty;
+    const d = tx - ty;
+    const E = hall.elev || 136;
+    for (const f of hall.floors || []) {
+      if (s >= f.s0 && s < f.s1) return ((f.k || 1) - 1) * E;
+    }
+    for (const st of hall.stairs || []) {
+      if (s < st.s0 || s >= st.s1) continue;
+      const lo = st.lowD;
+      const hi = st.highD;
+      const t = Math.min(1, Math.max(0, (d - lo) / ((hi - lo) || 1)));
+      const eLow = ((st.lowK || 1) - 1) * E;
+      const eHigh = ((st.highK || 2) - 1) * E;
+      return eLow + (eHigh - eLow) * t;
+    }
+    return 0;
+  };
+
   const view = {
     region,
     w: W,
@@ -337,21 +399,31 @@ function buildWorld(region) {
     oy,
     pxW: (W + H) * HA,
     pxH: (W + H) * HB,
+    hall: hall,
+    elevOf,
 
-    /** 타일 중심 → 화면 좌표 */
+    /** 타일 중심 → 화면 좌표 (계단식 홀은 층 높이만큼 들어 올림) */
     center(tx, ty) {
-      return { x: ox + (tx - ty) * HA, y: oy + (tx + ty) * HB };
+      return { x: ox + (tx - ty) * HA, y: oy + (tx + ty) * HB - elevOf(tx, ty) };
     },
 
     /** 타일 경계 교차점(정수 타일 좌표) → 화면 좌표 */
     corner(tx, ty) {
-      return { x: ox + (tx - ty) * HA, y: oy + (tx + ty - 1) * HB };
+      return { x: ox + (tx - ty) * HA, y: oy + (tx + ty - 1) * HB - elevOf(tx - 0.5, ty - 0.5) };
     },
 
-    /** 화면 좌표 → 타일 좌표(실수) */
+    /** 화면 좌표 → 타일 좌표(실수). 계단식 홀은 층 높이 때문에 몇 번 되짚어 풉니다. */
     toTile(px, py) {
       const u = (px - ox) / HA;
-      const v = (py - oy) / HB;
+      let v = (py - oy) / HB;
+      if (hall) {
+        for (let i = 0; i < 4; i++) {
+          const sx = (u + v) / 2;
+          const sy = (v - u) / 2;
+          const e = elevOf(sx, sy) / HB;
+          v = (py - oy) / HB + e;
+        }
+      }
       return { x: (u + v) / 2, y: (v - u) / 2 };
     }
   };

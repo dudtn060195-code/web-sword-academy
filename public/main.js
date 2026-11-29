@@ -99,6 +99,21 @@
     signupBtn: document.getElementById('signup-btn'),
     toSignup: document.getElementById('to-signup'),
     toLogin: document.getElementById('to-login'),
+    /* 2026-11-29 — 개발자 모드 · 배치 편집 */
+    toDev: document.getElementById('to-dev'),
+    devForm: document.getElementById('dev-form'),
+    devCode: document.getElementById('dev-code'),
+    devGo: document.getElementById('dev-go'),
+    devCancel: document.getElementById('dev-cancel'),
+    edToggle: document.getElementById('ed-toggle'),
+    edPanel: document.getElementById('ed-panel'),
+    edPalette: document.getElementById('ed-palette'),
+    edClose: document.getElementById('ed-close'),
+    edAdd: document.getElementById('ed-add'),
+    edDel: document.getElementById('ed-del'),
+    edFlip: document.getElementById('ed-flip'),
+    edCopy: document.getElementById('ed-copy'),
+    edReset: document.getElementById('ed-reset'),
     err: document.getElementById('err'),
 
     charSelect: document.getElementById('char-select'),
@@ -531,6 +546,33 @@
     if (el.loginPw) el.loginPw.value = '';
     ui.setStatus('로그인됨', 'ok');
     applyAuth(r.data, { autoEnter: false });
+  }
+
+  /* 2026-11-29 — 개발자 모드: 코드만 넣으면 가입 없이 테스트 캐릭터로 들어갑니다 */
+  async function doDev() {
+    if (auth.busy) return;
+    const code = (el.devCode && el.devCode.value || '').trim();
+    if (!code) {
+      authError('개발자 코드를 입력해 주세요.');
+      return;
+    }
+    setAuthBusy(true);
+    authError('');
+    const r = await api('/api/dev', { method: 'POST', token: null, body: { code } });
+    setAuthBusy(false);
+    if (!r.ok) {
+      authError(r.data.message || '개발자 모드로 들어가지 못했습니다.');
+      return;
+    }
+    if (el.devCode) el.devCode.value = '';
+    if (typeof ED !== 'undefined' && ED.setDev) ED.setDev(true);
+    ui.setStatus('개발자 모드', 'ok');
+    applyAuth(r.data, { autoEnter: false });
+    const first = (auth.characters && auth.characters[0]) || null;
+    if (first) {
+      selectMessage('개발자 모드 — ' + first.name + ' 로 들어갑니다…');
+      joinCharacter(first.id);
+    }
   }
 
   async function doSignup() {
@@ -2084,6 +2126,7 @@
       net.pendingWelcome = null;
       cur.onWelcome(d);
       cur.applyCloudStates(d.clouds);
+      if (typeof ED !== 'undefined' && ED.onScene) ED.onScene(cur);   // 개발자 모드 배치 편집
       return;
     }
     if (window.__game) {
@@ -2136,7 +2179,8 @@
       village_house: ' 난롯불이 따뜻하다. 잠시 쉬어 가자.',
       village_inn: ' 식사 냄새가 가득하다. 여관 안은 조용하다.',
       academy_library: ' 책 냄새가 가득하다. 발소리를 낮추자.',
-      academy_shop: ' 진열대에 모험에 쓸 물건이 늘어서 있다.'
+      academy_shop: ' 진열대에 모험에 쓸 물건이 늘어서 있다.',
+      academy_hall: ' 층층이 이어진 대강당이다. 붉은 카펫 계단을 따라 4층까지 올라가 보자.'
     };
     const flavor = FLAVOR[d.mapId] || '';
     const regionNow = REGIONS[d.mapId];
@@ -3723,17 +3767,33 @@
       /* 2026-11-28 — 실내 맵(작은 건물 안): 바닥을 나무 마루로 굽고, 방 둘레에 벽을 세웁니다.
        * 방 크기가 화면보다 작을 수 있어 카메라 경계에 여유를 두고, 밖은 어두운 빛으로 둡니다. */
       const indoor = this.region.world.indoor || null;
-      if (indoor) {
+      /* 2026-11-29 — 제국 아카데미 본관: 4층 계단식 홀.
+       * 한 장으로 구운 홀 그림(bakeHallScene)을 바닥 위에 깔고, 층 높이는
+       * world.view.center가 이미 빼 주므로 사람·가구는 그 위에서 걷습니다. */
+      const hall = this.region.world.hall || null;
+      if (hall) {
+        cam.setBackgroundColor('#0a0705');
+      } else if (indoor) {
         const pad = 240;
         cam.setBackgroundColor('#080605');
         cam.setBounds(-pad, -indoor.wallH - pad, VIEW.pxW + pad * 2, VIEW.pxH + indoor.wallH + pad * 2);
       }
 
-      const groundKey = (indoor && typeof bakeIndoorGround === 'function')
-        ? bakeIndoorGround(this, this.world)
-        : bakeGround(this, this.world);
-      // 바닥 텍스처는 절반 해상도로 구웠으므로 2배로 그립니다 (픽셀 느낌은 그대로)
-      this.add.image(0, 0, groundKey).setOrigin(0, 0).setScale(2).setDepth(-10000);
+      if (hall && typeof bakeHallScene === 'function') {
+        bakeHallScene(this, this.world);
+        if (this.world.hallBake) {
+          const b = this.world.hallBake;
+          this.add.image(VIEW.ox + b.x, VIEW.oy + b.y, b.key).setOrigin(0, 0).setDepth(-9500);
+          cam.setBounds(VIEW.ox + b.x - 220, VIEW.oy + b.y - 220,
+            b.w + 440, b.h + 520);
+        }
+      } else {
+        const groundKey = (indoor && typeof bakeIndoorGround === 'function')
+          ? bakeIndoorGround(this, this.world)
+          : bakeGround(this, this.world);
+        // 바닥 텍스처는 절반 해상도로 구웠으므로 2배로 그립니다 (픽셀 느낌은 그대로)
+        this.add.image(0, 0, groundKey).setOrigin(0, 0).setScale(2).setDepth(-10000);
+      }
 
       this.treeKeys = makeTreeTextures(this);
       this.shadowKey = makeShadowTexture(this);
@@ -3762,6 +3822,7 @@
         : VIEW.center(this.region.spawn[0][0], this.region.spawn[0][1]);
       cam.centerOn(c.x, c.y);
 
+      if (typeof ED !== 'undefined' && ED.onScene) ED.onScene(this);
       net.scene = this;
       window.__regionSceneKey = this.scene.key;
       if (window.__onSceneReady) window.__onSceneReady();
@@ -3817,6 +3878,7 @@
     buildInterior() {
       const opt = this.region.world && this.region.world.indoor;
       if (!opt || typeof makeInteriorShellTexture !== 'function') return;
+      if (this.region.world.hall) return;   // 2026-11-29 — 본관 홀은 bakeHallScene 한 장이 벽·바닥을 맡습니다
       const key = makeInteriorShellTexture(this, this.world, opt);
       const pad = 40;
       const topPad = (opt.wallH || 120) + 30;
@@ -3862,6 +3924,7 @@
             .setScale((footW * k) / Math.max(1, src.width));
           sp.setDepth(bottom.y);
           this.buildingSprites = this.buildingSprites || [];
+          sp.__edBuilding = b;
           this.buildingSprites.push(sp);
           if (b.flip) sp.setFlipX(true);
           return;
@@ -3880,6 +3943,9 @@
           .setScale(t.s * 0.8)
           .setDepth(c.y + 4);
         if (treeTint != null) tree.setTint(treeTint);
+        tree.__edTree = { v: t.v, x: t.x, y: t.y, s: t.s };
+        this.treeSprites = this.treeSprites || [];
+        this.treeSprites.push(tree);
       }
 
       // Step 5 — 바위 (바람의 평원 지형 · Step 9 협곡의 바위 벽)
@@ -3981,6 +4047,7 @@
             .setOrigin(0.5, 0.5)
             .setScale(pScale)
             .setDepth(floorDepth);
+          flat.__edDef = p;                    // 2026-11-29 — 깔개·화단도 배치 에디터에서 옮길 수 있게
           if (p.flip) flat.setFlipX(true);
           if (p.alpha != null) flat.setAlpha(p.alpha);
           this.props.push(flat);
@@ -3991,8 +4058,9 @@
         // Step 12 — p.post: 등불처럼 장대에 매달린 소품은 장대를 세워 줍니다.
         const lift = p.post || 0;
         if (lift) {
-          this.add.rectangle(c.x, c.y + 2 - lift / 2, 4, lift, 0x6b4c2c).setDepth(zc.y + 1);
-          this.add.rectangle(c.x - 1, c.y + 2 - lift / 2, 2, lift, 0x8a6a42).setDepth(zc.y + 1);
+          const pole1 = this.add.rectangle(c.x, c.y + 2 - lift / 2, 4, lift, 0x6b4c2c).setDepth(zc.y + 1);
+          const pole2 = this.add.rectangle(c.x - 1, c.y + 2 - lift / 2, 2, lift, 0x8a6a42).setDepth(zc.y + 1);
+          pole1.__edPole = true; pole2.__edPole = true;
         }
         /* 2026-11-28 — p.ax · p.ay: 그림의 '발밑 기준점'을 옮깁니다(0~1 비율).
          * 분수대처럼 받침 타원이 그림 아래 끝에 붙어 있지 않은 소품은 ay = 타원 중심 높이로
@@ -4001,6 +4069,7 @@
           .setOrigin(p.ax != null ? p.ax : 0.5, p.ay != null ? p.ay : 1)
           .setScale(pScale)
           .setDepth(zc.y + 2);
+        img.__edDef = p;                       // 2026-11-29 — 배치 에디터가 집어 옮길 수 있게
         if (p.flip) img.setFlipX(true);
         const tint = p.tint != null ? p.tint : propTint;
         if (tint != null) img.setTint(tint);
@@ -5243,6 +5312,7 @@
     clickMove(px, py) {
       const me = this.me;
       if (!me || this.locked || this.inBattle) return;
+      if (typeof ED !== 'undefined' && ED.state && ED.state.active) return;   // 편집 중에는 이동하지 않습니다
       const wp = this.cameras.main.getWorldPoint(px, py);
       const tile = this.view.toTile(wp.x, wp.y);
       const path = (typeof findPath === 'function')
@@ -5937,6 +6007,12 @@
   };
 
   /* 화면 검증용 — 읽기만 하는 상태 조회 (게임 상태를 바꾸지 않습니다) */
+  /* 2026-11-29 — 확인 도구용: 전투에서 도망치기 같은 커맨드를 밖에서 보냅니다 */
+  window.__debugAction = function (action) {
+    sendAction(action);
+    return !!(net.inBattle && battleUI.ready);
+  };
+
   window.__debugState = function () {
     const scene = net.scene;
     return {
@@ -6013,6 +6089,81 @@
   }
   if (el.toSignup) el.toSignup.addEventListener('click', () => switchAuthTab('signup'));
   if (el.toLogin) el.toLogin.addEventListener('click', () => switchAuthTab('login'));
+  /* ── 2026-11-29 — 개발자 모드 ── */
+  if (el.toDev) el.toDev.addEventListener('click', () => {
+    if (el.loginForm) el.loginForm.classList.add('hidden');
+    if (el.signupForm) el.signupForm.classList.add('hidden');
+    if (el.devForm) el.devForm.classList.remove('hidden');
+    authError('');
+    if (el.devCode) el.devCode.focus();
+  });
+  if (el.devCancel) el.devCancel.addEventListener('click', () => {
+    if (el.devForm) el.devForm.classList.add('hidden');
+    switchAuthTab('login');
+  });
+  if (el.devGo) el.devGo.addEventListener('click', () => doDev());
+  if (el.devForm) el.devForm.addEventListener('submit', (e) => { e.preventDefault(); doDev(); });
+  if (el.devCode) el.devCode.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); doDev(); }
+  });
+  /* 개발자 모드였던 브라우저는 새로고침해도 단추가 남습니다 */
+  if (typeof ED !== 'undefined' && ED.setDev) ED.setDev(ED.isDev());
+  bindEditorUi();
+
+  /* ── 2026-11-29 — 배치 편집 화면 ── */
+  function edPaletteList() {
+    return [
+
+    ['— 실내 가구 —', ['hd_in_bookcase', 'hd_in_desk', 'hd_in_chair', 'hd_in_table', 'hd_in_stool', 'hd_in_bed',
+      'hd_in_armchair', 'hd_in_sword_rack', 'hd_in_armor', 'hd_in_shield_stand', 'hd_in_crystal', 'hd_in_dummy',
+      'hd_in_sconce', 'hd_in_candle_stand', 'hd_in_candle_triple', 'hd_in_torch', 'hd_in_lantern_hang',
+      'hd_in_stand_lamp', 'hd_in_oil_lamp', 'hd_in_fireplace_tall', 'hd_in_fireplace_small', 'hd_in_rug',
+      'hd_in_books', 'hd_in_globe', 'hd_in_sack', 'hd_in_ladder', 'hd_in_chest']],
+    ['— 성곽 도시 소품 —', ['v-fountain', 'v-statue', 'v-magic-gold', 'v-magic-blue', 'v-magic-pillar',
+      'v-plaza-ring', 'v-carpet', 'v-gatehouse', 'v-gate', 'v-banner', 'v-pillar-banner', 'v-stall',
+      'v-stall-red', 'v-cart', 'v-crate', 'v-barrel', 'v-flowerbed', 'v-stairs', 'v-tower', 'v-spire']],
+    ['— 건물·나무·바위 —', ['hd_house_blue', 'hd_house_red', 'hd_manor', 'hd_watchtower', 'hd_windmill',
+      'hd_stall_red', 'hd_stall_blue', 'hd_tree_lush', 'hd_tree_broad', 'hd_tree_fruit', 'hd_well',
+      'hd_barrel', 'hd_crates', 'hd_brazier', 'hd_signpost', 'hd_fence', 'hd_rocks', 'hd_academy_pillar']]
+      ];
+  }
+
+  function bindEditorUi() {
+    if (typeof ED === 'undefined') return;
+    if (el.edPalette && !el.edPalette.options.length) {
+      edPaletteList().forEach(([label, looks]) => {
+        const group = document.createElement('optgroup');
+        group.label = label;
+        looks.forEach((look) => {
+          const o = document.createElement('option');
+          o.value = look;
+          o.textContent = look.replace(/^hd_/, '').replace(/^v-/, '').replace(/_/g, ' ');
+          group.appendChild(o);
+        });
+        el.edPalette.appendChild(group);
+      });
+    }
+    if (el.edToggle) el.edToggle.addEventListener('click', () => {
+      if (!ED.isDev()) return;
+      if (el.edPanel) el.edPanel.classList.toggle('hidden', ED.state.active);
+      ED.toggle(!ED.state.active);
+      ED.showInfo();
+    });
+    if (el.edClose) el.edClose.addEventListener('click', () => {
+      if (ED.state.active) ED.toggle(false);
+      if (el.edPanel) el.edPanel.classList.add('hidden');
+    });
+    if (el.edAdd) el.edAdd.addEventListener('click', () => {
+      ED.addItem(el.edPalette && el.edPalette.value);
+    });
+    if (el.edDel) el.edDel.addEventListener('click', () => ED.delItem());
+    if (el.edFlip) el.edFlip.addEventListener('click', () => ED.flipItem());
+    if (el.edCopy) el.edCopy.addEventListener('click', () => { ED.copyJson(); });
+    if (el.edReset) el.edReset.addEventListener('click', () => {
+      ED.resetMap();
+      ED.showInfo();
+    });
+  }
 
   /* ── 타이틀 메뉴 (2026-11-28) ──
    * 일러스트 위의 실제 버튼에서 화면으로 이어집니다.

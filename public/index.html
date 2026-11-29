@@ -3441,6 +3441,46 @@
     .nd-portrait img { width: 48px; height: 72px; margin-left: -24px; }
   }
 
+
+  /* ── 2026-11-29 — 개발자 모드 · 배치 편집 ── */
+  .dev-link { opacity: .72; }
+  #ed-toggle {
+    position: fixed; left: 50%; top: 10px; transform: translateX(-50%);
+    z-index: 900; padding: 8px 14px; border-radius: 10px; cursor: pointer;
+    font: 600 13px/1.2 inherit; color: #f6e7c4;
+    background: rgba(44, 34, 20, .92); border: 1px solid #c9a24a;
+    box-shadow: 0 4px 12px rgba(0,0,0,.45);
+  }
+  #ed-toggle.on { background: #7a5a22; color: #fff6dc; border-color: #f0d79a; }
+  .ed-panel {
+    position: fixed; right: 12px; top: 60px; width: 270px; z-index: 901;
+    background: rgba(28, 22, 14, .96); color: #eadfc4; border: 1px solid #c9a24a;
+    border-radius: 12px; padding: 10px 12px 12px; font-size: 12px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.5);
+  }
+  .ed-panel .ed-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .ed-panel .ed-head b { color: #f2dba4; font-size: 13px; }
+  .ed-panel #ed-map { flex: 1; opacity: .8; font-size: 11px; }
+  .ed-panel .ed-x { background: none; border: none; color: #e8d8b4; cursor: pointer; font-size: 14px; }
+  .ed-line { margin: 4px 0; display: flex; gap: 6px; align-items: center; }
+  .ed-line.ed-pos { font-size: 11px; opacity: .85; }
+  .ed-panel select {
+    width: 100%; padding: 5px; border-radius: 6px; background: #241c12; color: #eadfc4;
+    border: 1px solid #6b5330; font-size: 12px;
+  }
+  .ed-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 6px; }
+  .ed-btns button {
+    padding: 6px 4px; border-radius: 6px; cursor: pointer; font-size: 11px;
+    background: #3a2c1a; color: #f2e3bd; border: 1px solid #7a5f34;
+  }
+  .ed-btns button:hover { background: #4c3a22; }
+  .ed-hint { margin: 7px 0 0; font-size: 10.5px; opacity: .7; line-height: 1.4; }
+  #ed-json {
+    margin: 8px 0 0; max-height: 160px; overflow: auto; white-space: pre-wrap;
+    background: #16110b; border: 1px solid #4c3a22; border-radius: 6px; padding: 6px;
+    font-size: 10px; line-height: 1.35;
+  }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
@@ -3502,6 +3542,17 @@
              autocomplete="current-password" enterkeyhint="go">
       <button id="login-btn" class="primary" type="submit">로그인</button>
       <button id="to-signup" class="link-btn" type="button">처음이신가요? 계정 만들기</button>
+      <button id="to-dev" class="link-btn dev-link" type="button">🛠️ 개발자 모드</button>
+    </form>
+
+    <!-- 2026-11-29 — 개발자 모드: 코드(0209)를 넣으면 가입 없이 테스트 캐릭터로 입장 -->
+    <form id="dev-form" class="hidden">
+      <label for="dev-code">개발자 코드</label>
+      <input class="field" id="dev-code" type="password" maxlength="12" inputmode="numeric"
+             placeholder="코드 4자리" autocomplete="off">
+      <button id="dev-go" class="primary" type="button">개발자 모드로 입장</button>
+      <button id="dev-cancel" class="link-btn" type="button">← 로그인으로</button>
+      <p class="hint">개발자 모드에서는 화면 위에 <b>🛠️ 배치 편집</b> 단추가 생깁니다. 일반 로그인에는 영향이 없습니다.</p>
     </form>
 
     <form id="signup-form" class="hidden" autocomplete="on">
@@ -3903,6 +3954,30 @@
   </div>
 </div>
 
+<!-- 2026-11-29 — 배치 편집 (개발자 모드 전용) -->
+<button id="ed-toggle" class="ed-toggle hidden" type="button">🛠️ 배치 편집</button>
+<div id="ed-panel" class="ed-panel hidden" role="dialog" aria-label="배치 편집">
+  <div class="ed-head">
+    <b>배치 편집</b>
+    <span id="ed-map">—</span>
+    <button id="ed-close" class="ed-x" type="button" aria-label="닫기">✕</button>
+  </div>
+  <div class="ed-line">선택 <b id="ed-sel">없음</b></div>
+  <div class="ed-line ed-pos" id="ed-pos">—</div>
+  <div class="ed-line">
+    <select id="ed-palette" aria-label="소품 고르기"></select>
+  </div>
+  <div class="ed-btns">
+    <button id="ed-add" type="button">추가</button>
+    <button id="ed-del" type="button">삭제</button>
+    <button id="ed-flip" type="button">좌우 반전</button>
+    <button id="ed-copy" type="button">배치 복사</button>
+    <button id="ed-reset" type="button">초기화</button>
+  </div>
+  <p class="ed-hint">소품을 클릭해 집고, 끌어 옮기세요. 바뀐 배치는 이 브라우저에 자동 저장됩니다.</p>
+  <pre id="ed-json" class="hidden"></pre>
+</div>
+
 <div id="toast-wrap"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
@@ -3921,6 +3996,7 @@
 <script src="sheetart.js"></script>
 <script src="textures.js"></script>
 <script src="audio.js"></script>
+<script src="editor.js"></script>
 <script src="main.js"></script>
 </body>
 </html>
