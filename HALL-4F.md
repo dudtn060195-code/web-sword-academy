@@ -109,6 +109,7 @@
   * `python3 tools/hall_probe.py` — 홀 그림만 1:1로 구워 확인(그림별로 끄기: `HALL_OFF=hall_door_arch`).
   * `python3 tools/hall_stair_check.py` — 계단·층 위에 캐릭터를 세워 발이 그림과 맞는지 봅니다
     (`PLAYER=26,41 CAMERA=28,40 ZOOM=1.5`).
+  * `python3 tools/live_hall_tiles.py` — 라이브 사이트에서 홀 그림 24장·텍스처·구운 그림·콘솔 오류를 확인합니다.
 * 함께 고친 것
   * 촛대·책장의 선반 선이 `cx/32`(픽셀을 타일 좌표로)로 계산돼 벽 오른쪽 696px에 그려지던 버그 → `fillPx`
   * 입구 아치가 `G.arc(x, y, rx, ry, ...)`(원호에 타원 반지름을 넘김)로 찌그러지던 것 → `G.ellipse`
