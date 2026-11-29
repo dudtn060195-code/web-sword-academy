@@ -3391,6 +3391,29 @@ const INTERIOR_STYLE = {
   }
 };
 
+/* 2026-11-29 — 방마다 쓸 벽 패널(영무 님이 이미지 AI로 뽑아 주신 좌향/우향 시트 4장).
+ *   L = 왼쪽 위(`/`) 벽 · R = 오른쪽 위(`\`) 벽 (조각 이름 뒤 _p = 끝기둥판)
+ *   plinth = 조각 아래 모서리 틈을 채우는 걸레받이 색 · shade = 그늘 면 진하기 */
+const WALL_SETS = {
+  house: {
+    L: ['wall_l_house_p'], R: ['wall_r_house_p'],
+    plinth: '#5d3d22', shade: 0.12, tint: null
+  },
+  inn: {
+    L: ['wall_l_brick_p', 'wall_l_brick_p', 'wall_l_timber_p'],
+    R: ['wall_r_brick_p', 'wall_r_brick_p', 'wall_r_timber_p'],
+    plinth: '#3f2a18', shade: 0.16, tint: null
+  },
+  library: {
+    L: ['wall_l_stone'], R: ['wall_r_stone'],
+    plinth: '#4a3c28', shade: 0.16, tint: 'rgba(46,30,14,0.18)'
+  },
+  shop: {
+    L: ['wall_l_academy'], R: ['wall_r_academy'],
+    plinth: '#6b5c3c', shade: 0.12, tint: null
+  }
+};
+
 /** 방 둘레의 벽 그림 — 뒤쪽 두 벽은 높게, 앞쪽 두 벽은 낮게(잘라 낸 단면).
  *  현관(아래 꼭짓점) 쪽은 벽을 비워 두어 들어오는 자리가 열려 보입니다. */
 function makeInteriorShellTexture(scene, world, opt) {
@@ -3447,7 +3470,6 @@ function makeInteriorShellTexture(scene, world, opt) {
     const k = (typeof hdKey === 'function') ? hdKey(scene, name) : null;
     return k ? scene.textures.get(k).getSourceImage() : null;
   };
-  const panelImg = hdImg('in_wall_panel');
   const windowImg = hdImg('in_window_curtain');
   const doorImg = hdImg('in_door');
   const sconceImg = hdImg('in_sconce');
@@ -3469,80 +3491,134 @@ function makeInteriorShellTexture(scene, world, opt) {
     g.restore();
   };
 
-  const paintWindow = (w2, u0, u1, v0, v1, curtain) => {
-    w2.quad(u0 - 0.012, u1 + 0.012, v0 - 0.02, v1 + 0.02, st.beam);
-    w2.quad(u0, u1, v0, v1, st.glass);
-    w2.quad(u0, u1, v0 + (v1 - v0) * 0.55, v0 + (v1 - v0) * 0.62, st.beam);
-    w2.quad((u0 + u1) / 2 - 0.004, (u0 + u1) / 2 + 0.004, v0, v1, st.beam);
-    w2.quad(u0, u1, v1 - 0.03, v1, st.glassHi);
-    if (curtain) {
-      w2.quad(u0 - 0.03, u0 + 0.02, v0 - 0.02, v1 + 0.02, st.cloth);
-      w2.quad(u1 - 0.02, u1 + 0.03, v0 - 0.02, v1 + 0.02, st.cloth);
-    }
-    // 창틀 아래 선반
-    w2.quad(u0 - 0.02, u1 + 0.02, v0 - 0.05, v0 - 0.02, st.trim);
+
+
+  /* ══════ 뒤쪽 벽 두 면 — 영무 님이 보내주신 벽 패널 그림(2026-11-29) ══════
+   * 패널 그림은 이미 2.5D 아이소 각도로 그려져 있습니다. 예전처럼 그림을 벽 모양으로
+   * 눌러 붙이면(어파인 왜곡) 조각 사이가 벌어지고 조각조각 깨져 보였습니다.
+   * 그래서 이제는 그림을 그대로 두고, 조각의 윗변을 벽 천장선에, 밑변을 바닥선에
+   * 딱 맞춘 뒤 조각 폭만큼 옆으로 밀어 잇습니다 — 다음 조각의 끝점이 앞 조각의
+   * 끝점과 정확히 같은 자리에 오므로 틈이 1px도 생기지 않습니다.
+   * (조각마다 그려진 2:1 각도가 0.55~0.61로 조금씩 달라서, 그 기울기만 격자에 맞춥니다.)
+   */
+  const wallPanel = (name) => {
+    const meta = (typeof HD_SET === 'object' && HD_SET && HD_SET[name]) || null;
+    const img = meta ? hdImg(name) : null;
+    return (meta && img) ? { meta, img } : null;
   };
 
-  /* ── 뒤쪽 벽 두 면 (왼편 = 빛 받는 면, 오른편 = 그늘 면) ── */
-  const paintBackWall = (p0, p1, lit, tiles) => {
+  // 조각 하나를 벽 띠에 얹습니다 — 조각의 윗변을 천장선에, 밑변을 바닥선에 맞춤
+  //   sx·sw = 그림에서 쓸 가로 구간(끝의 '벽 단면' 띠를 잘라 낸 조각) · tye = 그 구간 x=0의 윗변 y
+  const placeWallPiece = (p, xLeft, sx, sw, tye, d, ws, p0) => {
+    const a = d;
+    const yFloor = p0.y + ws * (xLeft - p0.x);
+    const m = ws * a + d * p.meta.bw;
+    const c = (yFloor - wallH) - d * tye;
+    g.save();
+    g.setTransform(0.5 * a, 0.5 * m, 0, 0.5 * d, (xLeft + pad) / 2, (c + topPad) / 2);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(p.img, sx, 0, sw, p.img.height, 0, 0, sw, p.img.height);
+    g.imageSmoothingEnabled = false;
+    g.restore();
+    return sw * a;
+  };
+
+  const paintWall = (p0, p1, style, lit) => {
     const w2 = face(p0, p1, wallH);
+    const set = WALL_SETS[style] || WALL_SETS.house;
+    const dx = p1.x - p0.x;
+    const ws = (p1.y - p0.y) / dx;                  // 왼쪽 벽 -0.5 · 오른쪽 벽 +0.5
+    const isLeftWall = ws < 0;
+    const list = (isLeftWall ? set.L : set.R).filter(Boolean);
+
+    // 벽 띠 안쪽만 칠합니다 (밑변 아래로 6px는 조각의 접지 그늘이 바닥에 내려앉게 남김)
+    g.save();
+    g.beginPath();
+    g.moveTo(p0.x, p0.y + 6);
+    g.lineTo(p1.x, p1.y + 6);
+    g.lineTo(p1.x, p1.y - wallH - 3);
+    g.lineTo(p0.x, p0.y - wallH - 3);
+    g.closePath();
+    g.clip();
+
+    // 바탕 — 조각 아래 모서리가 비스듬히 깎여 생기는 틈이 벽 색으로 보이게
     w2.quad(0, 1, 0, 1, lit ? st.plasterHi : st.plaster);
-    // 고품질 벽 판넬 — 벽 길이에 맞춰 같은 판넬을 되풀이해 붙입니다
-    if (panelImg && tiles > 0) {
-      for (let i = 0; i < tiles; i++) {
-        blitFace(w2, panelImg, i / tiles, (i + 1) / tiles, 0, 1);
-      }
-      // 방 분위기에 맞춰 벽 전체를 한 번 더 덮어 색을 통일합니다(도서관은 어둡게)
-      if (!lit) w2.quad(0, 1, 0, 1, 'rgba(18,12,6,0.34)');
-      else w2.quad(0, 1, 0, 1, 'rgba(255,238,205,0.05)');
+    w2.quad(0, 1, 0, 0.18, set.plinth || st.woodD);
+
+    /* 조각을 벽을 따라 이어 붙입니다. 조각의 윗변·밑변·가운데 띠가 모두 조각 안에서
+     * 같은 기울기라, 폭만큼 옆으로 밀면 이음매가 정확히 맞습니다(틈 0px). */
+    const overlap = 6.0;                            // 이음선이 보이지 않게 겹쳐 붙임
+    let x = p0.x;
+    let k = 0;
+    while (x < p1.x - 1 && k < 60) {
+      const p = wallPanel(list[k % list.length]);
+      if (!p) break;
+      const d = wallH / p.meta.fh;
+      x += placeWallPiece(p, x, p.meta.sx, p.meta.sw, p.meta.tye, d, ws, p0) - overlap;
+      k++;
     }
-    // 벽 아래 그늘
-    w2.quad(0, 1, 0, 0.10, 'rgba(0,0,0,0.26)');
-    w2.quad(0, 1, 0.10, 0.16, 'rgba(0,0,0,0.10)');
-    // 걸레받이(아래 목재) + 세로 판때기 선
-    if (!panelImg) {
-      w2.quad(0, 1, 0.13, 0.34, lit ? st.wood : st.woodD);
-      for (let i = 1; i < 14; i++) {
-        const u = i / 14;
-        w2.quad(u - 0.003, u + 0.003, 0.13, 0.34, 'rgba(0,0,0,0.16)');
-      }
-      w2.quad(0, 1, 0.34, 0.36, st.trim);
-    }
-    // 기둥 · 천장 몰딩
-    w2.quad(0, 0.014, 0.13, 0.97, st.beam);
-    w2.quad(0.986, 1, 0.13, 0.97, st.beam);
-    w2.quad(0, 1, 0.93, 0.965, st.trim);
-    w2.quad(0, 1, 0.965, 1, st.beam);
-    for (let i = 1; i < 4; i++) {
-      const u = i / 4;
-      if (!panelImg) w2.quad(u - 0.007, u + 0.007, 0.36, 0.93, st.beam);
-    }
+
+    /* 방 모서리는 벽 조각이 잘린 자리입니다. 뒤 모서리는 아래 crease가,
+     * 앞쪽 두 모서리는 앞벽의 문설주가 가려 줍니다. */
+    g.restore();
+
+    /* 천장 몰딩·걸레받이 — 조각을 이어 붙이면 윗모서리·아래모서리에 1~2px 들쭉날쭉한
+     * 자리가 남습니다. 벽 위아래에 띠를 하나씩 눌러 두면 선이 곧아지고, 벽의 윗선과
+     * 바닥선이 깨끗해집니다. */
+    w2.quad(0, 1, 0.950, 1, set.cornice || st.trim);
+    w2.quad(0, 1, 0.950, 0.965, 'rgba(0,0,0,0.20)');
+    w2.quad(0, 1, 0.988, 1, 'rgba(255,255,255,0.14)');
+    w2.quad(0, 1, 0, 0.072, set.plinth || st.woodD);
+    w2.quad(0, 1, 0.072, 0.084, 'rgba(255,255,255,0.10)');
+    w2.quad(0, 1, 0.084, 0.096, 'rgba(0,0,0,0.16)');
+
+    // 빛 — 왼쪽 위에서 들어오므로 왼벽은 밝게, 오른벽은 한 겹 그늘지게
+    if (set.tint) w2.quad(0, 1, 0, 1, set.tint);
+    w2.quad(0, 1, 0, 1, lit ? 'rgba(255,240,210,0.04)' : 'rgba(20,13,6,' + (set.shade || 0.12) + ')');
+    // 벽 밑 접지 그늘 — 바닥과 만나는 자리를 눌러 줍니다
+    w2.quad(0, 1, 0, 0.06, 'rgba(0,0,0,0.18)');
+    w2.quad(0, 1, 0.06, 0.11, 'rgba(0,0,0,0.08)');
     return w2;
   };
 
-  const backLeft = paintBackWall(cLeft, cTop, true, Math.max(2, Math.round(H / 2.0)));
-  const backRight = paintBackWall(cTop, cRight, false, Math.max(2, Math.round(W / 2.0)));
+  const backLeft = paintWall(cLeft, cTop, o.style, true);
+  const backRight = paintWall(cTop, cRight, o.style, false);
 
-  // 창문 — 오른쪽 벽에 두 개, 왼쪽 벽에 하나 (벽마다 u 위치가 다릅니다)
-  if (windowImg) {
-    blitFace(backRight, windowImg, 0.22, 0.38, 0.30, 0.88);
-    blitFace(backRight, windowImg, 0.59, 0.75, 0.30, 0.88);
-    blitFace(backLeft, windowImg, 0.55, 0.71, 0.30, 0.88);
-  } else {
-    paintWindow(backRight, 0.24, 0.38, 0.44, 0.80, true);
-    paintWindow(backRight, 0.60, 0.74, 0.44, 0.80, true);
-    paintWindow(backLeft, 0.56, 0.70, 0.44, 0.80, false);
-  }
+  /* 뒤쪽 모서리 — 두 벽이 만나는 자리. 벽 끝이 잘린 자리라 그늘을 겹쳐 눌러 감춥니다 */
+  const crease = (w2, uEdge, dirIn) => {
+    for (let i = 0; i < 6; i++) {
+      const u0 = uEdge + dirIn * i * 0.005;
+      const u1 = uEdge + dirIn * (i + 1) * 0.005;
+      w2.quad(Math.min(u0, u1), Math.max(u0, u1), 0, 1,
+        'rgba(12,8,4,' + (0.30 * Math.pow(0.70, i)).toFixed(3) + ')');
+    }
+  };
+  crease(backLeft, 1, -1);     // 왼벽의 뒤쪽 끝 = 뒤 모서리
+  crease(backRight, 0, 1);     // 오른벽의 앞쪽 끝 = 같은 모서리
 
-  // 문 — 왼쪽(서쪽) 벽에 하나. 방마다 다른 분위기는 INTERIOR_STYLE이 맡습니다
-  if (doorImg) blitFace(backLeft, doorImg, 0.72, 0.82, 0, 0.66);
+  /* 벽에 붙는 그림(창문·문·벽걸이 촛대) — 그림의 세로/가로 비를 지켜 얹습니다.
+   * 예전에는 u 칸을 미리 정해 두어 그림이 납작하게 눌렸는데, 이제는 높이만 정하고
+   * 폭은 그림 비율에서 나오게 합니다(벽에 붙은 얇은 판이라 어파인은 그대로 맞습니다). */
+  const decal = (w2, img, uCenter, vBottom, vH) => {
+    if (!img || !w2) return;
+    const wPx = wallH * vH * (img.width / img.height);
+    const uW = wPx / Math.abs(w2.dx);
+    blitFace(w2, img, uCenter - uW / 2, uCenter + uW / 2, vBottom, vBottom + vH);
+  };
+
+  // 창문 — 오른쪽 벽에 두 개, 왼쪽 벽에 하나
+  decal(backRight, windowImg, 0.26, 0.32, 0.54);
+  decal(backRight, windowImg, 0.66, 0.32, 0.54);
+  decal(backLeft, windowImg, 0.42, 0.32, 0.54);
+
+  // 문 — 왼쪽(서쪽) 벽의 앞쪽(현관 쪽)에 하나. 방 분위기는 INTERIOR_STYLE이 맡습니다
+  decal(backLeft, doorImg, 0.13, 0.0, 0.62);
 
   // 벽걸이 촛대 — 문 옆·창문 사이에 하나씩
-  if (sconceImg) {
-    blitFace(backRight, sconceImg, 0.44, 0.53, 0.42, 0.72);
-    blitFace(backRight, sconceImg, 0.80, 0.89, 0.42, 0.72);
-    blitFace(backLeft, sconceImg, 0.24, 0.33, 0.42, 0.72);
-  } else {
+  decal(backRight, sconceImg, 0.46, 0.44, 0.24);
+  decal(backRight, sconceImg, 0.85, 0.44, 0.24);
+  decal(backLeft, sconceImg, 0.72, 0.44, 0.24);
+  if (!sconceImg) {
     // 벽 장식 — 왼쪽 벽에 걸린 방패와 깃발
     backLeft.quad(0.14, 0.24, 0.55, 0.86, st.cloth);
     backLeft.quad(0.175, 0.205, 0.55, 0.86, 'rgba(255,255,255,0.18)');

@@ -9,3 +9,5 @@ tmp/
 preview/
 *.log
 public/assets/tileset-hd/indoor/_raw/
+public/assets/tileset-hd/indoor/walls/_raw/
+__pycache__/

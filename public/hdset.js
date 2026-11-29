@@ -55,6 +55,37 @@ const HD_SET = {
   "ground_dirt": { src: "assets/tileset-hd/ground_dirt.png", w: 160, h: 160, ax: 0.5, label: "흙바닥" },
   "ground_water": { src: "assets/tileset-hd/ground_water.png", w: 160, h: 160, ax: 0.5, label: "물바닥" },
 
+
+
+
+
+
+
+
+
+
+  /* ── 실내 벽 패널(좌향·우향) — tools/wall_build.py가 만든 목록 ── */
+  "wall_l_house": { src: "assets/tileset-hd/indoor/walls/wall_l_house.png", w: 137, h: 240, ax: 0.5, bw: 0.5751, ty: 66.22, tye: 51.84, fh: 184.0, sx: 25, sw: 112, label: "민가 벽(크림 회벽+나무 널판) 좌향" },
+  "wall_l_timber": { src: "assets/tileset-hd/indoor/walls/wall_l_timber.png", w: 138, h: 240, ax: 0.5, bw: 0.5714, ty: 67.76, tye: 48.91, fh: 182.0, sx: 33, sw: 105, label: "여관 벽(반목조 돌벽) 좌향" },
+  "wall_l_brick": { src: "assets/tileset-hd/indoor/walls/wall_l_brick.png", w: 136, h: 240, ax: 0.5, bw: 0.5733, ty: 66.2, tye: 50.72, fh: 185.0, sx: 27, sw: 109, label: "여관 벽(붉은 벽돌) 좌향" },
+  "wall_l_stone": { src: "assets/tileset-hd/indoor/walls/wall_l_stone.png", w: 138, h: 240, ax: 0.5, bw: 0.567, ty: 67.96, tye: 53.22, fh: 182.0, sx: 26, sw: 112, label: "도서관 벽(문장 석재) 좌향" },
+  "wall_l_academy": { src: "assets/tileset-hd/indoor/walls/wall_l_academy.png", w: 140, h: 240, ax: 0.5, bw: 0.5901, ty: 70.56, tye: 55.22, fh: 180.0, sx: 26, sw: 114, label: "아카데미 벽(파랑·금빛 석재) 좌향" },
+  "wall_l_house_p": { src: "assets/tileset-hd/indoor/walls/wall_l_house_p.png", w: 162, h: 240, ax: 0.5, bw: 0.5476, ty: 78.51, tye: 64.27, fh: 170.0, sx: 26, sw: 136, label: "민가 벽·끝기둥판 좌향" },
+  "wall_l_timber_p": { src: "assets/tileset-hd/indoor/walls/wall_l_timber_p.png", w: 169, h: 240, ax: 0.5, bw: 0.5586, ty: 84.2, tye: 62.41, fh: 165.0, sx: 39, sw: 130, label: "여관 반목조 벽·끝기둥판 좌향" },
+  "wall_l_brick_p": { src: "assets/tileset-hd/indoor/walls/wall_l_brick_p.png", w: 166, h: 240, ax: 0.5, bw: 0.5595, ty: 83.04, tye: 68.5, fh: 166.0, sx: 26, sw: 140, label: "여관 벽돌 벽·끝기둥판 좌향" },
+  "wall_l_stone_p": { src: "assets/tileset-hd/indoor/walls/wall_l_stone_p.png", w: 217, h: 260, ax: 0.5, bw: 0.55, ty: 114.09, tye: 87.13, fh: 156.0, sx: 49, sw: 168, label: "도서관 석재 벽·끝기둥판 좌향" },
+  "wall_l_academy_p": { src: "assets/tileset-hd/indoor/walls/wall_l_academy_p.png", w: 187, h: 240, ax: 0.5, bw: 0.5663, ty: 92.54, tye: 74.42, fh: 159.0, sx: 32, sw: 155, label: "아카데미 석재 벽·끝기둥판 좌향" },
+  "wall_r_house": { src: "assets/tileset-hd/indoor/walls/wall_r_house.png", w: 137, h: 240, ax: 0.5, bw: -0.5759, ty: -11.98, tye: -11.98, fh: 184.0, sx: 0, sw: 112, label: "민가 벽(크림 회벽+나무 널판) 우향" },
+  "wall_r_timber": { src: "assets/tileset-hd/indoor/walls/wall_r_timber.png", w: 138, h: 240, ax: 0.5, bw: -0.5704, ty: -10.78, tye: -10.78, fh: 183.0, sx: 0, sw: 105, label: "여관 벽(반목조 돌벽) 우향" },
+  "wall_r_brick": { src: "assets/tileset-hd/indoor/walls/wall_r_brick.png", w: 136, h: 240, ax: 0.5, bw: -0.574, ty: -11.06, tye: -11.06, fh: 185.0, sx: 0, sw: 109, label: "여관 벽(붉은 벽돌) 우향" },
+  "wall_r_stone": { src: "assets/tileset-hd/indoor/walls/wall_r_stone.png", w: 138, h: 240, ax: 0.5, bw: -0.5654, ty: -9.68, tye: -9.68, fh: 182.0, sx: 0, sw: 112, label: "도서관 벽(문장 석재) 우향" },
+  "wall_r_academy": { src: "assets/tileset-hd/indoor/walls/wall_r_academy.png", w: 140, h: 240, ax: 0.5, bw: -0.5919, ty: -11.88, tye: -11.88, fh: 180.0, sx: 0, sw: 106, label: "아카데미 벽(파랑·금빛 석재) 우향" },
+  "wall_r_house_p": { src: "assets/tileset-hd/indoor/walls/wall_r_house_p.png", w: 163, h: 240, ax: 0.5, bw: -0.5474, ty: -9.92, tye: -9.92, fh: 170.0, sx: 0, sw: 137, label: "민가 벽·끝기둥판 우향" },
+  "wall_r_timber_p": { src: "assets/tileset-hd/indoor/walls/wall_r_timber_p.png", w: 169, h: 240, ax: 0.5, bw: -0.5582, ty: -9.63, tye: -9.63, fh: 165.0, sx: 0, sw: 130, label: "여관 반목조 벽·끝기둥판 우향" },
+  "wall_r_brick_p": { src: "assets/tileset-hd/indoor/walls/wall_r_brick_p.png", w: 166, h: 240, ax: 0.5, bw: -0.559, ty: -9.26, tye: -9.26, fh: 166.0, sx: 0, sw: 140, label: "여관 벽돌 벽·끝기둥판 우향" },
+  "wall_r_stone_p": { src: "assets/tileset-hd/indoor/walls/wall_r_stone_p.png", w: 217, h: 260, ax: 0.5, bw: -0.553, ty: -5.06, tye: -5.06, fh: 156.0, sx: 0, sw: 168, label: "도서관 석재 벽·끝기둥판 우향" },
+  "wall_r_academy_p": { src: "assets/tileset-hd/indoor/walls/wall_r_academy_p.png", w: 187, h: 240, ax: 0.5, bw: -0.5664, ty: -13.09, tye: -13.09, fh: 159.0, sx: 0, sw: 158, label: "아카데미 석재 벽·끝기둥판 우향" },
+  /* ── 실내 벽 패널 목록 끝 ── */
   /* ── 실내(건물 안) — tools/indoor_build.py가 만든 목록 ── */
   "in_fireplace_tall": { src: "assets/tileset-hd/indoor/in_fireplace_tall.png", w: 105, h: 187, ax: 0.527, label: "벽난로(높은 돌벽난로)" },
   "in_wall_panel": { src: "assets/tileset-hd/indoor/in_wall_panel.png", w: 132, h: 234, ax: 0.5, label: "벽 판넬(회벽+널판)" },

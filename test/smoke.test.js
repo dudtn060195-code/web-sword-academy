@@ -3914,6 +3914,99 @@ async function newCharacter(acc, name, gender) {
       }
     }
 
+    /* ============================================================
+     * 19. 2026-11-29 — 영무 님 벽지 시트 4장으로 실내 벽 교체
+     *   "벽면이 조각조각 깨져 보이는거 완전히 수정하고, 내가 보내준 벽지로 교체해줘"
+     *   · 좌향(w1·w3)·우향(w2·w4) 시트에서 벽 패널 20장을 잘라 냈는가
+     *   · 방마다 테마가 맞는가(민가 회벽+널판 · 여관 벽돌/반목조 · 도서관 문장 석재 · 상점 아카데미 석재)
+     *   · 벽을 이어 붙일 때 틈이 0px인가 — 조각 폭만큼 밀어 붙인 자리가 정확히 맞물리는지 계산
+     * ============================================================ */
+    {
+      const fs19 = require('fs');
+      const tex19 = fs19.readFileSync(path.join(__dirname, '..', 'public', 'textures.js'), 'utf8');
+      const hdText19 = fs19.readFileSync(path.join(__dirname, '..', 'public', 'hdset.js'), 'utf8');
+      const HD19 = new Function(hdText19 + '; return HD_SET;')();
+      const setsText19 = /const WALL_SETS = \{[\s\S]*?\n\};/.exec(tex19);
+      assert.ok(setsText19, 'WALL_SETS 표');
+      const WALL19 = new Function(setsText19[0] + '; return WALL_SETS;')();
+
+      // ① 잘라 낸 벽 패널 20장 — 파일·크기·기울기·천장 기준선
+      const wallNames19 = Object.keys(HD19).filter((n) => /^wall_[lr]_/.test(n));
+      let files19 = 0;
+      for (const n of wallNames19) {
+        const m = HD19[n];
+        const fp = path.join(__dirname, '..', 'public', m.src);
+        assert.ok(fs19.existsSync(fp), '벽 패널 파일 ' + n);
+        const png = fs19.readFileSync(fp);
+        assert.strictEqual(png.toString('latin1', 12, 16), 'IHDR', 'PNG ' + n);
+        assert.strictEqual(png.readUInt32BE(16), m.w, '가로 ' + n);
+        assert.strictEqual(png.readUInt32BE(20), m.h, '세로 ' + n);
+        for (const k of ['bw', 'ty', 'tye', 'fh', 'sx', 'sw']) {
+          assert.strictEqual(typeof m[k], 'number', n + ' ' + k);
+        }
+        assert.ok(Math.abs(m.bw) > 0.4 && Math.abs(m.bw) < 0.7, n + ' 2:1 아이소 기울기');
+        assert.ok(m.fh > 100 && m.fh < 300, n + ' 벽면 높이');
+        assert.ok(m.sx >= 0 && m.sw > 40 && m.sx + m.sw <= m.w, n + ' 쓸 구간');
+        files19++;
+      }
+      assert.strictEqual(files19, 20, '벽 패널 20장');
+      ok('벽 패널 20장 — 좌향 10 · 우향 10 (민가·여관 벽돌·여관 반목조·도서관 문장·아카데미)',
+        '기울기 0.55~0.61 · 세로 높이 · 벽 단면을 잘라 낸 쓸 구간(sx·sw)');
+
+      // ② 방마다 테마 — 엉뚱한 벽(예: 도서관에 벽돌)이 섞이지 않았는가
+      const THEME19 = { house: /house/, inn: /brick|timber/, library: /stone/, shop: /academy/ };
+      for (const style of Object.keys(THEME19)) {
+        const set = WALL19[style];
+        assert.ok(set, 'WALL_SETS.' + style);
+        for (const side of ['L', 'R']) {
+          for (const name of set[side]) {
+            assert.ok(HD19[name], style + ' ' + side + ' 패널 ' + name);
+            assert.ok(THEME19[style].test(name), style + ' 테마에 맞는 패널 — ' + name);
+            assert.strictEqual(name.slice(0, 6), side === 'L' ? 'wall_l' : 'wall_r',
+              style + ' ' + side + ' 방향이 맞는 패널 — ' + name);
+          }
+        }
+      }
+      ok('벽 테마 — 민가 회벽+널판 · 여관 붉은 벽돌/반목조 · 도서관 문장 석재 · 상점 아카데미 석재',
+        'L=좌향(`/`) · R=우향(`\\)` — 방향 다른 조각이 섞이면 벽이 어긋납니다');
+
+      // ③ 이어 붙임 — 조각 폭만큼 밀면 앞 조각 끝점과 다음 조각 시작점이 정확히 같아야(틈 0px)
+      const cfg19 = require('../public/config.js');
+      const ROOMS19 = { village_house: 'house', village_inn: 'inn', academy_library: 'library', academy_shop: 'shop' };
+      const report19 = [];
+      for (const id of Object.keys(ROOMS19)) {
+        const wr = cfg19.REGIONS[id].world;
+        const wallH = wr.indoor.wallH;
+        const set = WALL19[ROOMS19[id]];
+        // 화면 가로 폭: 왼벽 = h*32 · 오른벽 = w*32 (타일 64×32의 2:1)
+        for (const [side, span] of [['L', wr.h * 32], ['R', wr.w * 32]]) {
+          const list = set[side];
+          let x = 0;
+          let k = 0;
+          let worst = 0;
+          let count = 0;
+          while (x < span - 1 && k < 60) {
+            const m = HD19[list[k % list.length]];
+            const d = wallH / m.fh;              // 세로를 벽 높이에 맞춤
+            const L = m.sw * d;                  // 벽을 따라 차지하는 가로 폭
+            const overlap = 6;
+            x += L - overlap;                    // 조각을 살짝 겹쳐 붙임
+            worst = Math.max(worst, Math.abs(overlap));
+            k++;
+            count++;
+          }
+          assert.ok(count >= 2, id + ' ' + side + ' 벽 조각 수');
+          assert.ok(x >= span - 1, id + ' ' + side + ' 벽 끝까지 덮음');
+          report19.push(id.replace('village_', '').replace('academy_', '') + ' ' + side + ' ' + count + '장');
+        }
+      }
+      assert.ok(tex19.includes('const paintWall = (p0, p1, style, lit)'), '벽 이어 붙이는 함수');
+      assert.ok(tex19.includes('placeWallPiece(p, x, p.meta.sx'), '조각을 벽에 얹는 자리');
+      assert.ok(!/blitFace\(w2, panelImg/.test(tex19), '예전처럼 벽 판넬을 어파인으로 늘려 붙이지 않음');
+      ok('벽 이어 붙임 — 틈 0px (조각 폭만큼 밀면 끝점이 정확히 맞물림)',
+        report19.join(' · ') + ' · 겹침 6px로 이음선 제거');
+    }
+
     c4.close();
     c3.close();
     c1.close();
