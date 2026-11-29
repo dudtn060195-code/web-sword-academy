@@ -83,3 +83,38 @@
   파일·개발자 모드·홀 그림·콘솔 오류 확인
 * 캡처: `preview/hall-01~07`(성곽 도시) · `hall-10~16`(홀) · `hall-20~24`(걸어 들어가기) ·
   `ed-01~05`(개발자 모드·에디터) · `sdo-11~14`(실내 흰 구멍 정리 뒤)
+
+## 7. 본관 홀 고품질 타일셋 교체 (2026-11-29 저녁)
+
+영무 님이 보내주신 시트 4장(체크 대리석 · 금테 대리석 · 붉은 별 카펫 · 러너 · 메달리온 /
+파란 별 배너 2종 · 아치 쌍문·단문 · 붉은 카펫 계단 · 대리석 기둥)에서 에셋 24장을 잘라
+홀의 바닥·카펫·계단·문·깃발·기둥을 모두 그림으로 바꿨습니다.
+
+| 자리 | 그림 |
+| --- | --- |
+| 바닥 | `hall_floor_light`/`hall_floor_dark` 64×32 마름모 타일을 격자에 맞춰 바둑판으로 · 앞 가장자리 한 줄은 `hall_floor_gold`(금테) |
+| 1층 로비 | `hall_carpet_star`(붉은 별 카펫, 2:1) + `hall_medallion` 두 개 |
+| 2·3·4층 복도 | `hall_carpet_star_px`(픽셀 톤) + 계단 내려오는 자리에 `hall_medallion` |
+| 계단 | `hall_stairs_a`(3→4층) · `hall_stairs_b`(2→3층, 좌우 뒤집기) · `hall_stairs_c`(1→2층) — 계단 띠 상자에 맞춰 그리고, 그림이 없으면 예전 코드 그림 |
+| 문 | `hall_door_arch`(쌍문) · `hall_door_arch_tall` · `hall_door_small` — 벽 밑선에 발을 맞춤 |
+| 깃발 | `hall_banner_v_large`/`_v_small`/`_v_long`(세로) · `hall_banner_h`(가로 대형) — 벽 위쪽에 매답니다 |
+| 기둥 | `hall_column`(벽기둥, 7.4타일 간격) · `hall_column_short`(입구 문설주) |
+
+* 그림 파일: `public/assets/tileset-hd/indoor/hall/` · `hdset.js`에 `hall_*` 24개 등록.
+* 만드는 도구
+  * `python3 tools/hall_extract.py` — 시트 4장에서 24장을 잘라 냅니다. 바깥 흰 바탕은 물론
+    **난간 사이·기둥 사이의 닫힌 흰 구멍**까지 지우고, 흰 대리석·금빛 하이라이트는 남깁니다
+    (색이 바탕과 거의 같고 표준편차가 아주 작은 덩어리만 구멍으로 봅니다).
+  * `python3 tools/hall_floor_tiles.py` — 체크 대리석 판의 네모 칸을 2:1 마름모 타일로 되돌립니다.
+  * `python3 tools/hall_probe.py` — 홀 그림만 1:1로 구워 확인(그림별로 끄기: `HALL_OFF=hall_door_arch`).
+  * `python3 tools/hall_stair_check.py` — 계단·층 위에 캐릭터를 세워 발이 그림과 맞는지 봅니다
+    (`PLAYER=26,41 CAMERA=28,40 ZOOM=1.5`).
+* 함께 고친 것
+  * 촛대·책장의 선반 선이 `cx/32`(픽셀을 타일 좌표로)로 계산돼 벽 오른쪽 696px에 그려지던 버그 → `fillPx`
+  * 입구 아치가 `G.arc(x, y, rx, ry, ...)`(원호에 타원 반지름을 넘김)로 찌그러지던 것 → `G.ellipse`
+  * 바닥 타일이 벽 밑선을 덮어 톱니로 보이던 것 → 층 띠 안에서 잘라 그리기
+  * 샹들리에가 벽 장식(초상화·깃발)을 덮던 것 → 벽 장식보다 먼저 그리기
+  * 바닥을 비스듬히 덮던 빛줄기 → 카펫을 가려 걷어냄
+* 확인: `npm test` 203개(홀 타일셋 24장 — 모서리 투명·가운데 불투명·bake 연결) · `npm run test:e2e` 12·10·33
+* 캡처: `preview/hall-30-hall-bake-tiles.png`(구운 그림 1:1) · `hall-31-lobby-tiles`(1층 로비) ·
+  `hall-32-overview-tiles`(전체) · `hall-34-upper-tiles`(3층·2층)

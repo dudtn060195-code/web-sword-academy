@@ -4221,6 +4221,13 @@ function makeGatehouseTexture(scene) {
  * 층마다 뒤쪽 벽(아치 창·깃발·초상화·책장)과 앞쪽 난간이 있고, 왼쪽 계단이
  * 지그재그로 층을 잇습니다. 계단이 지나가는 자리는 벽을 비워 두어(왼쪽 12타일),
  * 계단이 벽 앞을 지나 층을 오르는 것이 보입니다.
+ *
+ * 2026-11-29 (2) — 영무 님이 보내준 고품질 타일셋 4장으로 교체:
+ *   바닥 = 체크 대리석 타일(밝은/어두운) · 금테 대리석 타일,
+ *   카펫 = 붉은 별 카펫, 계단 = 붉은 카펫 계단 그림, 문 = 아치 쌍문/단문,
+ *   깃발 = 파란 별 배너(세로·가로), 기둥 = 대리석 기둥.
+ * 그림은 tools/hall_extract.py · tools/hall_floor_tiles.py 가 시트에서 잘라 만듭니다.
+ * 그림을 못 읽는 환경(Node 테스트 등)에서는 예전 코드 그림으로 그립니다.
  */
 function bakeHallScene(scene, world) {
   const cfg = world.cfg.hall;
@@ -4246,7 +4253,7 @@ function bakeHallScene(scene, world) {
   const C = {
     void: '#0d0a07',
     marbleA: '#e6dec9', marbleB: '#6f685f', marbleLine: 'rgba(110,102,88,0.22)',
-    wall: '#d6cdb4', wallL: '#e6ddc6', wallD: '#bdb39a', joint: 'rgba(158,148,128,0.55)',
+    wall: '#d6cdb4', wallL: '#e6ddc6', wallD: '#bdb39a', joint: 'rgba(150,140,120,0.30)',
     cornice: '#ece3cc', base: '#a39a84',
     wood: '#6b4a2e', woodL: '#8a6440', woodD: '#4a3220',
     gold: '#d8b25e', goldL: '#f2dba4',
@@ -4255,6 +4262,40 @@ function bakeHallScene(scene, world) {
     stone: '#d3cdbc', stoneD: '#a9a292', stoneS: '#8e8878',
     step: '#cfc6ae', stepD: '#b3aa93'
   };
+
+  /* ── 고품질 타일셋 그림 — 없으면 null (그때는 예전 그림) ── */
+  const OFF = (typeof window !== 'undefined' && window.__HALL_OFF) || [];
+  const pic = (name) => {
+    if (OFF.indexOf(name) >= 0) return null;
+    try {
+      const k = (typeof hdKey === 'function') ? hdKey(scene, name) : null;
+      return k ? scene.textures.get(k).getSourceImage() : null;
+    } catch (_) {
+      return null;
+    }
+  };
+  const A = {
+    floorL: pic('hall_floor_light'),
+    floorD: pic('hall_floor_dark'),
+    floorG: pic('hall_floor_gold'),
+    carpet: pic('hall_carpet_star'),
+    carpetPx: pic('hall_carpet_star_px'),
+    medallion: pic('hall_medallion'),
+    door: pic('hall_door_arch'),
+    doorTall: pic('hall_door_arch_tall'),
+    doorSmall: pic('hall_door_small'),
+    banV: pic('hall_banner_v_large'),
+    banS: pic('hall_banner_v_small'),
+    banLong: pic('hall_banner_v_long'),
+    banH: pic('hall_banner_h'),
+    stairsA: pic('hall_stairs_a'),
+    stairsB: pic('hall_stairs_b'),
+    stairsC: pic('hall_stairs_c'),
+    stairsD: pic('hall_stairs_d'),
+    col: pic('hall_column'),
+    colS: pic('hall_column_short')
+  };
+  const HASFLOOR = !!(A.floorL && A.floorD);
 
   const draw = (ctx) => {
     const G = ctx;
@@ -4266,6 +4307,12 @@ function bakeHallScene(scene, world) {
       if (!col || d1 <= d0 || y1 <= y0) return;
       G.fillStyle = col;
       G.fillRect(X(d0), y0, (d1 - d0) * 32, y1 - y0);
+    };
+    /** 픽셀 x 범위로 채웁니다 (cx·px 좌표를 그대로 쓰는 장식용) */
+    const fillPx = (x0, x1, y0, y1, col) => {
+      if (!col || x1 <= x0 || y1 <= y0) return;
+      G.fillStyle = col;
+      G.fillRect(x0, y0, x1 - x0, y1 - y0);
     };
     const path = (pts, col) => {
       if (!col) return;
@@ -4286,6 +4333,29 @@ function bakeHallScene(scene, world) {
     /** 바닥에 놓는 2:1 마름모(타일 한 칸) — d0,s0 에서 시작 */
     const tileDiamond = (d, s, e, col) => {
       path([[X(d), Y(s, e)], [X(d + 1), Y(s, e) - 16], [X(d + 2), Y(s, e)], [X(d + 1), Y(s, e) + 16]], col);
+    };
+    /** 그림 한 장을 네모 칸에 맞춰 그립니다 (비율은 칸에 맞춰 늘임) */
+    const blit = (im, x, y, w, h, flip) => {
+      if (!im || w <= 0 || h <= 0) return false;
+      G.save();
+      G.imageSmoothingEnabled = true;
+      if (G.imageSmoothingQuality !== undefined) G.imageSmoothingQuality = 'high';
+      if (flip) {
+        G.translate(x + w, y);
+        G.scale(-1, 1);
+        G.drawImage(im, 0, 0, w, h);
+      } else {
+        G.drawImage(im, x, y, w, h);
+      }
+      G.restore();
+      return true;
+    };
+    /** 그림을 폭 w로, 발밑(baseY) 가운데에 세웁니다 */
+    const blitBase = (im, cx, baseY, w, flip, maxH) => {
+      if (!im || !w) return false;
+      let h = w * im.height / im.width;
+      if (maxH && h > maxH) { h = maxH; w = h * im.width / im.height; }
+      return blit(im, cx - w / 2, baseY - h, w, h, flip);
     };
 
     /* ── 벽 한 장 ── */
@@ -4314,13 +4384,16 @@ function bakeHallScene(scene, world) {
       fill(d0, half, yt - 5, yt, 'rgba(0,0,0,0.16)');
       fill(d0, half, yb - 18, yb, C.base);
       fill(d0, half, yb - 18, yb - 14, 'rgba(255,255,255,0.22)');
-      // 기둥
-      for (let d = d0 + 2; d <= half - 2; d += 7) {
-        fill(d - 0.55, d + 0.55, yt, yb, C.wallD);
-        fill(d - 0.55, d - 0.2, yt, yb, C.wallL);
-        fill(d - 1.15, d + 1.15, yt, yt + 12, C.cornice);
-        fill(d - 1.15, d + 1.15, yt + 12, yt + 15, 'rgba(0,0,0,0.12)');
-        fill(d - 1.15, d + 1.15, yb - 24, yb - 16, C.cornice);
+      fill(d0, half, yb - 22, yb - 18, C.gold);
+      // 그림 기둥이 없을 때만 예전 기둥
+      if (!A.col) {
+        for (let d = d0 + 2; d <= half - 2; d += 7) {
+          fill(d - 0.55, d + 0.55, yt, yb, C.wallD);
+          fill(d - 0.55, d - 0.2, yt, yb, C.wallL);
+          fill(d - 1.15, d + 1.15, yt, yt + 12, C.cornice);
+          fill(d - 1.15, d + 1.15, yt + 12, yt + 15, 'rgba(0,0,0,0.12)');
+          fill(d - 1.15, d + 1.15, yb - 24, yb - 16, C.cornice);
+        }
       }
       // 벽 끝(왼쪽) 기둥 — 계단 자리와 경계
       fill(d0 - 0.2, d0 + 0.4, yt, yb, C.wallL);
@@ -4334,9 +4407,53 @@ function bakeHallScene(scene, world) {
       return { yt, yb };
     };
 
-    /* ── 바닥 — 바둑판 대리석 ── */
-    const floorBand = (s0, s1, e, style) => {
-      fill(-half, half, Y(s0, e), Y(s1, e), C.marbleA);
+    /* ── 대리석 기둥(그림) — 벽기둥 ── */
+    const artColumns = (yb, k) => {
+      if (!A.col) return;
+      const h = WH - 6;
+      for (let d = WALL_D0 + 2.2; d <= half - 1.5; d += 7.4) {
+        blitBase(A.col, X(d), yb + 2, 56, false, h);
+      }
+    };
+
+    /* ── 바닥 — 체크 대리석(그림) ── */
+    const floorBand = (s0, s1, e, k) => {
+      const y0 = Y(s0, e);
+      const y1 = Y(s1, e);
+      if (HASFLOOR) {
+        // 바탕 — 어두운 대리석 (칸 사이 틈이 비치지 않게)
+        fill(-half - 2, half + 2, y0 - 20, y1 + 20, '#8f887b');
+        // 벽 하단 선을 덮지 않도록 이 층 띠 안에서만 그립니다
+        G.save();
+        G.beginPath();
+        G.rect(X(-half) - 80, y0, half * 2 * 32 + 160, y1 - y0);
+        G.clip();
+        for (let s = s0; s <= s1; s++) {
+          for (let d = -half; d <= half; d++) {
+            if (((d + s) & 1) !== 0) continue;
+            const light = ((((d + s) / 2) & 1) === 0);
+            const im = light ? A.floorL : A.floorD;
+            blit(im, X(d) - 33, Y(s, e) - 17, 66, 34);
+          }
+        }
+        // 금테 대리석 — 앞 가장자리 한 줄
+        if (A.floorG) {
+          for (let d = -half - 2; d <= half + 2; d++) {
+            if (((d + (s1 - 1)) & 1) !== 0) continue;
+            blit(A.floorG, X(d) - 33, Y(s1 - 1, e) - 17, 66, 34);
+          }
+        }
+        G.restore();
+        // 옅은 결 · 벽 그늘 · 앞 가장자리
+        const g2 = G.createLinearGradient(0, y0, 0, y0 + 54);
+        g2.addColorStop(0, 'rgba(24,16,8,0.42)');
+        g2.addColorStop(1, 'rgba(24,16,8,0)');
+        G.fillStyle = g2;
+        G.fillRect(X(-half), y0, half * 2 * 32, 54);
+        fill(-half, half, y1 - 3, y1 + 3, 'rgba(40,30,20,0.30)');
+        return;
+      }
+      fill(-half, half, y0, y1, C.marbleA);
       for (let x = 0; x < world.W; x++) {
         for (let y = 0; y < world.H; y++) {
           const s = x + y;
@@ -4380,6 +4497,17 @@ function bakeHallScene(scene, world) {
       }
     };
 
+    /* ── 붉은 카펫(그림) — 2:1 마름모 한 장을 바닥 칸에 맞춰 놓습니다 ── */
+    const carpetArt = (im, d0, d1, s0, s1, e) => {
+      if (!im) return false;
+      return blit(im, X(d0), Y(s0, e), (d1 - d0) * 32, (s1 - s0) * 16);
+    };
+    /* ── 바닥 메달리온(그림) ── */
+    const medallionArt = (im, cx, cy, w) => {
+      if (!im) return false;
+      return blit(im, cx - w / 2, cy - w / 4, w, w / 2);
+    };
+
     /* ── 난간 ── */
     const railing = (s, e, gapD) => {
       const y = Y(s, e);
@@ -4410,23 +4538,14 @@ function bakeHallScene(scene, world) {
       seg(gapD + 1.7, half);
     };
 
-    /* ── 계단 한 층 — 왼쪽에서 지그재그로 ── */
-    const stairFlight = (st) => {
+    /* ── 계단 — 예전 코드 그림 ── */
+    const stairFlightCode = (st) => {
       const s0 = st.s0;
       const s1 = st.s1;
       const eLow = ((st.lowK || 1) - 1) * E;
       const eHigh = ((st.highK || 2) - 1) * E;
       const dLo = st.lowD;
       const dHi = st.highD;
-      // 계단이 지나가는 왼쪽 틈 — 어두운 벽면(계단실)
-      const yA = Y(s0, Math.max(eLow, eHigh));
-      const yB = Y(s1, Math.min(eLow, eHigh));
-      fill(-half, WALL_D0 + 0.5, yA - 6, yB + 6, '#2a2118');
-      for (let d = -half + 1; d < WALL_D0; d += 4) {
-        fill(d, d + 0.5, yA - 6, yB + 6, 'rgba(120,104,80,0.16)');
-      }
-      fill(WALL_D0, WALL_D0 + 0.6, yA - 6, yB + 6, '#5a4a34');
-      // 계단 — 아래(낮은 쪽)부터 16단
       const N = 16;
       const spans = [];
       for (let i = 0; i < N; i++) {
@@ -4439,24 +4558,15 @@ function bakeHallScene(scene, world) {
           e1: eLow + (eHigh - eLow) * t1
         });
       }
-      // 뒤(높은) 단부터 — 앞 단이 아래를 덮습니다
       for (let i = N - 1; i >= 0; i--) {
         const sp = spans[i];
         const dA = Math.min(sp.dA, sp.dB);
         const dB = Math.max(sp.dA, sp.dB);
-        const yT = Y(s0 + 0.45, sp.e1);          // 디딤판 뒤(안쪽) 끝
-        const yF = Y(s1 - 0.45, sp.e1);          // 디딤판 앞(바깥) 끝
-        // 단 앞면 — 앞쪽에서 보이는 수직면
-        path([
-          [X(dA), yF], [X(dB), yF], [X(dB), yF + 26], [X(dA), yF + 26]
-        ], i % 2 ? '#b9b09a' : '#c6bda6');
-        // 디딤판
-        path([
-          [X(dA), yT], [X(dB), yT], [X(dB), yF], [X(dA), yF]
-        ], i % 2 ? '#e2dac6' : '#d5cdb8');
-        // 단 끝 그림자
+        const yT = Y(s0 + 0.45, sp.e1);
+        const yF = Y(s1 - 0.45, sp.e1);
+        path([[X(dA), yF], [X(dB), yF], [X(dB), yF + 26], [X(dA), yF + 26]], i % 2 ? '#b9b09a' : '#c6bda6');
+        path([[X(dA), yT], [X(dB), yT], [X(dB), yF], [X(dA), yF]], i % 2 ? '#e2dac6' : '#d5cdb8');
         fill(dA, dA + 0.12, yT, yF, 'rgba(60,50,36,0.35)');
-        // 붉은 카펫 러너 — 가운데 4타일 폭
         const mid = (dLo + dHi) / 2;
         const c0 = Math.max(dA, mid - 2.0);
         const c1 = Math.min(dB, mid + 2.0);
@@ -4466,7 +4576,6 @@ function bakeHallScene(scene, world) {
           fill(c1 - 0.1, c1, yT, yF, 'rgba(240,215,154,0.55)');
         }
       }
-      // 계단 바깥 난간 — 위에서 아래로 기우는 손잡이
       const x0 = X(Math.min(dLo, dHi)) + 6;
       const x1 = X(Math.max(dLo, dHi)) - 6;
       const yTop = Y(s1 - 0.45, eHigh) - 46;
@@ -4491,8 +4600,53 @@ function bakeHallScene(scene, world) {
       }
     };
 
+    /* ── 계단 한 층 — 왼쪽에서 지그재그로 (그림) ── */
+    const stairFlight = (st, idx) => {
+      const s0 = st.s0;
+      const s1 = st.s1;
+      const eLow = ((st.lowK || 1) - 1) * E;
+      const eHigh = ((st.highK || 2) - 1) * E;
+      const upLeft = st.highD < st.lowD;
+      // 계단이 지나가는 왼쪽 틈 — 어두운 벽면(계단실)
+      const yA = Y(s0, Math.max(eLow, eHigh));
+      const yB = Y(s1, Math.min(eLow, eHigh));
+      fill(-half, WALL_D0 + 0.5, yA - 6, yB + 6, '#2a2118');
+      for (let d = -half + 1; d < WALL_D0; d += 4) {
+        fill(d, d + 0.5, yA - 6, yB + 6, 'rgba(120,104,80,0.16)');
+      }
+      {
+        const gs = G.createLinearGradient(X(WALL_D0) - 46, 0, X(WALL_D0) + 14, 0);
+        gs.addColorStop(0, 'rgba(42,33,24,0)');
+        gs.addColorStop(0.72, 'rgba(42,33,24,0.85)');
+        gs.addColorStop(1, 'rgba(42,33,24,1)');
+        G.fillStyle = gs;
+        G.fillRect(X(WALL_D0) - 46, yA - 6, 60, (yB + 6) - (yA - 6));
+      }
+      fill(WALL_D0, WALL_D0 + 0.6, yA - 6, yB + 6, 'rgba(90,74,52,0.55)');
+      const im = [A.stairsA, A.stairsB, A.stairsC, A.stairsD][idx % 4];
+      if (!im) { stairFlightCode(st); return; }
+      const dLo = Math.min(st.lowD, st.highD);
+      const dHi = Math.max(st.lowD, st.highD);
+      const x0 = X(dLo) - 6;
+      const x1 = X(dHi) + 6;
+      const yTop = Y(s0, eHigh) - 62;
+      const yBot = Y(s1, eLow) + 6;
+      // 그림 안의 계단실 벽면 비율만큼 위아래를 남겨 두고, 계단이 두 층 사이를 잇게 맞춥니다
+      blit(im, x0, yTop, x1 - x0, yBot - yTop, !upLeft);
+      // 발밑 접지 그늘
+      const sh = G.createLinearGradient(0, yBot - 12, 0, yBot + 6);
+      sh.addColorStop(0, 'rgba(0,0,0,0)');
+      sh.addColorStop(1, 'rgba(0,0,0,0.35)');
+      G.fillStyle = sh;
+      G.fillRect(x0, yBot - 12, x1 - x0, 18);
+    };
+
     /* ── 벽 장식 ── */
     const archDoor = (cx, baseY, w, h) => {
+      if (A.door || A.doorTall) {
+        const im = h > 116 ? (A.doorTall || A.door) : (A.door || A.doorTall);
+        if (blitBase(im, cx, baseY + 10, w * 2.1, false, h + 26)) return;
+      }
       G.fillStyle = C.cornice;
       G.beginPath();
       G.moveTo(cx - w / 2 - 11, baseY);
@@ -4517,7 +4671,6 @@ function bakeHallScene(scene, world) {
       G.lineTo(cx + w / 2, baseY);
       G.closePath();
       G.fill();
-      // 판자
       for (let i = 1; i < 4; i++) {
         const xx = cx - w / 2 + (i * w) / 4;
         G.fillStyle = 'rgba(44,28,16,0.45)';
@@ -4527,8 +4680,13 @@ function bakeHallScene(scene, world) {
       G.fillRect(cx - w / 2, baseY - h + 6, w * 0.35, h - 10);
       oval(cx + w * 0.28, baseY - h * 0.42, 4, 4, C.gold);
       oval(cx + w * 0.28, baseY - h * 0.42 - 6, 3, 4, C.goldL);
-      // 문 위 장식
-      fill(cx / 32 - (w / 2 + 11) / 32, cx / 32 + (w / 2 + 11) / 32, baseY - h - 20, baseY - h - 14, C.gold);
+      fillPx(cx - (w / 2 + 11), cx + (w / 2 + 11), baseY - h - 20, baseY - h - 14, C.gold);
+    };
+
+    /* 작은 외짝 문(그림) */
+    const smallDoor = (cx, baseY, h) => {
+      if (A.doorSmall && blitBase(A.doorSmall, cx, baseY + 6, h * 0.58, false, h + 10)) return;
+      archDoor(cx, baseY, 42, h);
     };
 
     const archWindow = (cx, baseY, w, h) => {
@@ -4563,8 +4721,11 @@ function bakeHallScene(scene, world) {
       oval(cx, baseY - h / 2, w * 1.1, h * 0.75, 'rgba(190,225,250,0.10)');
     };
 
-    const banner = (cx, topY, w, h) => {
-      fill(cx / 32 - 0.07, cx / 32 + 0.07, topY - 10, topY + 4, C.wood);
+    /* 세로 깃발(그림) — 벽 위쪽에 매답니다 */
+    const banner = (cx, topY, w, h, kind) => {
+      const im = kind === 'small' ? (A.banS || A.banV) : kind === 'long' ? (A.banLong || A.banV) : (A.banV || A.banLong);
+      if (im && blitBase(im, cx, topY + h + 14, w * 2.6, false, h + 18)) return;
+      fillPx(cx - 2.2, cx + 2.2, topY - 10, topY + 4, C.wood);
       oval(cx, topY - 12, 6, 5, C.gold);
       G.fillStyle = C.blue;
       G.beginPath();
@@ -4597,15 +4758,43 @@ function bakeHallScene(scene, world) {
       oval(cx, sy, w * 0.16, w * 0.16, C.blue);
     };
 
+    /* 가로 대형 깃발(그림) */
+    const bannerWide = (cx, topY, w) => {
+      if (A.banH && blitBase(A.banH, cx, topY + w * 0.66, w, false, w * 0.72)) return false;
+      // 그림이 없으면 세로 깃발로 대신
+      banner(cx, topY, w * 0.3, w * 0.5);
+      return true;
+    };
+
     const sconce = (cx, y) => {
-      fill(cx / 32 - 0.12, cx / 32 + 0.12, y - 8, y + 12, C.stoneS);
-      fill(cx / 32 - 0.45, cx / 32 + 0.45, y - 6, y + 1, C.gold);
+      fillPx(cx - 4, cx + 4, y - 8, y + 12, C.stoneS);
+      fillPx(cx - 14, cx + 14, y - 6, y + 1, C.gold);
       for (const off of [-15, 15]) {
-        fill((cx + off) / 32 - 0.05, (cx + off) / 32 + 0.05, y - 6, y - 24, C.cornice);
+        fillPx(cx + off - 1.6, cx + off + 1.6, y - 6, y - 24, C.cornice);
         oval(cx + off, y - 30, 6, 9, 'rgba(255,214,140,0.95)');
         oval(cx + off, y - 35, 3, 5, '#fff6d6');
         oval(cx + off, y - 30, 14, 14, 'rgba(255,200,110,0.16)');
       }
+    };
+
+    /* 샹들리에 — 층 사이 빈 터에 매달린 금빛 촛대 */
+    const chandelier = (cx, cy) => {
+      G.strokeStyle = 'rgba(56,44,28,0.85)';
+      G.lineWidth = 2;
+      G.beginPath();
+      G.moveTo(cx, cy - 120);
+      G.lineTo(cx, cy);
+      G.stroke();
+      oval(cx, cy, 38, 16, C.gold);
+      oval(cx, cy, 28, 11, 'rgba(255,222,152,0.85)');
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const px2 = cx + Math.cos(a) * 32;
+        const py2 = cy + Math.sin(a) * 14;
+        oval(px2, py2 - 9, 4, 8, '#fff2c4');
+        oval(px2, py2 - 14, 3, 4, 'rgba(255,220,150,0.95)');
+      }
+      oval(cx, cy, 90, 40, 'rgba(255,206,120,0.10)');
     };
 
     const portrait = (cx, y, w, h) => {
@@ -4644,7 +4833,7 @@ function bakeHallScene(scene, world) {
       for (let r = 0; r < rows; r++) {
         const y0 = baseY - h + 6 + (r * (h - 10)) / rows;
         const shelfH = (h - 10) / rows;
-        fill(cx / 32 - w / 64 + 0.05, cx / 32 + w / 64 - 0.05, y0 + shelfH - 4, y0 + shelfH - 1, C.woodL);
+        fillPx(cx - w / 2 + 2, cx + w / 2 - 2, y0 + shelfH - 4, y0 + shelfH - 1, C.woodL);
         let x = cx - w / 2 + 5;
         let k = 0;
         while (x < cx + w / 2 - 6 && k < 30) {
@@ -4671,7 +4860,7 @@ function bakeHallScene(scene, world) {
         G.fillRect(cx - w / 2 + 7 + (i % 3) * (w / 3.1), y - h + 8 + Math.floor(i / 3) * (h / 2.4), w / 4.6, h / 3.2);
       }
       G.fillStyle = 'rgba(120,90,50,0.5)';
-      G.fillRect(cx - w / 2 + 2, y - h + 2, w - 4, 1)
+      G.fillRect(cx - w / 2 + 2, y - h + 2, w - 4, 1);
     };
 
     const smallStatue = (cx, baseY, k) => {
@@ -4681,20 +4870,17 @@ function bakeHallScene(scene, world) {
       G.fillRect(cx - 14 * s2, baseY - 12 * s2, 28 * s2, 12 * s2);
       G.fillStyle = C.stone;
       G.fillRect(cx - 14 * s2, baseY - 14 * s2, 28 * s2, 4 * s2);
-      // 몸
       G.fillStyle = C.stone;
       G.fillRect(cx - 9 * s2, baseY - 46 * s2, 18 * s2, 32 * s2);
       G.fillStyle = 'rgba(255,255,255,0.25)';
       G.fillRect(cx - 9 * s2, baseY - 46 * s2, 6 * s2, 32 * s2);
       G.fillStyle = C.stoneD;
       G.fillRect(cx + 2 * s2, baseY - 46 * s2, 7 * s2, 32 * s2);
-      // 어깨·머리
       G.fillStyle = C.stone;
       G.fillRect(cx - 13 * s2, baseY - 50 * s2, 26 * s2, 7 * s2);
       G.beginPath();
       G.ellipse(cx, baseY - 56 * s2, 7 * s2, 8 * s2, 0, 0, Math.PI * 2);
       G.fill();
-      // 검
       G.fillStyle = '#e8e4d6';
       G.fillRect(cx - 1.5, baseY - 58 * s2, 3 * s2, 46 * s2);
     };
@@ -4706,43 +4892,51 @@ function bakeHallScene(scene, world) {
       // ① 이 층 뒤쪽 벽
       wallBand(f.s0, e, f.k);
       const yBase = Y(f.s0, e);
+      // ①-b 이 층 천장에 매단 샹들리에 (벽 장식보다 뒤에 그려 깃발을 가리지 않게)
+      for (const [cd, cs, ce] of [[0, 59, 136], [0, 43, 272], [0, 27, 408]]) {
+        if (cs >= f.s0 && cs < f.s1) chandelier(X(cd), Y(cs, ce) - 150);
+      }
       // ② 벽 장식
+      artColumns(yBase - 20, f.k);
+      /* 순서: 촛대 → 문·책장·석상 → 깃발 (깃발이 벽 장식 위에 걸리도록) */
       if (f.k === 4) {
-        for (let k = 0; k < 5; k++) archWindow(X(-10 + k * 7.5), yBase - 20, 76, 150);
-        banner(X(WALL_D0 + 2.5), yBase - WH + 6, 86, 116);
-        banner(X(-5), yBase - WH + 10, 92, 120);
-        banner(X(4.5), yBase - WH + 10, 92, 120);
-        banner(X(half - 2.5), yBase - WH + 6, 86, 116);
         for (let d = WALL_D0 + 1; d <= half - 1; d += 5) sconce(X(d), yBase - 86);
+        for (let k = 0; k < 5; k++) archWindow(X(-10 + k * 7.5), yBase - 20, 76, 150);
+        banner(X(WALL_D0 + 2.5), yBase - WH + 6, 30, 96, 'large');
+        banner(X(-5), yBase - WH + 10, 32, 100, 'large');
+        banner(X(4.5), yBase - WH + 10, 32, 100, 'large');
+        banner(X(half - 2.5), yBase - WH + 6, 30, 96, 'large');
         fill(WALL_D0, half, yBase - 26, yBase - 20, C.gold);
       } else if (f.k === 3) {
+        for (let d = -7; d <= 14; d += 5.5) sconce(X(d), yBase - 88);
         portrait(X(1.5), yBase - 44, 112, 132);
         smallStatue(X(-3.6), yBase - 20, 1.15);
         smallStatue(X(6.6), yBase - 20, 1.15);
         bookcase(X(-9.5), yBase - 18, 112, 146);
         bookcase(X(12.5), yBase - 18, 112, 146);
-        board(X(-15.5), yBase - 96, 92, 62);
         archDoor(X(-19), yBase - 18, 54, 112);
         archDoor(X(17.5), yBase - 18, 54, 112);
-        for (let d = -7; d <= 14; d += 5.5) sconce(X(d), yBase - 88);
+        banner(X(-15.5), yBase - WH + 14, 26, 84, 'long');
       } else if (f.k === 2) {
+        for (let d = -9; d <= 16; d += 4.5) sconce(X(d), yBase - 90);
         archDoor(X(-6.5), yBase - 18, 58, 120);
         archDoor(X(7.5), yBase - 18, 58, 120);
         bookcase(X(-11.5), yBase - 18, 106, 136);
         bookcase(X(13.5), yBase - 18, 106, 136);
-        board(X(0.5), yBase - 96, 84, 56);
-        banner(X(WALL_D0 + 2), yBase - WH + 8, 58, 92);
-        banner(X(half - 2), yBase - WH + 8, 58, 92);
-        for (let d = -9; d <= 16; d += 4.5) sconce(X(d), yBase - 90);
+        bannerWide(X(0.5), yBase - 150, 210);
+        banner(X(WALL_D0 + 2), yBase - WH + 8, 22, 74, 'small');
+        banner(X(half - 2), yBase - WH + 8, 22, 74, 'small');
       } else {
+        for (let d = -13; d <= 17; d += 5) sconce(X(d), yBase - 80);
         archDoor(X(-10), yBase - 18, 64, 128);
         archDoor(X(8), yBase - 18, 64, 128);
         bookcase(X(-14.5), yBase - 18, 116, 146);
         bookcase(X(13.5), yBase - 18, 116, 146);
         smallStatue(X(-18.5), yBase - 20, 1.1);
         smallStatue(X(18.5), yBase - 20, 1.1);
-        for (const d of [-4, 2.5, WALL_D0 + 3, half - 3]) banner(X(d), yBase - WH + 12, 72, 100);
-        for (let d = -13; d <= 17; d += 5) sconce(X(d), yBase - 80);
+        bannerWide(X(-1), yBase - 152, 200);
+        banner(X(WALL_D0 + 3), yBase - WH + 10, 22, 70, 'small');
+        banner(X(half - 3), yBase - WH + 10, 22, 70, 'small');
         fill(WALL_D0, half, yBase - 24, yBase - 19, C.gold);
       }
       // ③ 이 층 바닥
@@ -4751,31 +4945,44 @@ function bakeHallScene(scene, world) {
       if (f.rail != null && f.rail > 0) railing(f.rail + 1, e, f.open && f.open.length ? f.open[0] : null);
       // ⑤ 바닥 무늬
       if (f.k === 1) {
-        carpet(-9, 9, 72.5, 81.5, e, C.redD, C.red, true);
-        const cx = X(0);
-        const cy = Y(77, e) - 14;
-        G.strokeStyle = C.goldL;
-        G.lineWidth = 3;
-        for (let k = 0; k < 16; k++) {
-          const a = (k / 16) * Math.PI * 2;
-          const r = k % 2 ? 60 : 150;
-          G.beginPath();
-          G.moveTo(cx, cy);
-          G.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.42);
-          G.stroke();
+        const sMid = (72 + 85) / 2;
+        if (!carpetArt(A.carpet || A.carpetPx, -7.5, 7.5, 69, 84, e)) {
+          carpet(-9, 9, 72.5, 81.5, e, C.redD, C.red, true);
+          const cx = X(0);
+          const cy = Y(77, e) - 14;
+          G.strokeStyle = C.goldL;
+          G.lineWidth = 3;
+          for (let k = 0; k < 16; k++) {
+            const a = (k / 16) * Math.PI * 2;
+            const r = k % 2 ? 60 : 150;
+            G.beginPath();
+            G.moveTo(cx, cy);
+            G.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.42);
+            G.stroke();
+          }
+          oval(cx, cy, 56, 24, 'rgba(232,194,103,0.55)');
+          oval(cx, cy, 30, 13, C.redD);
+          oval(cx, cy, 14, 6, C.goldL);
+          carpet(-3.2, 3.2, 81.5, 84.6, e, C.redD, C.redL, true);
         }
-        oval(cx, cy, 56, 24, 'rgba(232,194,103,0.55)');
-        oval(cx, cy, 30, 13, C.redD);
-        oval(cx, cy, 14, 6, C.goldL);
-        carpet(-3.2, 3.2, 81.5, 84.6, e, C.redD, C.redL, true);
+        // 입구 앞 메달리온 두 개
+        medallionArt(A.medallion, X(-10.5), Y(81, e) - 8, 96);
+        medallionArt(A.medallion, X(10.5), Y(81, e) - 8, 96);
       } else {
-        carpet(-2.7, 2.7, f.s0 + 1, f.s1 - 1, e, C.redD, C.red, true);
-        const cy2 = Y((f.s0 + f.s1) / 2, e) - 20;
-        oval(X(0), cy2, 16, 8, 'rgba(232,194,103,0.75)');
+        if (!carpetArt(A.carpetPx || A.carpet, -5, 5, f.s0 + 1, f.s0 + 11, e)) {
+          carpet(-2.7, 2.7, f.s0 + 1, f.s1 - 1, e, C.redD, C.red, true);
+          const cy2 = Y((f.s0 + f.s1) / 2, e) - 20;
+          oval(X(0), cy2, 16, 8, 'rgba(232,194,103,0.75)');
+        }
+        // 계단 내려오는 자리 메달리온
+        medallionArt(A.medallion, X(f.open && f.open.length ? f.open[0] + 3 : -9), Y(f.rail != null ? f.rail - 2 : f.s1 - 2, e) - 8, 84);
       }
       // ⑥ 이 층으로 올라오는 계단 (아래층과 이 층 사이)
       const st = stairs.find((x) => x.s1 === f.s0);
-      if (st) stairFlight(st);
+      if (st) {
+        const idx = stairs.indexOf(st);
+        stairFlight(st, idx);
+      }
     }
 
     /* 입구 — 1층 앞 가장자리. 가운데는 열린 아치 */
@@ -4793,14 +5000,14 @@ function bakeHallScene(scene, world) {
       G.beginPath();
       G.moveTo(X(-5.6), y + 8);
       G.lineTo(X(-5.6), cy);
-      G.arc(X(0), cy, rx, ry, Math.PI, 0);
+      G.ellipse(X(0), cy, rx, ry, 0, Math.PI, 0);
       G.lineTo(X(5.6), y + 8);
       G.closePath();
       G.fill();
       // 아치 테두리 (반원 고리)
       G.beginPath();
-      G.arc(X(0), cy, rx + 16, ry + 8, Math.PI, 0);
-      G.arc(X(0), cy, rx, ry, 0, Math.PI, true);
+      G.ellipse(X(0), cy, rx + 16, ry + 8, 0, Math.PI, 0);
+      G.ellipse(X(0), cy, rx, ry, 0, 0, Math.PI, true);
       G.closePath();
       G.fillStyle = C.cornice;
       G.fill();
@@ -4811,8 +5018,12 @@ function bakeHallScene(scene, world) {
       fill(5.6, half, y - 40, y - 35, C.cornice);
       fill(-half, -5.6, y + 2, y + 10, C.base);
       fill(5.6, half, y + 2, y + 10, C.base);
-      // 문설주
+      // 문설주 — 그림 기둥으로
       for (const d of [-5.6, 5.6]) {
+        if (A.colS || A.col) {
+          blitBase(A.colS || A.col, X(d), y + 12, 46, false, 150);
+          continue;
+        }
         fill(d - 0.6, d + 0.6, y - 130, y + 10, C.cornice);
         fill(d - 0.6, d - 0.25, y - 130, y + 10, 'rgba(255,255,255,0.40)');
         fill(d + 0.3, d + 0.6, y - 130, y + 10, 'rgba(90,78,56,0.30)');
@@ -4822,41 +5033,15 @@ function bakeHallScene(scene, world) {
       // 문턱
       fill(-5.6, 5.6, y - 2, y + 12, '#c9c2ae');
       fill(-5.6, 5.6, y - 2, y + 1, '#eae3cf');
-      // 들어오는 빛줄기
-      const beam = G.createLinearGradient(0, y + 6, 0, y - 300);
-      beam.addColorStop(0, 'rgba(255,238,190,0.16)');
-      beam.addColorStop(1, 'rgba(255,238,190,0)');
-      G.fillStyle = beam;
+      // (2026-11-29 — 바닥 위로 비스듬히 덮이던 빛줄기는 걷어냈습니다: 카펫을 가렸습니다)
+      // 입구 아치 테두리 — 금빛 테두리 한 줄
+      G.strokeStyle = C.gold;
+      G.lineWidth = 3;
       G.beginPath();
-      G.moveTo(X(-5), y + 6);
-      G.lineTo(X(-9), y - 300);
-      G.lineTo(X(9), y - 300);
-      G.lineTo(X(5), y + 6);
-      G.closePath();
-      G.fill();
+      G.ellipse(X(0), cy, rx + 13, ry + 6, 0, Math.PI, Math.PI * 2);
+      G.stroke();
     }
 
-    /* 샹들리에 — 층 사이 빈 터에 매달린 금빛 촛대 */
-    for (const [d, s, e] of [[0, 59, 136], [0, 43, 272], [0, 27, 408]]) {
-      const cx = X(d);
-      const cy = Y(s, e) - 150;
-      G.strokeStyle = 'rgba(56,44,28,0.85)';
-      G.lineWidth = 2;
-      G.beginPath();
-      G.moveTo(cx, cy - 120);
-      G.lineTo(cx, cy);
-      G.stroke();
-      oval(cx, cy, 38, 16, C.gold);
-      oval(cx, cy, 28, 11, 'rgba(255,222,152,0.85)');
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        const px2 = cx + Math.cos(a) * 32;
-        const py2 = cy + Math.sin(a) * 14;
-        oval(px2, py2 - 9, 4, 8, '#fff2c4');
-        oval(px2, py2 - 14, 3, 4, 'rgba(255,220,150,0.95)');
-      }
-      oval(cx, cy, 90, 40, 'rgba(255,206,120,0.10)');
-    }
 
     /* 맨 위 — 천장 그늘 */
     const gTop = G.createLinearGradient(0, 0, 0, Y(minS, 3 * E) - WH + 44);

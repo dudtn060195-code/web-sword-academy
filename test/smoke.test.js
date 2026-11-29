@@ -4177,6 +4177,104 @@ async function newCharacter(acc, name, gender) {
       }
     }
 
+
+    /* ============================================================
+     * 21. 2026-11-29 — 본관 홀을 영무 님 고품질 타일셋 4장으로 교체
+     *   시트: 체크 대리석 바닥 · 금테 대리석 · 붉은 별 카펫 · 러너 · 메달리온
+     *         파란 별 배너(세로·가로) · 아치 쌍문/단문 · 붉은 카펫 계단 · 대리석 기둥
+     *   · 24장을 잘라 투명 PNG로 저장했는가 (바탕이 지워졌는가 = 모서리 알파 0)
+     *   · 흰 대리석·금빛 하이라이트가 지워지지 않았는가 (가운데는 불투명)
+     *   · hdset.js에 등록되고 bakeHallScene이 그 그림을 읽는가
+     * ============================================================ */
+    {
+      const fs21 = require('fs');
+      const path21 = require('path');
+      const zlib21 = require('zlib');
+      const hdText21 = fs21.readFileSync(path21.join(__dirname, '..', 'public', 'hdset.js'), 'utf8');
+      const HD21 = new Function(hdText21 + '; return HD_SET;')();
+      const tex21 = fs21.readFileSync(path21.join(__dirname, '..', 'public', 'textures.js'), 'utf8');
+      const main21 = fs21.readFileSync(path21.join(__dirname, '..', 'public', 'main.js'), 'utf8');
+
+      /** PNG(RGBA) → 알파 배열 (IHDR/IDAT만 읽는 작은 해제기) */
+      const pngAlpha = (buf) => {
+        assert.strictEqual(buf.readUInt32BE(0), 0x89504e47, 'PNG 서명');
+        const w = buf.readUInt32BE(16);
+        const h = buf.readUInt32BE(20);
+        assert.strictEqual(buf[24], 8, '8bit');
+        assert.strictEqual(buf[25], 6, 'RGBA');
+        const parts = [];
+        let p = 8;
+        while (p < buf.length) {
+          const len = buf.readUInt32BE(p);
+          const type = buf.toString('latin1', p + 4, p + 8);
+          if (type === 'IDAT') parts.push(buf.slice(p + 8, p + 8 + len));
+          p += 12 + len;
+        }
+        const raw = zlib21.inflateSync(Buffer.concat(parts));
+        const bpp = 4;
+        const stride = w * bpp;
+        const out = Buffer.alloc(h * stride);
+        let o = 0;
+        for (let y = 0; y < h; y++) {
+          const f = raw[o++];
+          const line = raw.slice(o, o + stride);
+          o += stride;
+          const cur = out.slice(y * stride, (y + 1) * stride);
+          const prev = y ? out.slice((y - 1) * stride, y * stride) : Buffer.alloc(stride);
+          for (let x = 0; x < stride; x++) {
+            const a = x >= bpp ? cur[x - bpp] : 0;
+            const b = prev[x];
+            const c = x >= bpp ? prev[x - bpp] : 0;
+            let v = line[x];
+            if (f === 1) v += a;
+            else if (f === 2) v += b;
+            else if (f === 3) v += (a + b) >> 1;
+            else if (f === 4) {
+              const pp = a + b - c;
+              const pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c);
+              v += (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
+            }
+            cur[x] = v & 255;
+          }
+        }
+        return { w, h, alpha: (x, y) => out[(y * w + x) * 4 + 3] };
+      };
+
+      const hallNames = Object.keys(HD21).filter((n) => /^hall_/.test(n));
+      assert.strictEqual(hallNames.length, 24, '본관 홀 그림 24장');
+      const opened = [];
+      for (const n of hallNames) {
+        const m = HD21[n];
+        const fp = path21.join(__dirname, '..', 'public', m.src);
+        assert.ok(fs21.existsSync(fp), '파일 ' + n);
+        const png = fs21.readFileSync(fp);
+        assert.strictEqual(png.readUInt32BE(16), m.w, '가로 ' + n);
+        assert.strictEqual(png.readUInt32BE(20), m.h, '세로 ' + n);
+        const im = pngAlpha(png);
+        // 모서리는 투명 — 흰 바탕이 지워졌습니다 (홀 그림은 모두 마름모/도형이라 네 귀퉁이가 바탕)
+        assert.strictEqual(im.alpha(1, 1), 0, '모서리 투명 ' + n);
+        assert.strictEqual(im.alpha(im.w - 2, im.h - 2), 0, '모서리 투명 ' + n);
+        // 가운데는 불투명 — 흰 대리석·금빛 하이라이트가 지워지지 않았습니다
+        assert.ok(im.alpha(im.w >> 1, im.h >> 1) > 180, '가운데 불투명 ' + n);
+        opened.push(n);
+      }
+      assert.strictEqual(opened.length, 24, '24장 확인');
+
+      // bake가 그림을 실제로 읽는가
+      for (const n of ['hall_floor_light', 'hall_floor_dark', 'hall_floor_gold', 'hall_carpet_star',
+        'hall_medallion', 'hall_door_arch', 'hall_banner_v_large', 'hall_banner_h',
+        'hall_stairs_a', 'hall_stairs_b', 'hall_stairs_c', 'hall_column']) {
+        assert.ok(tex21.indexOf("pic('" + n + "')") >= 0, 'bake가 읽음 ' + n);
+      }
+      assert.ok(tex21.includes('HASFLOOR'), '그림이 없으면 예전 그림으로 그립니다');
+      assert.ok(tex21.includes('artColumns') && tex21.includes('carpetArt'), '기둥·카펫 그림 사용');
+      // 배치 에디터 팔레트에도 홀 그림
+      assert.ok(main21.includes("'hd_hall_column'") && main21.includes("'hd_hall_carpet_star'"),
+        '팔레트에 홀 그림');
+      ok('본관 홀 고품질 타일셋 24장 — 바탕 투명 · 흰 대리석 보존 · bake 연결',
+        '바닥 3 · 카펫·러너 4 · 메달리온 2 · 배너 4 · 문 3 · 계단 4 · 기둥 2 · 발판 2');
+    }
+
     c4.close();
     c3.close();
     c1.close();

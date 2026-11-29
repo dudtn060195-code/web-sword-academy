@@ -6124,7 +6124,13 @@
       'v-stall-red', 'v-cart', 'v-crate', 'v-barrel', 'v-flowerbed', 'v-stairs', 'v-tower', 'v-spire']],
     ['— 건물·나무·바위 —', ['hd_house_blue', 'hd_house_red', 'hd_manor', 'hd_watchtower', 'hd_windmill',
       'hd_stall_red', 'hd_stall_blue', 'hd_tree_lush', 'hd_tree_broad', 'hd_tree_fruit', 'hd_well',
-      'hd_barrel', 'hd_crates', 'hd_brazier', 'hd_signpost', 'hd_fence', 'hd_rocks', 'hd_academy_pillar']]
+      'hd_barrel', 'hd_crates', 'hd_brazier', 'hd_signpost', 'hd_fence', 'hd_rocks', 'hd_academy_pillar']],
+    /* 2026-11-29 — 본관 홀 고품질 타일셋 (영무 님 시트 4장에서 잘라 낸 그림) */
+    ['— 본관 홀 —', ['hd_hall_column', 'hd_hall_column_short', 'hd_hall_banner_v_large', 'hd_hall_banner_v_small',
+      'hd_hall_banner_v_long', 'hd_hall_banner_h', 'hd_hall_door_arch', 'hd_hall_door_arch_tall',
+      'hd_hall_door_small', 'hd_hall_carpet_star', 'hd_hall_runner', 'hd_hall_runner_L',
+      'hd_hall_medallion', 'hd_hall_block_gold', 'hd_hall_stairs_a', 'hd_hall_stairs_b',
+      'hd_hall_stairs_c', 'hd_hall_stairs_d', 'hd_hall_floor_light', 'hd_hall_floor_dark', 'hd_hall_floor_gold']]
       ];
   }
 
