@@ -98,7 +98,7 @@ def main():
     server = start_server()
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            browser = p.chromium.launch(headless=True, args=['--disable-dev-shm-usage'])
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             errors = []
             page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))

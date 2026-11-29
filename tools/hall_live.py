@@ -117,7 +117,7 @@ def main():
 
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(headless=True)
+            b = p.chromium.launch(headless=True, args=['--disable-dev-shm-usage'])
             page = b.new_page(viewport={"width": 1440, "height": 900})
             errs = []
             page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
@@ -209,7 +209,14 @@ def main():
             check("4층 복도에 서 있음", st2.get("me", {}).get("y", 0) < 30,
                   json.dumps(st2.get("me"), ensure_ascii=False))
 
-            # 다시 내려와 나가기
+            # 다시 내려와 나가기 (SKIP_EXIT=1 이면 건너뜀)
+            if os.environ.get("SKIP_EXIT") == "1":
+                print("  · 나가기 확인은 건너뜁니다 (SKIP_EXIT=1)")
+                real = [e for e in errs if "favicon" not in e.lower()]
+                check("콘솔 오류 0건", len(real) == 0, "; ".join(real[:4])[:400])
+                b.close()
+                print("\n" + ("실패 " + str(len(fails)) + "건: " + ", ".join(fails) if fails else "홀 걸어가기 확인 모두 통과"))
+                raise SystemExit(1 if fails else 0)
             for tx, ty in [(7.0, 27.0), (10.0, 31.0), (16.0, 26.0), (21.0, 30.0), (18.0, 38.0), (26.0, 32.0), (23.0, 43.0), (37.0, 37.0)]:
                 walk_to(page, tx, ty, tol=2.2, timeout=45)
             ok_out = walk_to(page, 42.4, 41.6, tol=1.0, timeout=45)

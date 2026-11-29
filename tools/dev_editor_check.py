@@ -55,7 +55,7 @@ def main():
     server = None if LIVE else start_server()
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(headless=True)
+            b = p.chromium.launch(headless=True, args=['--disable-dev-shm-usage'])
             page = b.new_page(viewport={"width": 1440, "height": 900})
             errs = []
             page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
@@ -96,18 +96,41 @@ def main():
             check("편집 모드 켜짐 · 배치 항목", n0 > 20, n0)
             page.screenshot(path=os.path.join(OUT, "ed-02-editor-on.png"))
 
-            # 소품 집어 옮기기 (화면 가운데 근처의 첫 항목)
-            moved = page.evaluate("""() => {
+            # 실제 마우스로 소품 집어 옮기기 (화면 가운데 근처 항목)
+            target = page.evaluate("""() => {
               const ED = window.ED;
-              ED.state.selected = 0;
-              const it = ED.state.items[0];
-              const before = { x: it.x, y: it.y };
-              it.x = Math.round((it.x + 1.5) * 10) / 10;
-              it.y = Math.round((it.y + 0.5) * 10) / 10;
-              ED.softRedraw(0);
-              return { before, after: { x: it.x, y: it.y } };
+              const s = ED.state.scene, c = s.cameras.main, v = c.worldView;
+              let best = -1, bestD = 1e9, pt = null;
+              ED.state.items.forEach((it, i) => {
+                const w = s.view.center(it.x, it.y);
+                const gx = (w.x - v.x) / v.width * c.width;
+                const gy = (w.y - v.y) / v.height * c.height;
+                const d = Math.hypot(gx - c.width / 2, gy - c.height / 2);
+                if (d < bestD) { bestD = d; best = i; pt = { gx, gy }; }
+              });
+              return { i: best, gx: pt.gx, gy: pt.gy, item: ED.state.items[best] };
             }""")
-            check("소품 옮기기", moved["before"] != moved["after"], json.dumps(moved, ensure_ascii=False))
+            snap_before = page.evaluate("() => JSON.stringify(window.ED.state.items)")
+            page.mouse.move(target["gx"], target["gy"])
+            page.mouse.down()
+            page.mouse.move(target["gx"] + 70, target["gy"] + 40, steps=6)
+            page.mouse.up()
+            page.wait_for_timeout(700)
+            snap_after = page.evaluate("() => JSON.stringify(window.ED.state.items)")
+            moved_items = []
+            try:
+                a = json.loads(snap_before)
+                b2 = json.loads(snap_after)
+                for i in range(min(len(a), len(b2))):
+                    if a[i].get("x") != b2[i].get("x") or a[i].get("y") != b2[i].get("y"):
+                        moved_items.append({"i": i, "look": b2[i].get("look"), "before": [a[i].get("x"), a[i].get("y")],
+                                            "after": [b2[i].get("x"), b2[i].get("y")]})
+            except Exception:
+                pass
+            check("마우스로 소품 끌어 옮기기", len(moved_items) >= 1, json.dumps(moved_items[:2], ensure_ascii=False))
+            check("옮긴 좌표가 패널에 표시", "타일 (" in (page.inner_text("#ed-pos") if page.query_selector("#ed-pos") else ""),
+                  (page.inner_text("#ed-pos") if page.query_selector("#ed-pos") else "")[:60])
+            page.screenshot(path=os.path.join(OUT, "ed-04-drag.png"))
 
             # 팔레트에서 추가 / 삭제 / 뒤집기
             page.select_option("#ed-palette", "v-statue")
@@ -154,6 +177,22 @@ def main():
             page.wait_for_timeout(2500)
             me1 = page.evaluate("() => window.__debugState().me")
             check("편집을 끄면 다시 걸어다님", me0 != me1, json.dumps([me0, me1], ensure_ascii=False))
+
+            # 실내(민가)에서도 배치 편집이 되는가
+            page.evaluate("() => window.__game.scene.getScene(window.__regionSceneKey).scene.start('region-village-house')")
+            page.wait_for_function("() => window.__regionSceneKey === 'region-village-house'", timeout=30000)
+            page.wait_for_timeout(2200)
+            n_in = page.evaluate("() => window.ED.state.items.length")
+            check("실내(민가)에서도 배치 항목", n_in >= 6, n_in)
+            page.click("#ed-toggle")
+            page.wait_for_timeout(600)
+            page.select_option("#ed-palette", "hd_in_bookcase")
+            page.click("#ed-add")
+            page.wait_for_timeout(500)
+            n_in2 = page.evaluate("() => window.ED.state.items.length")
+            check("실내에 가구 추가", n_in2 == n_in + 1, str(n_in) + " → " + str(n_in2))
+            page.screenshot(path=os.path.join(OUT, "ed-05-indoor.png"))
+            page.evaluate("() => { localStorage.removeItem('sword-academy:layout:village_house'); }")
 
             # 일반 로그인 화면은 그대로 (개발자 단추는 보이되 단추만)
             real = [e for e in errs if "favicon" not in e.lower() and "401" not in e]

@@ -53,7 +53,7 @@ def main():
     server = start_server()
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            browser = p.chromium.launch(headless=True, args=['--disable-dev-shm-usage'])
             page = browser.new_page(viewport={"width": 1500, "height": 1800})
             page.goto(BASE + "/?renderer=canvas", wait_until="domcontentloaded")
             page.wait_for_selector("#title-login", state="visible", timeout=40000)
