@@ -599,7 +599,11 @@ function bakeIndoorGround(scene, world) {
     }
   };
   const indoorStyle = (world.cfg && world.cfg.indoor && world.cfg.indoor.style) || 'house';
-  const woodTile = floorTile(indoorStyle === 'library' ? 'in_floor_wood_dark' : 'in_floor_wood');
+  /* 교관실 4곳 — 불은 짙은 마루, 물은 돌바닥, 나머지는 밝은 마루 */
+  const FLOOR_OF_STYLE = {
+    library: 'in_floor_wood_dark', fire_room: 'in_floor_wood_dark', water_room: 'in_floor_stone'
+  };
+  const woodTile = floorTile(FLOOR_OF_STYLE[indoorStyle] || 'in_floor_wood');
   const stoneTile = floorTile('in_floor_stone');
 
   for (let py = 0; py < chh; py += 1) {
@@ -3413,6 +3417,27 @@ const INTERIOR_STYLE = {
     plasterHi: '#ddd0b0', plaster: '#c9b997', wood: '#7a5230', woodD: '#58391e',
     trim: '#e9dcb8', beam: '#3f2a15', glass: '#a8c8c4', glassHi: '#ddf2ec', cloth: '#3f6b52',
     light: 'rgba(255, 232, 176, 0.14)'
+  },
+  /* 2026-11-30 — 4대 오러 교관실: 방마다 속성의 빛과 색으로 나뉩니다 */
+  fire_room: {
+    plasterHi: '#6a3a28', plaster: '#552e1e', wood: '#5c3620', woodD: '#3b2112',
+    trim: '#d2a05c', beam: '#2a160b', glass: '#e8a464', glassHi: '#ffd8a0', cloth: '#8f2a22',
+    light: 'rgba(255, 168, 88, 0.18)'
+  },
+  earth_room: {
+    plasterHi: '#5c5642', plaster: '#4a4433', wood: '#6b5a34', woodD: '#463a22',
+    trim: '#c0ae74', beam: '#2c2414', glass: '#a8c890', glassHi: '#e0f2cc', cloth: '#4a6b3a',
+    light: 'rgba(214, 255, 174, 0.12)'
+  },
+  wind_room: {
+    plasterHi: '#c8d0c4', plaster: '#b4bcb0', wood: '#7a8a72', woodD: '#54604e',
+    trim: '#dde6d8', beam: '#38423a', glass: '#c8e4e0', glassHi: '#f2fffb', cloth: '#3f7a72',
+    light: 'rgba(224, 255, 246, 0.16)'
+  },
+  water_room: {
+    plasterHi: '#7f8a96', plaster: '#6b7682', wood: '#4a5560', woodD: '#333c46',
+    trim: '#c2d0dc', beam: '#222a32', glass: '#a8c8e0', glassHi: '#e6f4ff', cloth: '#2f4f86',
+    light: 'rgba(192, 226, 255, 0.14)'
   }
 };
 
@@ -3436,6 +3461,24 @@ const WALL_SETS = {
   shop: {
     L: ['wall_l_academy'], R: ['wall_r_academy'],
     plinth: '#6b5c3c', shade: 0.12, tint: null
+  },
+  /* 교관실 — 벽돌(불) · 석벽(대지·물) · 목골(바람) */
+  fire_room: {
+    L: ['wall_l_brick_p', 'wall_l_brick_p', 'wall_l_timber_p'],
+    R: ['wall_r_brick_p', 'wall_r_brick_p', 'wall_r_timber_p'],
+    plinth: '#3a2415', shade: 0.18, tint: 'rgba(96,28,12,0.16)', cornice: '#e0c088'
+  },
+  earth_room: {
+    L: ['wall_l_stone'], R: ['wall_r_stone'],
+    plinth: '#453a24', shade: 0.16, tint: 'rgba(46,64,26,0.18)', cornice: '#cbbd84'
+  },
+  wind_room: {
+    L: ['wall_l_timber'], R: ['wall_r_timber'],
+    plinth: '#4a5a4a', shade: 0.10, tint: 'rgba(28,72,66,0.10)', cornice: '#dde6d8'
+  },
+  water_room: {
+    L: ['wall_l_stone'], R: ['wall_r_stone'],
+    plinth: '#3a4450', shade: 0.18, tint: 'rgba(20,44,78,0.20)', cornice: '#c2d2e0'
   }
 };
 
@@ -4552,40 +4595,83 @@ function bakeHallScene(scene, world) {
       else { seg(-half, gap - 2); seg(gap + 2, half); }
     };
 
-    /* ── 계단 — 층과 층 사이 왼쪽 계단실 ──
-     * 이 투영에서는 계단이 4타일(s)을 오르며 136px 올라가므로, 화면에서는 옆으로 기운
-     * 짧은 띠가 됩니다. 계단 그림을 그 띠(계단실)에 맞춰 앉히고 위층 바닥이 윗자락을 덮습니다. */
-    const stairRun = (st, idx) => {
+    /* ── 계단 — 층과 층 사이 계단실 (2026-11-30 새로 그림) ──
+     * 계단은 아래층 뒤벽 앞에 세운 계단실 안에서 위층 발코니로 올라갑니다.
+     * 예전에는 계단실 자리를 어두운 사각 상자로 칠한 뒤 계단 그림을 그 안에 눌러 넣어
+     * (게다가 위·아래 높이가 뒤바뀌어) 벽에서 떼어 낸 상자처럼 보였습니다.
+     * 이제는 아래층 뒤벽·벽 띠를 그대로 두고 그 앞에 계단을 세웁니다 — 좌우는 벽기둥으로,
+     * 위는 위층 발코니 슬래브 면으로, 아래는 걸레받이·문턱으로 이어 붙입니다. */
+    const stairRun = (st) => {
+      const upLeft = (st.highD || 0) < (st.lowD || 0);        // 왼쪽으로 오르는 계단인가
       const eLow = ((st.lowK || 1) - 1) * E;
-      const eHigh = ((st.highK || 2) - 1) * E;
-      const upLeft = st.highD < st.lowD;
-      const x0 = X(-half) + 2;
-      const x1 = X(WALL_D0) + 6;
-      const yBase = Y(st.s0, eLow) + 22;           // 아래층 바닥에 닿는 발밑
-      const yTop = Y(st.s1, eHigh) - 6;            // 위층 앞자락
-      const h = Math.max(46, yBase - yTop);
-      // 계단실 — 어두운 돌벽
-      const g = G.createLinearGradient(x0, 0, x1, 0);
-      g.addColorStop(0, '#4a3e31');
-      g.addColorStop(0.5, '#3a3126');
-      g.addColorStop(1, '#585041');
-      G.fillStyle = g;
-      G.fillRect(x0, yTop, x1 - x0, h);
-      for (let y = yTop + 10; y < yBase; y += 20) fillPx(x0, x1, y, y + 1, 'rgba(16,11,7,0.20)');
-      // 계단 그림 — 계단실 띠에 맞춰 (넓은 계단 그림이 이 띠와 비율이 가장 가깝습니다)
-      const im = IM.stairsWide || (idx % 2 ? IM.stairsD : IM.stairsC) || IM.stairsA || IM.stairsB;
-      if (im) blit(im, x0 + 2, yTop, (x1 - x0) - 4, h, upLeft);
-      // 위층 바닥 그늘 · 아래 접지 그늘
-      const sh = G.createLinearGradient(0, yTop, 0, yTop + 20);
-      sh.addColorStop(0, 'rgba(0,0,0,0.42)');
-      sh.addColorStop(1, 'rgba(0,0,0,0)');
-      G.fillStyle = sh;
-      G.fillRect(x0, yTop, x1 - x0, 20);
-      const sh2 = G.createLinearGradient(0, yBase - 16, 0, yBase + 8);
-      sh2.addColorStop(0, 'rgba(0,0,0,0)');
-      sh2.addColorStop(1, 'rgba(0,0,0,0.32)');
-      G.fillStyle = sh2;
-      G.fillRect(x0, yBase - 16, x1 - x0, 24);
+      const eHigh = ((st.highK || 1) - 1) * E;
+      const d0 = Math.min(st.lowD, st.highD);
+      const d1 = Math.max(st.lowD, st.highD);
+      const x0 = X(d0);
+      const x1 = X(d1);
+      const yTop = Y(st.s0, eHigh) + 16;   // 위층 발코니 슬래브 면 아래에서 시작
+      const yBot = Y(st.s1, eLow) + 18;    // 아래층 바닥에 닿는 발밑
+      const SW = x1 - x0;
+      const SH = yBot - yTop;
+
+      /* 계단실 안쪽 — 벽과 같은 돌이지만 한 겹 들어간 면(반음영 석벽 + 줄눈)이라
+       * 홀 벽의 금박 띠가 계단실 안으로 비치지 않습니다. */
+      fillPx(x0, x1, yTop, yBot, '#8a7f68');
+      for (let y = yTop + 14; y < yBot; y += 19) {
+        fillPx(x0, x1, y, y + 1, 'rgba(58,48,34,0.30)');
+        const off = ((((y - yTop) / 19) | 0) % 2) ? 0 : 23;
+        for (let x = x0 + off; x < x1; x += 46) fillPx(x, x + 1, y, Math.min(yBot, y + 19), 'rgba(58,48,34,0.22)');
+      }
+      /* 계단실 그늘 — 안쪽으로 들어갈수록 어둡게 */
+      const gIn = G.createLinearGradient(0, yTop, 0, yBot);
+      gIn.addColorStop(0, 'rgba(18,11,5,0.55)');
+      gIn.addColorStop(0.22, 'rgba(18,11,5,0.20)');
+      gIn.addColorStop(0.85, 'rgba(18,11,5,0.08)');
+      gIn.addColorStop(1, 'rgba(18,11,5,0.26)');
+      G.fillStyle = gIn;
+      G.fillRect(x0, yTop, SW, SH);
+
+      /* 계단 그림 — 계단실 띠에 비율을 맞춰 앉힙니다 (띠 1.58 : 그림 1.52) */
+      const im = IM.stairsC || IM.stairsD || IM.stairsA || IM.stairsB || IM.stairsWide;
+      if (im) blit(im, x0, yTop, SW, SH, !upLeft);
+
+      /* 계단실 좌우 벽기둥 — 계단과 벽 그림 사이를 마감합니다 */
+      const pilaster = (px, w) => {
+        const pw = w || 15;
+        const top = yTop - 16;
+        const bot = yBot + 6;
+        fillPx(px - pw / 2, px + pw / 2, top, bot, '#cfc5ad');       // 기둥 몸
+        fillPx(px - pw / 2, px - pw / 2 + 4, top, bot, '#efe6cf');   // 빛 받는 면
+        fillPx(px + pw / 2 - 5, px + pw / 2, top, bot, '#a9a08a');   // 그늘 면
+        fillPx(px - pw / 2 - 3, px + pw / 2 + 3, top, top + 7, '#e8dfc8');   // 머리
+        fillPx(px - pw / 2 - 3, px + pw / 2 + 3, top + 7, top + 9, 'rgba(60,48,32,0.35)');
+        fillPx(px - pw / 2 - 3, px + pw / 2 + 3, bot - 6, bot, '#e8dfc8');   // 밑동
+        fillPx(px - pw / 2 - 3, px + pw / 2 + 3, bot - 8, bot - 6, 'rgba(60,48,32,0.30)');
+      };
+      pilaster(x0 + 2, 16);
+      pilaster(x1 - 2, 16);
+
+      /* 위층 발코니 슬래브 — 계단 꼭대기를 깔끔하게 덜어 둡니다 */
+      const slabTop = Y(st.s0, eHigh) + 13;
+      fillPx(x0, x1, slabTop, slabTop + 2, 'rgba(240,232,214,0.92)');
+      fillPx(x0, x1, slabTop + 2, slabTop + 6, '#cbc1a8');
+      fillPx(x0, x1, slabTop + 6, slabTop + 8, 'rgba(66,52,36,0.45)');
+
+      /* 위층 발코니 그림자 — 슬래브가 계단 위를 덮고 있습니다 */
+      const shTop = G.createLinearGradient(0, yTop + 6, 0, yTop + 28);
+      shTop.addColorStop(0, 'rgba(8,5,3,0.40)');
+      shTop.addColorStop(1, 'rgba(8,5,3,0)');
+      G.fillStyle = shTop;
+      G.fillRect(x0, yTop + 6, SW, 22);
+
+      /* 아래 문턱 — 계단이 바닥으로 자연스럽게 내려앉습니다 */
+      fillPx(x0, x1, yBot - 3, yBot + 1, 'rgba(240,232,212,0.55)');
+      fillPx(x0, x1, yBot + 1, yBot + 5, 'rgba(120,108,90,0.45)');
+      const shBot = G.createLinearGradient(0, yBot + 4, 0, yBot + 20);
+      shBot.addColorStop(0, 'rgba(0,0,0,0.28)');
+      shBot.addColorStop(1, 'rgba(0,0,0,0)');
+      G.fillStyle = shBot;
+      G.fillRect(x0, yBot + 4, SW, 16);
     };
 
     /* ── 층 사이 그늘(층 아래 어두운 마감) — 검은 구멍이 남지 않게 ── */
@@ -4600,31 +4686,79 @@ function bakeHallScene(scene, world) {
       G.fillRect(X(-half), y0, half * 64, y1 - y0);
     };
 
+    /* ── 2026-11-30 — 교관실 문: 아치 문 + 속성 빛 + 표찰 ──
+     * 방마다 층(k)과 자리(d)는 config.js 의 hall.rooms 한 곳에서 정하고, 같은 값으로
+     * 본관 홀의 문 그림과 문 앞 포탈이 놓입니다. */
+    const hexA = (hex, a) => {
+      const h = String(hex || '#ffd28a').replace('#', '');
+      const s6 = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+      const n = parseInt(s6, 16);
+      return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+    };
+    /** 나무 표찰 — 교관실 이름과 속성 보석 */
+    const plaque = (cx, cy, text, glow) => {
+      const tw = Math.round(text.length * 13.5);
+      const pw = tw + 52;
+      const ph = 23;
+      fillPx(cx - pw / 2 - 2, cx + pw / 2 + 2, cy - ph / 2 + 2, cy + ph / 2 + 4, 'rgba(20,12,4,0.45)');
+      fillPx(cx - pw / 2, cx + pw / 2, cy - ph / 2, cy + ph / 2, '#3b2a17');
+      fillPx(cx - pw / 2, cx + pw / 2, cy - ph / 2, cy - ph / 2 + 2, '#d8b25e');
+      fillPx(cx - pw / 2, cx + pw / 2, cy + ph / 2 - 2, cy + ph / 2, '#8a6a2c');
+      fillPx(cx - pw / 2, cx - pw / 2 + 2, cy - ph / 2, cy + ph / 2, '#b8954a');
+      fillPx(cx + pw / 2 - 2, cx + pw / 2, cy - ph / 2, cy + ph / 2, '#8a6a2c');
+      /* 왼쪽 끝 속성 보석 */
+      const gx = cx - pw / 2 + 17;
+      path([[gx, cy - 8], [gx + 8, cy], [gx, cy + 8], [gx - 8, cy]], '#7a5c22');
+      path([[gx, cy - 5], [gx + 5, cy], [gx, cy + 5], [gx - 5, cy]], glow || '#ffd28a');
+      path([[gx - 2, cy - 3], [gx + 2, cy - 3], [gx + 1, cy + 1], [gx - 1, cy + 1]], 'rgba(255,255,255,0.7)');
+      G.save();
+      G.font = 'bold 14px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+      G.textAlign = 'center';
+      G.textBaseline = 'middle';
+      G.fillStyle = '#ffe9b0';
+      G.fillText(text, cx + 12, cy + 1);
+      G.restore();
+    };
+    const roomOf = (k) => (cfg.rooms || []).find((r) => r.k === k) || null;
+    /** 교관실 문 — 문 뒤로 속성 빛이 새고, 위에 이름 표찰이 걸립니다 */
+    const roomDoor = (r, yb) => {
+      const cxp = X(r.d);
+      const glow = r.glow || '#ffd28a';
+      const gg = G.createRadialGradient(cxp, yb - 78, 6, cxp, yb - 78, 122);
+      gg.addColorStop(0, hexA(glow, 0.40));
+      gg.addColorStop(0.55, hexA(glow, 0.13));
+      gg.addColorStop(1, hexA(glow, 0));
+      G.fillStyle = gg;
+      G.fillRect(cxp - 122, yb - 200, 244, 210);
+      if (IM.door) blitBase(IM.door, cxp, yb - 4, null, false, 152, 152);
+      plaque(cxp, yb - 172, r.name || '교관실', glow);
+    };
+
     /* ── 벽 장식 ── */
     const wallDecor = (f, e) => {
       const yb = Y(f.s0, e) + 4;
       const wallTop = yb - WH;
+      const room = roomOf(f.k);
       if (f.k === 4) {
-        // 큰 창 세 개 + 깃발
-        const wins = [-11, 0, 11];
-        for (const d of wins) if (IM.window) blitBase(IM.window, X(d), yb - 34, null, false, 168, 168);
+        // 창 두 개 + 깃발 (문은 오른쪽 교관실 문)
+        for (const d of [-7, 0]) if (IM.window) blitBase(IM.window, X(d), yb - 34, null, false, 168, 168);
         if (IM.banV) blitBase(IM.banV, X(-16.5), wallTop + 168, null, false, 132, 132);
         if (IM.banV) blitBase(IM.banV, X(16.5), wallTop + 168, null, false, 132, 132);
-        if (IM.banH) blitBase(IM.banH, X(0), wallTop + 74, 250, false, 120);
+        if (IM.banH) blitBase(IM.banH, X(-4), wallTop + 74, 220, false, 108);
       } else if (f.k === 3) {
-        if (IM.door) { blitBase(IM.door, X(-8.5), yb - 26, null, false, 150, 150); blitBase(IM.door, X(8.5), yb - 26, null, false, 150, 150); }
-        if (IM.banH) blitBase(IM.banH, X(0), wallTop + 150, 240, false, 120);
-        if (IM.banVLong) { blitBase(IM.banVLong, X(-18), wallTop + 150, null, false, 120, 120); blitBase(IM.banVLong, X(18), wallTop + 150, null, false, 120, 120); }
+        if (IM.banH) blitBase(IM.banH, X(-3), wallTop + 150, 230, false, 116);
+        if (IM.banVLong) { blitBase(IM.banVLong, X(-18), wallTop + 150, null, false, 120, 120); blitBase(IM.banVLong, X(17), wallTop + 150, null, false, 120, 120); }
+        if (IM.window) blitBase(IM.window, X(-8), yb - 34, null, false, 150, 150);
       } else if (f.k === 2) {
-        if (IM.door) { blitBase(IM.door, X(-7), yb - 26, null, false, 150, 150); blitBase(IM.door, X(7), yb - 26, null, false, 150, 150); }
-        if (IM.banH) blitBase(IM.banH, X(0), wallTop + 140, 230, false, 118);
-        if (IM.banWall) { blitBase(IM.banWall, X(-17), wallTop + 140, null, false, 120, 120); blitBase(IM.banWall, X(17), wallTop + 140, null, false, 120, 120); }
+        if (IM.banH) blitBase(IM.banH, X(-4), wallTop + 140, 220, false, 116);
+        if (IM.banWall) { blitBase(IM.banWall, X(-17), wallTop + 140, null, false, 120, 120); blitBase(IM.banWall, X(16.5), wallTop + 140, null, false, 120, 120); }
+        if (IM.window) blitBase(IM.window, X(-8.5), yb - 34, null, false, 150, 150);
       } else {
-        if (IM.door) { blitBase(IM.door, X(-11), yb - 26, null, false, 152, 152); blitBase(IM.door, X(9), yb - 26, null, false, 152, 152); }
-        if (IM.banH) blitBase(IM.banH, X(-1), wallTop + 142, 230, false, 120);
-        if (IM.board) blitBase(IM.board, X(17.5), yb - 22, null, false, 104, 104);
-        if (IM.banVS) blitBase(IM.banVS, X(-18.5), wallTop + 132, null, false, 108, 108);
+        if (IM.banH) blitBase(IM.banH, X(-3), wallTop + 142, 220, false, 116);
+        if (IM.board) blitBase(IM.board, X(16.5), yb - 22, null, false, 104, 104);
+        if (IM.banVS) blitBase(IM.banVS, X(-7.5), wallTop + 132, null, false, 108, 108);
       }
+      if (room) roomDoor(room, yb);
     };
 
     /* ── 바닥 장식 ── */
@@ -4632,24 +4766,39 @@ function bakeHallScene(scene, world) {
       const yb = Y(f.s0, e) + 10;
       if (f.k === 4) {
         if (IM.bust) blitBase(IM.bust, X(-6.5), yb, null, false, 104, 104);
-        if (IM.bust) blitBase(IM.bust, X(6.5), yb, null, false, 104, 104);
-        if (IM.candleTriple) { blitBase(IM.candleTriple, X(-17), yb, null, false, 92, 92); blitBase(IM.candleTriple, X(17), yb, null, false, 92, 92); }
+        if (IM.bust) blitBase(IM.bust, X(4.5), yb, null, false, 104, 104);
+        if (IM.candleTriple) { blitBase(IM.candleTriple, X(-9.5), yb, null, false, 92, 92); blitBase(IM.candleTriple, X(16.5), yb, null, false, 92, 92); }
       } else if (f.k === 3) {
-        if (IM.bookcase) { blitBase(IM.bookcase, X(-13), yb, null, false, 118, 118); blitBase(IM.bookcase, X(13), yb, null, false, 118, 118); }
+        if (IM.bookcase) { blitBase(IM.bookcase, X(-8.5), yb, null, false, 118, 118); blitBase(IM.bookcase, X(15), yb, null, false, 118, 118); }
         if (IM.bust) blitBase(IM.bust, X(0), yb, null, false, 96, 96);
         if (IM.candle) { blitBase(IM.candle, X(-5.5), yb, null, false, 84, 84); blitBase(IM.candle, X(5.5), yb, null, false, 84, 84); }
       } else if (f.k === 2) {
-        if (IM.bookcase) { blitBase(IM.bookcase, X(-15), yb, null, false, 116, 116); blitBase(IM.bookcase, X(15), yb, null, false, 116, 116); }
+        if (IM.bookcase) { blitBase(IM.bookcase, X(-7.5), yb, null, false, 116, 116); blitBase(IM.bookcase, X(15.5), yb, null, false, 116, 116); }
         if (IM.desk) blitBase(IM.desk, X(-1.5), yb, null, false, 104, 104);
-        if (IM.stool) blitBase(IM.stool, X(3.5), yb, null, false, 52, 52);
-        if (IM.candleTriple) blitBase(IM.candleTriple, X(-8), yb, null, false, 92, 92);
-        if (IM.vase) blitBase(IM.vase, X(9), yb, null, false, 66, 66);
+        if (IM.stool) blitBase(IM.stool, X(1.5), yb, null, false, 52, 52);
+        if (IM.candleTriple) blitBase(IM.candleTriple, X(-9.5), yb, null, false, 92, 92);
+        if (IM.vase) blitBase(IM.vase, X(3.5), yb, null, false, 66, 66);
       } else {
-        if (IM.bookcase) { blitBase(IM.bookcase, X(-16), yb, null, false, 120, 120); blitBase(IM.bookcase, X(16), yb, null, false, 120, 120); }
-        if (IM.lectern) blitBase(IM.lectern, X(-9), yb, null, false, 100, 100);
-        if (IM.chest) blitBase(IM.chest, X(12.5), yb, null, false, 76, 76);
-        if (IM.crystal) blitBase(IM.crystal, X(6.5), yb + 6, null, false, 96, 96);
-        if (IM.candle) { blitBase(IM.candle, X(-14), yb, null, false, 84, 84); blitBase(IM.candle, X(19), yb, null, false, 84, 84); }
+        if (IM.bookcase) { blitBase(IM.bookcase, X(-8.5), yb, null, false, 120, 120); blitBase(IM.bookcase, X(15.5), yb, null, false, 120, 120); }
+        if (IM.lectern) blitBase(IM.lectern, X(-3.5), yb, null, false, 100, 100);
+        if (IM.chest) blitBase(IM.chest, X(13.5), yb, null, false, 76, 76);
+        if (IM.crystal) blitBase(IM.crystal, X(3.0), yb + 6, null, false, 96, 96);
+        if (IM.candle) { blitBase(IM.candle, X(-6.0), yb, null, false, 84, 84); blitBase(IM.candle, X(18.5), yb, null, false, 84, 84); }
+      }
+      /* 교관실 문 앞 융단 — 그 방의 기운을 바닥에도 남깁니다 */
+      const room = roomOf(f.k);
+      if (room && IM.carpetSmall) {
+        const cx = X(room.d);
+        const cy = Y(f.s0 + 3.8, e);
+        blit(IM.carpetSmall, cx - 60, cy - 30, 120, 60);
+        const gg = G.createRadialGradient(cx, cy, 2, cx, cy, 44);
+        gg.addColorStop(0, hexA(room.glow, 0.52));
+        gg.addColorStop(1, hexA(room.glow, 0));
+        G.fillStyle = gg;
+        G.fillRect(cx - 46, cy - 28, 92, 56);
+        path([[cx, cy - 9], [cx + 13, cy], [cx, cy + 9], [cx - 13, cy]], 'rgba(70,48,16,0.85)');
+        path([[cx, cy - 6], [cx + 9, cy], [cx, cy + 6], [cx - 9, cy]], hexA(room.glow, 0.95));
+        path([[cx - 3, cy - 3], [cx + 3, cy - 3], [cx + 1, cy + 2], [cx - 1, cy + 2]], 'rgba(255,255,255,0.65)');
       }
     };
 
@@ -4659,7 +4808,7 @@ function bakeHallScene(scene, world) {
       if (!im) return;
       const yb = Y(f.s0, e) + 4;
       const w = 3 * 32;
-      blit(im, X(-15) - w / 2, yb - w * im.height / im.width / 2, w, w * im.height / im.width);
+      blit(im, X(-5) - w / 2, yb - w * im.height / im.width / 2, w, w * im.height / im.width);
       blit(im, X(15) - w / 2, yb - w * im.height / im.width / 2, w, w * im.height / im.width);
     };
 
@@ -4676,7 +4825,7 @@ function bakeHallScene(scene, world) {
       floorDecor(f, e);
       railRun(f, e);
       const st = stairs.find((x) => x.s1 === f.s0);
-      if (st) stairRun(st, stairs.indexOf(st));
+      if (st) stairRun(st);
     }
 
     /* 입구 — 1층 앞 가장자리. 가운데는 열린 아치 */

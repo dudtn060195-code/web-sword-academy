@@ -677,14 +677,25 @@ const REGIONS = {
         wallH: 200,
         floors: [
           { k: 4, s0: 21, s1: 33, rail: 32, open: [-21] },
-          { k: 3, s0: 37, s1: 49, rail: 48, open: [-9] },
+          { k: 3, s0: 37, s1: 49, rail: 48, open: [-11] },
           { k: 2, s0: 53, s1: 65, rail: 64, open: [-21] },
           { k: 1, s0: 69, s1: 85, rail: -1, open: [] }
         ],
+        /* 계단은 왼쪽 계단실(d −21~−11, 10타일) 안에서 지그재그로 층을 잇습니다.
+         * 위층 발코니 난간이 끊기는 자리(open)가 계단 꼭대기와 맞습니다. */
         stairs: [
-          { s0: 33, s1: 37, lowD: -9, highD: -21, lowK: 3, highK: 4 },
-          { s0: 49, s1: 53, lowD: -21, highD: -9, lowK: 2, highK: 3 },
-          { s0: 65, s1: 69, lowD: -9, highD: -21, lowK: 1, highK: 2 }
+          { s0: 33, s1: 37, lowD: -11, highD: -21, lowK: 3, highK: 4 },
+          { s0: 49, s1: 53, lowD: -21, highD: -11, lowK: 2, highK: 3 },
+          { s0: 65, s1: 69, lowD: -11, highD: -21, lowK: 1, highK: 2 }
+        ],
+        /* 2026-11-30 — 4대 오러 교관실 문. 층마다 아치 문 하나씩, 홀 오른쪽 벽에 있습니다.
+         *   k = 층, d = 문의 자리(홀 안 x−y), name = 표찰 이름, glow = 속성 빛깔
+         * portals 의 같은 방 포탈은 (x−y=d, x+y=k층 s0+2) 자리에 놓입니다. */
+        rooms: [
+          { id: 'academy_room_fire', k: 4, d: 10.0, element: 'fire', name: '불의 오러 교관실', glow: '#ff8a3d' },
+          { id: 'academy_room_wind', k: 3, d: 8.5, element: 'wind', name: '바람의 오러 교관실', glow: '#7fe0c0' },
+          { id: 'academy_room_earth', k: 2, d: 8.0, element: 'earth', name: '대지의 오러 교관실', glow: '#b8e05a' },
+          { id: 'academy_room_water', k: 1, d: 10.0, element: 'water', name: '물의 오러 교관실', glow: '#6fc6ff' }
         ]
       },
       palette: {
@@ -702,19 +713,26 @@ const REGIONS = {
         { look: 'hd_in_desk', x: 27.0, y: 31.0, w: 76 },
         { look: 'hd_in_chair', x: 29.0, y: 30.4, w: 30 },
         { look: 'hd_in_candle_stand', x: 34.0, y: 30.0, w: 26 },
-        /* 3층 복도 — 탁자 · 걸상 */
-        { look: 'hd_in_table', x: 25.0, y: 17.0, w: 74 },
-        { look: 'hd_in_stool', x: 23.6, y: 18.0, w: 26 },
-        { look: 'hd_in_stool', x: 26.4, y: 18.0, w: 26, flip: true },
+        /* 3층 복도 — 탁자 · 걸상 (교관실 문 앞을 비켜 왼쪽으로) */
+        { look: 'hd_in_table', x: 21.0, y: 17.0, w: 74 },
+        { look: 'hd_in_stool', x: 19.6, y: 18.0, w: 26 },
+        { look: 'hd_in_stool', x: 22.4, y: 18.0, w: 26, flip: true },
         /* 4층 — 촛대 */
-        { look: 'hd_in_candle_triple', x: 20.0, y: 9.0, w: 38 }
+        { look: 'hd_in_candle_triple', x: 14.0, y: 9.0, w: 38 }
       ],
       mini: { 0: '#6b5a3e', 1: '#3a2a1c', 2: '#cfc8b4', 3: '#2b5a80', 4: '#4a3a2c', 5: '#16280f', 6: '#4a4a44', 7: '#a09a8a' }
     },
     spawn: [[41.5, 41.5], [42.5, 41.5], [41.5, 42.5], [42.5, 42.5]],
     safe: { x: 41.5, y: 41.5 },
     portals: [
-      { id: 'academy-hall-exit', to: 'academy', label: '제국 아카데미', ask: '밖으로 나가시겠습니까?', action: '나가기', x: 42.4, y: 41.6, r: 1.0, arrive: { x: 30.0, y: 28.2 } }
+      { id: 'academy-hall-exit', to: 'academy', label: '제국 아카데미', ask: '밖으로 나가시겠습니까?', action: '나가기', x: 42.4, y: 41.6, r: 1.0, arrive: { x: 30.0, y: 28.2 } },
+      /* 2026-11-30 — 층마다 교관실 아치 문 앞 포탈 (홀 world.hall.rooms 의 k·d 와 같은 자리)
+       *   문 자리 (d = x−y, s = 층 s0 + 2) → 4층 (16.5, 6.5) · 3층 (23.75, 15.25)
+       *                                            2층 (31.5, 23.5) · 1층 (40.5, 30.5) */
+      { id: 'hall-room-fire', to: 'academy_room_fire', label: '불의 오러 교관실', ask: '불의 오러 교관실에 들어가시겠습니까?', action: '들어가기', x: 16.5, y: 6.5, r: 1.1, arrive: { x: 11.6, y: 8.6 } },
+      { id: 'hall-room-wind', to: 'academy_room_wind', label: '바람의 오러 교관실', ask: '바람의 오러 교관실에 들어가시겠습니까?', action: '들어가기', x: 23.75, y: 15.25, r: 1.1, arrive: { x: 11.6, y: 8.6 } },
+      { id: 'hall-room-earth', to: 'academy_room_earth', label: '대지의 오러 교관실', ask: '대지의 오러 교관실에 들어가시겠습니까?', action: '들어가기', x: 31.5, y: 23.5, r: 1.1, arrive: { x: 11.6, y: 8.6 } },
+      { id: 'hall-room-water', to: 'academy_room_water', label: '물의 오러 교관실', ask: '물의 오러 교관실에 들어가시겠습니까?', action: '들어가기', x: 40.5, y: 30.5, r: 1.1, arrive: { x: 11.6, y: 8.6 } }
     ]
   },
 
@@ -1001,6 +1019,247 @@ const REGIONS = {
     safe: { x: 9.8, y: 7.6 },
     portals: [
       { id: 'shop-exit', to: 'academy', label: '제국 아카데미', ask: '밖으로 나가시겠습니까?', action: '나가기', x: 12.6, y: 10.3, r: 0.8, arrive: { x: 27.0, y: 50.8 } }
+    ]
+  },
+
+  /* ── 2026-11-30 — 4대 오러 교관실 (본관 홀 각 층의 아치 문 안) ──
+   * 영무 님: "교관들은 각자의 방이 있고 그곳에서 만날 수 있게 해주고"
+   * 본관 홀 문 앞 포탈로 들어가고, 방 안 현관 발판에서 다시 홀로 나옵니다.
+   * 방마다 속성 분위기(불·대지·바람·물)를 벽·바닥·가구·빛으로 나눴고,
+   * 교관 NPC는 그 방 한가운데에서 대화·오러 선택·퀘스트를 그대로 맡습니다.
+   */
+  academy_room_fire: {
+    key: 'academy_room_fire',
+    sceneKey: 'region-academy-room-fire',
+    name: '불의 오러 교관실',
+    label: '불의 오러 교관실',
+    stage: 3,
+    world: {
+      seed: 20261401,
+      w: 15,
+      h: 12,
+      indoor: { wallH: 134, frontH: 24, style: 'fire_room' },
+      palette: {
+        wood: [128, 84, 50], woodL: [150, 102, 64], woodD: [104, 66, 38],
+        seam: [64, 40, 22], grain: [86, 56, 32],
+        stoneA: [156, 142, 126], stoneB: [145, 131, 115], stoneRim: [118, 105, 90], grout: [100, 88, 74]
+      },
+      mini: { 0: '#7a4a2a', 1: '#6b3f24', 2: '#9a9384', 3: '#2b5a80', 4: '#3a2a1c', 5: '#16280f', 6: '#4a4a44', 7: '#a09a8a' },
+      trees: { border: false, clusters: [] },
+      stones: [{ x: 11.6, y: 10.3, r: 1.7 }],
+      blockers: [
+        { x: 1, y: 2, w: 1, h: 3 },     // 벽난로(왼벽)
+        { x: 5, y: 1, w: 1, h: 1 },     // 책장(뒷벽)
+        { x: 7, y: 1, w: 1, h: 1 },
+        { x: 9, y: 1, w: 1, h: 1 },
+        { x: 12, y: 1, w: 1, h: 1 },    // 무기 거치대
+        { x: 13, y: 3, w: 1, h: 1 },    // 갑옷 거치대
+        { x: 6, y: 5, w: 2, h: 1 },     // 책상
+        { x: 8, y: 6, w: 1, h: 1 },     // 의자
+        { x: 3, y: 7, w: 1, h: 1 },     // 촛대
+        { x: 13, y: 7, w: 1, h: 1 },    // 허수아비
+        { x: 3, y: 9, w: 1, h: 1 },     // 수정구
+        { x: 2, y: 9, w: 1, h: 1 }      // 상자
+      ],
+      props: [
+        { look: 'in-rug', x: 7.4, y: 6.6, s: 1.0, flat: true },
+        { look: 'in-mat', x: 11.6, y: 10.3, s: 1.0, flat: true },
+        { look: 'hd_in_fireplace_tall', x: 1.7, y: 3.4, w: 78 },
+        { look: 'hd_in_bookcase', x: 5.2, y: 1.5, w: 54 },
+        { look: 'hd_in_bookcase', x: 7.2, y: 1.5, w: 54 },
+        { look: 'hd_in_bookcase', x: 9.2, y: 1.5, w: 54 },
+        { look: 'hd_in_sword_rack', x: 12.3, y: 1.7, w: 62 },
+        { look: 'hd_in_armor', x: 13.3, y: 3.4, w: 50 },
+        { look: 'hd_in_desk', x: 6.8, y: 5.4, w: 88 },
+        { look: 'hd_in_chair', x: 8.4, y: 6.0, w: 32, flip: true },
+        { look: 'hd_in_candle_triple', x: 3.4, y: 7.4, w: 38 },
+        { look: 'hd_in_dummy', x: 13.4, y: 7.4, w: 46 },
+        { look: 'hd_in_crystal', x: 3.4, y: 9.4, w: 36 },
+        { look: 'hd_crates', x: 2.2, y: 9.4, w: 40 },
+        { look: 'fx-glow', glow: true, x: 1.9, y: 3.2, s: 1.15, alpha: 0.26, color: 0xff8a3d },
+        { look: 'fx-glow', glow: true, x: 3.4, y: 8.8, s: 0.85, alpha: 0.16, color: 0xff9a50 },
+        { look: 'fx-glow', glow: true, x: 12.2, y: 1.9, s: 0.9, alpha: 0.14, color: 0xffb060 }
+      ]
+    },
+    spawn: [[11.4, 8.4], [10.2, 9.2], [12.2, 8.0], [9.6, 10.0]],
+    safe: { x: 11.4, y: 8.4 },
+    portals: [
+      { id: 'room-fire-exit', to: 'academy_hall', label: '제국 아카데미 본관', ask: '본관 홀로 나가시겠습니까?', action: '나가기', x: 11.6, y: 10.3, r: 0.9, arrive: { x: 17.75, y: 7.75 } }
+    ]
+  },
+
+  academy_room_earth: {
+    key: 'academy_room_earth',
+    sceneKey: 'region-academy-room-earth',
+    name: '대지의 오러 교관실',
+    label: '대지의 오러 교관실',
+    stage: 3,
+    world: {
+      seed: 20261402,
+      w: 15,
+      h: 12,
+      indoor: { wallH: 132, frontH: 24, style: 'earth_room' },
+      palette: {
+        wood: [146, 108, 66], woodL: [166, 126, 80], woodD: [120, 86, 50],
+        seam: [78, 54, 30], grain: [104, 74, 42],
+        stoneA: [150, 146, 132], stoneB: [139, 135, 121], stoneRim: [112, 108, 96], grout: [96, 92, 82]
+      },
+      mini: { 0: '#6b5a3e', 1: '#5a4a30', 2: '#9a9384', 3: '#2b5a80', 4: '#3a2a1c', 5: '#16280f', 6: '#4a4a44', 7: '#a09a8a' },
+      trees: { border: false, clusters: [] },
+      stones: [{ x: 11.6, y: 10.3, r: 1.7 }],
+      blockers: [
+        { x: 1, y: 2, w: 1, h: 2 },     // 책장(왼벽)
+        { x: 5, y: 1, w: 1, h: 1 },     // 책장(뒷벽)
+        { x: 7, y: 1, w: 1, h: 1 },
+        { x: 12, y: 1, w: 1, h: 1 },    // 방패 거치대
+        { x: 6, y: 5, w: 2, h: 1 },     // 책상
+        { x: 8, y: 6, w: 1, h: 1 },     // 의자
+        { x: 10, y: 7, w: 2, h: 1 },    // 탁자
+        { x: 10, y: 8, w: 1, h: 1 },    // 걸상
+        { x: 3, y: 7, w: 1, h: 1 },     // 화분
+        { x: 13, y: 6, w: 1, h: 1 },    // 안락의자
+        { x: 3, y: 9, w: 1, h: 1 },     // 수정구
+        { x: 2, y: 9, w: 1, h: 1 }      // 궤짝
+      ],
+      props: [
+        { look: 'in-rug', x: 7.4, y: 6.6, s: 1.0, flat: true },
+        { look: 'in-mat', x: 11.6, y: 10.3, s: 1.0, flat: true },
+        { look: 'hd_in_bookcase', x: 1.7, y: 2.3, w: 56 },
+        { look: 'hd_in_bookcase', x: 1.7, y: 5.3, w: 56 },
+        { look: 'hd_in_bookcase', x: 5.2, y: 1.5, w: 54 },
+        { look: 'hd_in_bookcase', x: 7.2, y: 1.5, w: 54 },
+        { look: 'hd_in_shield_stand', x: 12.3, y: 1.8, w: 54 },
+        { look: 'hd_in_desk', x: 6.8, y: 5.4, w: 88 },
+        { look: 'hd_in_chair', x: 8.4, y: 6.0, w: 32, flip: true },
+        { look: 'hd_in_table', x: 10.8, y: 7.2, w: 74 },
+        { look: 'hd_in_stool', x: 10.9, y: 8.2, w: 26 },
+        { look: 'hd_in_stand_lamp', x: 3.2, y: 7.4, w: 24 },
+        { look: 'hd_in_armchair', x: 13.2, y: 6.4, w: 46 },
+        { look: 'hd_in_crystal', x: 3.4, y: 9.4, w: 36 },
+        { look: 'hd_crates', x: 2.2, y: 9.4, w: 40 },
+        { look: 'plant_a', x: 12.4, y: 9.6, s: 0.85 },
+        { look: 'fx-glow', glow: true, x: 3.4, y: 8.8, s: 0.9, alpha: 0.18, color: 0xb8e05a },
+        { look: 'fx-glow', glow: true, x: 3.2, y: 6.8, s: 0.85, alpha: 0.16, color: 0xffc46a }
+      ]
+    },
+    spawn: [[11.4, 8.4], [10.2, 9.2], [12.2, 8.0], [9.6, 10.0]],
+    safe: { x: 11.4, y: 8.4 },
+    portals: [
+      { id: 'room-earth-exit', to: 'academy_hall', label: '제국 아카데미 본관', ask: '본관 홀로 나가시겠습니까?', action: '나가기', x: 11.6, y: 10.3, r: 0.9, arrive: { x: 32.75, y: 24.75 } }
+    ]
+  },
+
+  academy_room_wind: {
+    key: 'academy_room_wind',
+    sceneKey: 'region-academy-room-wind',
+    name: '바람의 오러 교관실',
+    label: '바람의 오러 교관실',
+    stage: 3,
+    world: {
+      seed: 20261403,
+      w: 15,
+      h: 12,
+      indoor: { wallH: 130, frontH: 22, style: 'wind_room' },
+      palette: {
+        wood: [164, 126, 88], woodL: [184, 144, 104], woodD: [138, 102, 70],
+        seam: [92, 64, 40], grain: [118, 84, 54],
+        stoneA: [158, 154, 144], stoneB: [147, 143, 133], stoneRim: [120, 116, 106], grout: [104, 100, 92]
+      },
+      mini: { 0: '#8a7050', 1: '#7a6244', 2: '#9a9384', 3: '#2b5a80', 4: '#3a2a1c', 5: '#16280f', 6: '#4a4a44', 7: '#a09a8a' },
+      trees: { border: false, clusters: [] },
+      stones: [{ x: 11.6, y: 10.3, r: 1.7 }],
+      blockers: [
+        { x: 1, y: 2, w: 1, h: 2 },     // 책장(왼벽)
+        { x: 5, y: 1, w: 1, h: 1 },     // 책장(뒷벽)
+        { x: 9, y: 1, w: 1, h: 1 },
+        { x: 7, y: 5, w: 2, h: 1 },     // 탁자
+        { x: 7, y: 6, w: 1, h: 1 },     // 걸상
+        { x: 11, y: 4, w: 1, h: 1 },    // 안락의자
+        { x: 3, y: 6, w: 1, h: 1 },     // 촛대
+        { x: 13, y: 8, w: 1, h: 1 },    // 스탠드 램프
+        { x: 3, y: 9, w: 1, h: 1 },     // 수정구
+        { x: 2, y: 9, w: 1, h: 1 }      // 통
+      ],
+      props: [
+        { look: 'in-rug', x: 7.4, y: 8.2, s: 1.0, flat: true },
+        { look: 'in-mat', x: 11.6, y: 10.3, s: 1.0, flat: true },
+        { look: 'hd_in_bookcase', x: 1.7, y: 2.3, w: 56 },
+        { look: 'hd_in_bookcase', x: 1.7, y: 5.3, w: 56 },
+        { look: 'hd_in_bookcase', x: 5.2, y: 1.5, w: 54 },
+        { look: 'hd_in_bookcase', x: 9.2, y: 1.5, w: 54 },
+        { look: 'hd_in_table', x: 7.6, y: 5.4, w: 78 },
+        { look: 'hd_in_stool', x: 7.2, y: 6.2, w: 26 },
+        { look: 'hd_in_armchair', x: 11.2, y: 4.4, w: 46 },
+        { look: 'hd_in_candle_stand', x: 3.4, y: 6.4, w: 24 },
+        { look: 'hd_in_stand_lamp', x: 13.2, y: 8.4, w: 24 },
+        { look: 'hd_in_crystal', x: 3.4, y: 9.4, w: 36 },
+        { look: 'hd_barrel', x: 2.4, y: 9.4, w: 26 },
+        { look: 'in-ladder', x: 12.6, y: 2.6, s: 0.95 },
+        { look: 'fx-glow', glow: true, x: 3.4, y: 8.8, s: 0.9, alpha: 0.18, color: 0x7fe0c0 },
+        { look: 'fx-glow', glow: true, x: 13.2, y: 7.8, s: 0.85, alpha: 0.16, color: 0xffc46a }
+      ]
+    },
+    spawn: [[11.4, 8.4], [10.2, 9.2], [12.2, 8.0], [9.6, 10.0]],
+    safe: { x: 11.4, y: 8.4 },
+    portals: [
+      { id: 'room-wind-exit', to: 'academy_hall', label: '제국 아카데미 본관', ask: '본관 홀로 나가시겠습니까?', action: '나가기', x: 11.6, y: 10.3, r: 0.9, arrive: { x: 25.0, y: 16.5 } }
+    ]
+  },
+
+  academy_room_water: {
+    key: 'academy_room_water',
+    sceneKey: 'region-academy-room-water',
+    name: '물의 오러 교관실',
+    label: '물의 오러 교관실',
+    stage: 3,
+    world: {
+      seed: 20261404,
+      w: 15,
+      h: 12,
+      indoor: { wallH: 132, frontH: 24, style: 'water_room' },
+      palette: {
+        wood: [122, 100, 88], woodL: [142, 118, 104], woodD: [100, 80, 70],
+        seam: [62, 50, 44], grain: [86, 70, 60],
+        stoneA: [140, 148, 158], stoneB: [129, 137, 147], stoneRim: [104, 112, 122], grout: [88, 96, 106]
+      },
+      mini: { 0: '#4a5a66', 1: '#3a4854', 2: '#9a9384', 3: '#2b5a80', 4: '#3a2a1c', 5: '#16280f', 6: '#4a4a44', 7: '#a09a8a' },
+      trees: { border: false, clusters: [] },
+      stones: [{ x: 11.6, y: 10.3, r: 1.7 }],
+      blockers: [
+        { x: 1, y: 2, w: 1, h: 2 },     // 책장(왼벽)
+        { x: 5, y: 1, w: 1, h: 1 },     // 책장(뒷벽)
+        { x: 9, y: 1, w: 1, h: 1 },
+        { x: 12, y: 1, w: 1, h: 1 },    // 촛대
+        { x: 6, y: 5, w: 2, h: 1 },     // 책상
+        { x: 8, y: 6, w: 1, h: 1 },     // 의자
+        { x: 3, y: 7, w: 1, h: 1 },     // 등잔
+        { x: 13, y: 7, w: 1, h: 1 },    // 안락의자
+        { x: 3, y: 9, w: 1, h: 1 },     // 수정구
+        { x: 2, y: 9, w: 1, h: 1 }      // 통
+      ],
+      props: [
+        { look: 'in-rug', x: 7.4, y: 6.6, s: 1.0, flat: true },
+        { look: 'in-mat', x: 11.6, y: 10.3, s: 1.0, flat: true },
+        { look: 'hd_in_bookcase', x: 1.7, y: 2.3, w: 56 },
+        { look: 'hd_in_bookcase', x: 1.7, y: 5.3, w: 56 },
+        { look: 'hd_in_bookcase', x: 5.2, y: 1.5, w: 54 },
+        { look: 'hd_in_bookcase', x: 9.2, y: 1.5, w: 54 },
+        { look: 'hd_in_candle_triple', x: 12.2, y: 2.0, w: 40 },
+        { look: 'hd_in_desk', x: 6.8, y: 5.4, w: 88 },
+        { look: 'hd_in_chair', x: 8.4, y: 6.0, w: 32, flip: true },
+        { look: 'hd_in_oil_lamp', x: 3.4, y: 7.4, w: 28 },
+        { look: 'hd_in_armchair', x: 13.2, y: 7.4, w: 46 },
+        { look: 'hd_in_crystal', x: 3.4, y: 9.4, w: 36 },
+        { look: 'hd_barrel', x: 2.4, y: 9.4, w: 26 },
+        { look: 'in-globe', x: 12.6, y: 9.2, s: 1.0 },
+        { look: 'fx-glow', glow: true, x: 3.4, y: 8.8, s: 0.95, alpha: 0.2, color: 0x6fc6ff },
+        { look: 'fx-glow', glow: true, x: 12.2, y: 1.9, s: 0.85, alpha: 0.16, color: 0xffc46a }
+      ]
+    },
+    spawn: [[11.4, 8.4], [10.2, 9.2], [12.2, 8.0], [9.6, 10.0]],
+    safe: { x: 11.4, y: 8.4 },
+    portals: [
+      { id: 'room-water-exit', to: 'academy_hall', label: '제국 아카데미 본관', ask: '본관 홀로 나가시겠습니까?', action: '나가기', x: 11.6, y: 10.3, r: 0.9, arrive: { x: 41.75, y: 31.75 } }
     ]
   },
 
@@ -1534,28 +1793,38 @@ const NPCS = {
 
   /* ── 제국 아카데미 본관 · 4층 계단식 홀 ──
    * 1층 로비(s 69~85) → 2층 → 3층 → 4층(s 21~33)으로 계단이 이어집니다.
-   * 교관 셋은 층마다 한 분씩, 교장과 불의 교관은 맨 위 4층에 계십니다. */
+   * 2026-11-30 — 교관 네 분은 각자 자신의 방으로 옮겼습니다(아래 교관실 네 곳).
+   * 홀에는 교장님만 남아 맨 위 4층에 계십니다. */
   academy_hall: [
-    { id: 'leon', name: '물의 오러 교관 레온', look: 'npc_leon', portrait: 'assets/tileset-hd/npcs/portrait_leon.png',
-      kind: 'instructor', x: 38.0, y: 38.0,
-      idleLines: ['물은 서두르지 않네. 검도 그래야 하지.', '오러를 고프다면 말하게. 여기서 정할 수 있네.'] },
-    { id: 'seraphina', name: '대지의 오러 교관 세라피나', look: 'npc_seraphina', portrait: 'assets/tileset-hd/npcs/portrait_seraphina.png',
-      kind: 'instructor', x: 24.0, y: 16.0,
-      idleLines: ['땅은 서두르는 자를 기다려 주지 않네.', '대지는 지키는 힘이네. 검을 세우는 것도 지키는 일이지.'] },
-    { id: 'garon', name: '불의 오러 교관 가론', look: 'npc_garon', portrait: 'assets/tileset-hd/npcs/portrait_garon.png',
-      kind: 'instructor', x: 17.5, y: 9.5, story: ['s8'],
-      idleLines: ['불은 성급하지만 정직하네. 검도 그렇게 휘두르게.', '오늘 훈련을 받고 싶다면 말을 걸게.'] },
     { id: 'principal', name: '교장', look: 'npc_principal', kind: 'story', x: 12.5, y: 12.5,
       story: ['s5', 's6', 's7', 's10'],
       idleLines: ['이 홀은 아카데미가 세워질 때부터 있었네.', '검성이라는 이름은 실력으로만 얻는 것일세. 혈통이 아니라.'] }
   ],
 
-  /* ── 비밀의 숲 — 바람의 오러 교관 진이 야외 실습을 맡습니다 ── */
-  forest: [
+  /* ── 4대 오러 교관실 — 각 방의 주인 한 분씩 ── */
+  academy_room_fire: [
+    { id: 'garon', name: '불의 오러 교관 가론', look: 'npc_garon', portrait: 'assets/tileset-hd/npcs/portrait_garon.png',
+      kind: 'instructor', x: 8.8, y: 4.4, story: ['s8'],
+      idleLines: ['불은 성급하지만 정직하네. 검도 그렇게 휘두르게.', '오늘 훈련을 받고 싶다면 말을 걸게.'] }
+  ],
+  academy_room_earth: [
+    { id: 'seraphina', name: '대지의 오러 교관 세라피나', look: 'npc_seraphina', portrait: 'assets/tileset-hd/npcs/portrait_seraphina.png',
+      kind: 'instructor', x: 7.6, y: 4.4,
+      idleLines: ['땅은 서두르는 자를 기다려 주지 않네.', '대지는 지키는 힘이네. 검을 세우는 것도 지키는 일이지.'] }
+  ],
+  academy_room_wind: [
     { id: 'jin', name: '바람의 오러 교관 진', look: 'npc_jin', portrait: 'assets/tileset-hd/npcs/portrait_jin.png',
-      kind: 'instructor', x: 9.5, y: 18.6, story: ['s9'],
+      kind: 'instructor', x: 8.2, y: 4.6, story: ['s9'],
       idleLines: ['숲은 조용하네. 폐허 쪽은 이끼가 미끄러우니 조심하게.', '바람은 발을 가볍게 하지. 도망칠 때도, 나아갈 때도.'] }
   ],
+  academy_room_water: [
+    { id: 'leon', name: '물의 오러 교관 레온', look: 'npc_leon', portrait: 'assets/tileset-hd/npcs/portrait_leon.png',
+      kind: 'instructor', x: 7.8, y: 4.4,
+      idleLines: ['물은 서두르지 않네. 검도 그래야 하지.', '오러를 고르겠다면 말하게. 여기서 정할 수 있네.'] }
+  ],
+
+  /* ── 비밀의 숲 — 바람의 교관 진은 이제 자기 방에 있고, 숲은 야외 실습장입니다 ── */
+  forest: [],
 
   /* ── 안(실내) ── 민가 · 여관 · 아카데미 상점 · 도서관 */
   village_house: [
@@ -1865,14 +2134,14 @@ const STORY = {
     goalText: '교관 네 분께 인사',
     require: ['s5'],
     rewardExp: 40,
-    where: '본관 1층·3층·4층 · 비밀의 숲 입구',
+    where: '본관 각 층의 교관실 네 곳',
     intro: [
-      '이 홀에는 세 분의 교관이 계시네. 층마다 한 분씩.',
-      '1층은 물의 오러 교관 레온, 3층은 대지의 오러 교관 세라피나, 4층은 불의 오러 교관 가론일세.',
-      '바람의 오러 교관 진은 숲을 좋아해서 아카데미 동쪽 숲 입구에 머문다네.',
+      '네 분의 교관은 이제 저마다 자기 방에 계시네. 홀 각 층의 아치 문이 그 방으로 통하지.',
+      '1층은 물의 오러 교관 레온, 2층은 대지의 오러 교관 세라피나, 3층은 바람의 오러 교관 진, 4층은 불의 오러 교관 가론일세.',
+      '문 옆 표찰에 방 이름이 적혀 있으니, 문 앞에서 들어가면 만날 수 있네.',
       '네 분 모두에게 인사를 올리고 오게. 검을 배우기 전에 사람을 아는 것이 먼저일세.'
     ],
-    hint: '1층 레온 · 3층 세라피나 · 4층 가론 · 동쪽 숲의 진을 차례로 만나자.',
+    hint: '홀 1층 물 · 2층 대지 · 3층 바람 · 4층 불의 교관실을 차례로 찾아가자.',
     readyText: ['네 분을 다 만났나. 교관들이 자네를 어떻게 보았는지 궁금하군.'],
     doneText: '이제 오러를 정할 때일세. 교관에게 말을 걸면 오러를 고를 수 있네. 한 번 깃든 오러는 언제든 바꿀 수 있지.',
     next: '아무 교관에게나 말을 걸어 오러 고르기'
@@ -1894,13 +2163,13 @@ const STORY = {
     ],
     hint: '교관에게 말을 걸어 오러를 하나 고르자.',
     readyText: ['오러가 깃들었군. 눈빛이 조금 달라졌네.'],
-    doneText: '가론 교관이 오늘 훈련을 맡을 걸세. 4층에 계시니 말을 걸어 보게.',
-    next: '4층 불의 오러 교관 가론'
+    doneText: '가론 교관이 오늘 훈련을 맡을 걸세. 4층 불의 오러 교관실에 계시니 문을 두드려 보게.',
+    next: '4층 불의 오러 교관실 → 가론'
   },
   s8: {
-    id: 's8', num: 8, order: 8, chapter: 'ch1', npc: 'garon', map: 'academy_hall',
+    id: 's8', num: 8, order: 8, chapter: 'ch1', npc: 'garon', map: 'academy_room_fire',
     title: '오러 훈련',
-    scene: '제국 아카데미 본관 · 4층',
+    scene: '불의 오러 교관실',
     summary: '불의 오러 교관 가론에게 검을 다루는 법을 배운다. 훈련장 허수아비 두 번 베기.',
     goals: [{ kind: 'kill', map: 'academy', count: 2, text: '훈련장 허수아비 베기' }],
     goalText: '훈련장 허수아비 두 번 베기',
@@ -1918,9 +2187,9 @@ const STORY = {
     next: '아카데미 동쪽 성문 → 비밀의 숲'
   },
   s9: {
-    id: 's9', num: 9, order: 9, chapter: 'ch1', npc: 'jin', map: 'forest',
+    id: 's9', num: 9, order: 9, chapter: 'ch1', npc: 'jin', map: 'academy_room_wind',
     title: '비밀의 숲 실습',
-    scene: '비밀의 숲 · 폐허',
+    scene: '바람의 오러 교관실 · 비밀의 숲 폐허',
     summary: '바람의 오러 교관 진과 첫 야외 실습. 숲 안쪽 폐허에 남은 벽화를 확인해 온다.',
     goals: [{ kind: 'relic', relic: 'dragon-mural', count: 1, text: '폐허의 벽화 조사' }],
     goalText: '폐허의 벽화 조사',
@@ -1928,7 +2197,7 @@ const STORY = {
     rewardExp: 50,
     where: '비밀의 숲 · 폐허 (숲 안쪽)',
     intro: [
-      '바람의 오러 교관, 진이라 하네.',
+      '바람의 오러 교관, 진이라 하네. 내 방까지 찾아오다니 발이 가볍군.',
       '야외 실습이다. 오늘은 싸우는 날이 아니라 살피는 날일세.',
       '이 숲 안쪽에 폐허가 하나 있고, 거기에 옛 벽화가 남아 있네.',
       '우리 기록에는 그냥 유물로만 적혀 있지. 가서 벽화를 확인하고 돌아오게.',

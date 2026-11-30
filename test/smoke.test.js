@@ -259,10 +259,14 @@ async function newCharacter(acc, name, gender) {
     assert.strictEqual(plain.npcSpawn, true, 'NPC는 기본으로 맵에 섭니다');
     assert.strictEqual(plain.relicSpawn, true, '조사 유물도 기본으로 섭니다');
     assert.strictEqual(plain.total, 23, 'NPC 23명 (새 도트 21 + 2막 조우 2)');
-    assert.strictEqual(plain.npcs.filter((n) => n > 0).length, 10, 'NPC가 서는 지역 10곳(2막 조우 포함)');
+    assert.strictEqual(plain.npcs.filter((n) => n > 0).length, 13, 'NPC가 서는 지역 13곳(교관실 4곳 포함)');
     assert.deepStrictEqual(plain.ids.village, ['elder', 'guard', 'villager_woman', 'youngman', 'boy', 'girl']);
-    assert.deepStrictEqual(plain.ids.academy_hall, ['leon', 'seraphina', 'garon', 'principal']);
-    assert.deepStrictEqual(plain.ids.forest, ['jin']);
+    assert.deepStrictEqual(plain.ids.academy_hall, ['principal']);
+    assert.deepStrictEqual(plain.ids.academy_room_fire, ['garon']);
+    assert.deepStrictEqual(plain.ids.academy_room_earth, ['seraphina']);
+    assert.deepStrictEqual(plain.ids.academy_room_wind, ['jin']);
+    assert.deepStrictEqual(plain.ids.academy_room_water, ['leon']);
+    assert.deepStrictEqual(plain.ids.forest, []);
     assert.deepStrictEqual(plain.ids.village_house, ['granny']);
     assert.deepStrictEqual(plain.ids.village_inn, ['innkeeper']);
     assert.deepStrictEqual(plain.ids.academy_shop, ['merchant']);
@@ -284,7 +288,7 @@ async function newCharacter(acc, name, gender) {
       assert.ok(ins.portrait && ins.portrait.includes('portrait_' + ins.id), ins.id + ' — 4분할 일러스트 초상화');
     }
     ok('배포 기본값 — NPC 23명(새 도트 21 + 2막 조우 2) · 유물 2개가 서 있음',
-      '마을 6 · 광장 6 · 본관 홀 4 · 숲 1 · 실내 4 · 2막 2 / 교관 ' + plain.instructors.map((i) => i.name).join(' · '));
+      '마을 6 · 광장 6 · 본관 홀 1 · 교관실 4 · 실내 4 · 2막 2 / 교관 ' + plain.instructors.map((i) => i.name).join(' · '));
 
     /* 스위치(setNpcSpawn)로 다시 끌 수 있는지 — 2026-11-27 방식이 그대로 살아 있는지 */
     const off = JSON.parse(vm.runInNewContext(cfgSrc + `
@@ -1636,8 +1640,8 @@ async function newCharacter(acc, name, gender) {
 
       /* ── 설정: 장면 10개 · 프롤로그 3 + 1장 7 · 장(章) 구조 ── */
       {
-        assert.deepStrictEqual(Object.keys(R7), ['village', 'plains', 'academy', 'academy_hall', 'village_house', 'village_inn', 'academy_library', 'academy_shop', 'forest', 'swamp', 'canyon', 'frost_peak', 'frozen_ruins'],
-          '지역은 그대로 (1막 + 2막 + 실내)');
+        assert.deepStrictEqual(Object.keys(R7), ['village', 'plains', 'academy', 'academy_hall', 'village_house', 'village_inn', 'academy_library', 'academy_shop', 'academy_room_fire', 'academy_room_earth', 'academy_room_wind', 'academy_room_water', 'forest', 'swamp', 'canyon', 'frost_peak', 'frozen_ruins'],
+          '지역은 그대로 (1막 + 2막 + 실내 + 교관실 4곳)');
         assert.strictEqual(R7.academy.name, '제국 아카데미');
         assert.strictEqual(R7.forest.name, '비밀의 숲');
         assert.deepStrictEqual(R7.village.portals.map((p) => p.to), ['plains', 'village_house', 'village_inn']);
@@ -1675,9 +1679,13 @@ async function newCharacter(acc, name, gender) {
         /* NPC — 마을·광장·본관·숲·실내 배치와 교관 4인 */
         assert.deepStrictEqual(npcs7('village').map((n) => n.id), ['elder', 'guard', 'villager_woman', 'youngman', 'boy', 'girl']);
         assert.deepStrictEqual(npcs7('academy').map((n) => n.id), ['admission', 'priest', 'beast_wolf', 'beast_lion', 'beast_rabbit', 'blacksmith']);
-        assert.deepStrictEqual(npcs7('academy_hall').map((n) => n.id), ['leon', 'seraphina', 'garon', 'principal']);
-        assert.deepStrictEqual(npcs7('forest').map((n) => n.id), ['jin']);
-        const ins7 = ['leon', 'seraphina', 'garon', 'jin'].map((id) => npcs7(['academy_hall', 'academy_hall', 'academy_hall', 'forest'][['leon', 'seraphina', 'garon', 'jin'].indexOf(id)]).find((n) => n.id === id));
+        assert.deepStrictEqual(npcs7('academy_hall').map((n) => n.id), ['principal']);
+        assert.deepStrictEqual(npcs7('academy_room_fire').map((n) => n.id), ['garon']);
+        assert.deepStrictEqual(npcs7('academy_room_earth').map((n) => n.id), ['seraphina']);
+        assert.deepStrictEqual(npcs7('academy_room_wind').map((n) => n.id), ['jin']);
+        assert.deepStrictEqual(npcs7('academy_room_water').map((n) => n.id), ['leon']);
+        assert.deepStrictEqual(npcs7('forest').map((n) => n.id), [], '숲에는 이제 교관이 없습니다(제 방으로 옮김)');
+        const ins7 = ['leon', 'seraphina', 'garon', 'jin'].map((id) => npcs7(['academy_room_water', 'academy_room_earth', 'academy_room_fire', 'academy_room_wind'][['leon', 'seraphina', 'garon', 'jin'].indexOf(id)]).find((n) => n.id === id));
         assert.deepStrictEqual(ins7.map((n) => n.name),
           ['물의 오러 교관 레온', '대지의 오러 교관 세라피나', '불의 오러 교관 가론', '바람의 오러 교관 진']);
         assert.deepStrictEqual(ins7.map((n) => n.kind), ['instructor', 'instructor', 'instructor', 'instructor'], '오러 고르기 단추');
@@ -1849,10 +1857,10 @@ async function newCharacter(acc, name, gender) {
       const guard7 = npcs7('village').find((n) => n.id === 'guard');
       const admission = npcs7('academy').find((n) => n.id === 'admission');
       const principal = npcs7('academy_hall').find((n) => n.id === 'principal');
-      const garon7 = npcs7('academy_hall').find((n) => n.id === 'garon');
-      const jin7 = npcs7('forest').find((n) => n.id === 'jin');
-      const leon7 = npcs7('academy_hall').find((n) => n.id === 'leon');
-      const seraphina7 = npcs7('academy_hall').find((n) => n.id === 'seraphina');
+      const garon7 = npcs7('academy_room_fire').find((n) => n.id === 'garon');
+      const jin7 = npcs7('academy_room_wind').find((n) => n.id === 'jin');
+      const leon7 = npcs7('academy_room_water').find((n) => n.id === 'leon');
+      const seraphina7 = npcs7('academy_room_earth').find((n) => n.id === 'seraphina');
 
       const acceptScene = async (npcId, questId) => {
         const p = once(cs, 'quest:accepted', 6000);
@@ -2058,6 +2066,8 @@ async function newCharacter(acc, name, gender) {
         const acc = await acceptScene('principal', 's6');
         assert.strictEqual(acc.count, 4);
 
+        /* 2026-11-30 — 교관 네 분은 각자 자기 방에 있습니다: 홀 ↔ 교관실 문 포탈 */
+        await goMap('academy_hall', 'academy_room_water');
         await walkNpc7(leon7);
         const dLeon = await talk7('leon');
         assert.strictEqual(dLeon.name, '물의 오러 교관 레온');
@@ -2065,20 +2075,24 @@ async function newCharacter(acc, name, gender) {
         assert.ok(dLeon.portrait && dLeon.portrait.includes('portrait_leon'), '레온 일러스트 초상화가 대화에 실림');
         assert.ok(dLeon.pages.join(' ').includes('물'), '물의 교관 대사');
         assert.deepStrictEqual(dLeon.storyProgress.map((c) => [c.id, c.progress]), [['s6', 1]], '레온을 만나 1/4');
+        await goMap('academy_room_water', 'academy_hall');
 
+        await goMap('academy_hall', 'academy_room_earth');
         await walkNpc7(seraphina7);
         const dSera = await talk7('seraphina');
         assert.strictEqual(dSera.name, '대지의 오러 교관 세라피나');
         assert.ok(dSera.pages.join(' ').length > 0);
+        await goMap('academy_room_earth', 'academy_hall');
 
+        await goMap('academy_hall', 'academy_room_fire');
         await walkNpc7(garon7);
         const dGaron = await talk7('garon');
         assert.strictEqual(dGaron.name, '불의 오러 교관 가론');
         assert.ok(dGaron.portrait && dGaron.portrait.includes('portrait_garon'), '가론 초상화');
+        await goMap('academy_room_fire', 'academy_hall');
 
-        /* 진은 숲 입구에 — 홀 → 광장 → 숲 */
-        await goMap('academy_hall', 'academy');
-        await goMap('academy', 'forest');
+        /* 진도 자기 방에 — 홀 → 바람의 오러 교관실 */
+        await goMap('academy_hall', 'academy_room_wind');
         await walkNpc7(jin7);
         const dJin = await talk7('jin');
         assert.strictEqual(dJin.name, '바람의 오러 교관 진');
@@ -2088,8 +2102,7 @@ async function newCharacter(acc, name, gender) {
         assert.deepStrictEqual(disk.characters[charS.id].story.active.s6.goals, [1, 1, 1, 1], '목표 네 칸이 파일에 저장');
         ok('장면 6 — 교관 네 분께 인사(talk x4)', '레온 · 세라피나 · 가론 · 진 → 4/4 · 저장');
 
-        await goMap('forest', 'academy');
-        await goMap('academy', 'academy_hall');
+        await goMap('academy_room_wind', 'academy_hall');
         await walkNpc7(principal);
         const done6 = await completeScene('principal', 's6');
         const e6 = gainExp7(STORY.s6.rewardExp);
@@ -2125,12 +2138,14 @@ async function newCharacter(acc, name, gender) {
 
       /* ── 장면 8 「오러 훈련」 — 허수아비 두 번 ── */
       {
+        await goMap('academy_hall', 'academy_room_fire');
         await walkNpc7(garon7);
         const d = await talk7('garon');
         assert.ok(d.pages.join(' ').includes('불의 오러 교관'), '가론 자기소개');
         const acc = await acceptScene('garon', 's8');
         assert.strictEqual(acc.count, 2, '허수아비 두 번');
 
+        await goMap('academy_room_fire', 'academy_hall');
         await goMap('academy_hall', 'academy');
         const dummies = cloudsForMap('academy').filter((c) => c.id !== 'acad-dummy');
         const k1 = await kill7(dummies[0]);
@@ -2144,6 +2159,7 @@ async function newCharacter(acc, name, gender) {
         ok('장면 8 — 허수아비 두 번', dummies[0].name + ' → ' + dummies[1].name + ' · 2/2');
 
         await goMap('academy', 'academy_hall');
+        await goMap('academy_hall', 'academy_room_fire');
         await walkNpc7(garon7);
         const done8 = await completeScene('garon', 's8');
         const e8 = gainExp7(STORY.s8.rewardExp);
@@ -2155,13 +2171,17 @@ async function newCharacter(acc, name, gender) {
 
       /* ── 장면 9 「비밀의 숲 실습」 — 폐허의 벽화 조사 ── */
       {
-        await goMap('academy_hall', 'academy');
-        await goMap('academy', 'forest');
+        await goMap('academy_room_fire', 'academy_hall');
+        await goMap('academy_hall', 'academy_room_wind');
         await walkNpc7(jin7);
         const d = await talk7('jin');
         assert.ok(d.pages.join(' ').includes('야외 실습'), '진의 실습 안내');
         const acc = await acceptScene('jin', 's9');
         assert.strictEqual(acc.goalText, '폐허의 벽화 조사');
+
+        await goMap('academy_room_wind', 'academy_hall');
+        await goMap('academy_hall', 'academy');
+        await goMap('academy', 'forest');
 
         const mural = relic7('forest', 'dragon-mural');
         const farP = once(cs, 'relic:error', 4000);
@@ -2181,6 +2201,9 @@ async function newCharacter(acc, name, gender) {
         cs.emit('relic:inspect', { relicId: 'dragon-mural' });
         assert.strictEqual((await againP).monologue, null, '두 번째 조사에는 혼잣말이 반복되지 않음');
 
+        await goMap('forest', 'academy');
+        await goMap('academy', 'academy_hall');
+        await goMap('academy_hall', 'academy_room_wind');
         await walkNpc7(jin7);
         const done9 = await completeScene('jin', 's9');
         const e9 = gainExp7(STORY.s9.rewardExp);
@@ -2192,8 +2215,7 @@ async function newCharacter(acc, name, gender) {
 
       /* ── 장면 10 「학기의 시작」 — Lv.6 도달 ── */
       {
-        await goMap('forest', 'academy');
-        await goMap('academy', 'academy_hall');
+        await goMap('academy_room_wind', 'academy_hall');
         await walkNpc7(principal);
 
         /* Lv.6이 될 때까지 훈련장 허수아비로 경험치를 채웁니다 (이야기 목표 = 레벨 도달) */
@@ -2285,7 +2307,7 @@ async function newCharacter(acc, name, gender) {
 
         /* ── 설정: 지역 4곳 · 동선 · 권장 레벨 · 1막은 그대로 ── */
         {
-          assert.deepStrictEqual(IDS9, ['village', 'plains', 'academy', 'academy_hall', 'village_house', 'village_inn', 'academy_library', 'academy_shop', 'forest', ...NEW9]);
+          assert.deepStrictEqual(IDS9, ['village', 'plains', 'academy', 'academy_hall', 'village_house', 'village_inn', 'academy_library', 'academy_shop', 'academy_room_fire', 'academy_room_earth', 'academy_room_wind', 'academy_room_water', 'forest', ...NEW9]);
           assert.deepStrictEqual(NEW9.map((k) => R9[k].name),
             ['그림자 늪지', '용굴 협곡', '서리 봉우리', '얼어붙은 고대 유적']);
           assert.deepStrictEqual(ROUTE9, ['village', 'plains', 'academy', 'forest', ...NEW9]);
@@ -2315,7 +2337,7 @@ async function newCharacter(acc, name, gender) {
           for (const k of IDS9) {
             for (const pt of R9[k].portals) edges.add([k, pt.to].sort().join('|'));
           }
-          assert.strictEqual(edges.size, IDS9.length - 1, '지도에 그릴 연결선은 일직선 동선 7개');
+          assert.strictEqual(edges.size, IDS9.length - 1, '지도에 그릴 연결선은 지역 트리 그대로');
           for (let i = 1; i < ROUTE9.length; i++) {
             assert.ok(edges.has([ROUTE9[i - 1], ROUTE9[i]].sort().join('|')),
               ROUTE9[i - 1] + ' ↔ ' + ROUTE9[i] + ' 연결선');
@@ -4206,6 +4228,205 @@ async function newCharacter(acc, name, gender) {
         '팔레트에 홀 그림');
       ok('본관 홀 마스터 시트 55장 — 검은 바탕·닫힌 구멍 투명 · 비율 유지 · bake 연결',
         '바닥 4 · 카펫 7 · 계단 7 · 난간 5 · 벽·창·문 8 · 기둥 4 · 깃발 7 · 가구 12');
+    }
+
+
+    /* ============================================================
+     * 22. 2026-11-30 — 본관 계단 개편 · 4대 오러 교관실(방 4곳)
+     *   영무 님: "교관들은 각자의 방이 있고 그곳에서 만날 수 있게 해주고
+     *            계단이 좀 별로다 뭐가 이상한지 모르겠어?"
+     *   · 홀 계단: 계단실 띠(d −21~−11) 안에서 지그재그 · 꼭대기 = 위층 난간 틈
+     *   · 교관실 4곳: 홀 문 포탈 ↔ 방 현관 발판 포탈 · 방마다 교관 1명
+     * ============================================================ */
+    {
+      const cfg22 = require('../public/config.js');
+      const world22 = require('../public/world.js');
+      const fs22 = require('fs');
+      const path22 = require('path');
+      const tex22 = fs22.readFileSync(path22.join(__dirname, '..', 'public', 'textures.js'), 'utf8');
+      const R22 = cfg22.REGIONS;
+      const H22 = R22.academy_hall;
+      const hc22 = H22.world.hall;
+
+      /* ── ① 계단 구조 — 계단실 안 · 꼭대기는 위층 난간 틈과 맞물림 ── */
+      {
+        const half = hc22.half;
+        assert.strictEqual(hc22.stairs.length, 3, '계단 3개(1↔2·2↔3·3↔4층)');
+        const byK = {};
+        for (const f of hc22.floors) byK[f.k] = f;
+        for (const st of hc22.stairs) {
+          assert.ok(st.lowD >= -half && st.lowD <= -11, '계단 아래 끝이 계단실 안 (d ' + st.lowD + ')');
+          assert.ok(st.highD >= -half && st.highD <= -11, '계단 위 끝이 계단실 안 (d ' + st.highD + ')');
+          assert.notStrictEqual(st.lowD, st.highD, '계단 방향');
+          assert.strictEqual(st.highK, st.lowK + 1, '한 층씩 오릅니다');
+          // 꼭대기 층의 난간 틈이 계단 꼭대기 자리와 맞아야 합니다
+          const up = byK[st.highK];
+          assert.ok(Array.isArray(up.open), '위층 난간 틈');
+          assert.ok(up.open.some((o) => Math.abs(o - st.highD) <= 2), '난간 틈 = 계단 꼭대기 자리');
+        }
+        // 층 높이 이어짐 — 계단 양 끝의 elevOf가 아래층·위층 바닥 높이와 정확히 같아야 합니다
+        const w22 = world22.buildWorld(H22);
+        const E = hc22.elev;
+        const sOf = (k) => hc22.stairs.find((x) => x.highK === k);
+        for (const st of hc22.stairs) {
+          const bot = w22.view.elevOf(0.5 + (st.s1 - 0.5 - st.lowD) / 2 + st.lowD / 2, 0.5); // (아래) 계산용
+          const yBot = w22.view.elevOf((st.s1 - 0.5 + st.lowD) / 2, (st.s1 - 0.5 - st.lowD) / 2);
+          const yTop = w22.view.elevOf((st.s0 + 0.5 + st.highD) / 2, (st.s0 + 0.5 - st.highD) / 2);
+          assert.ok(Math.abs(yBot - (st.lowK - 1) * E) < 0.6, '계단 아래 = ' + st.lowK + '층 바닥 높이');
+          assert.ok(Math.abs(yTop - (st.highK - 1) * E) < 0.6, '계단 위 = ' + st.highK + '층 바닥 높이');
+          void bot;
+        }
+        assert.ok(tex22.indexOf("const stairRun = (st) => {") > 0, '계단 굽기 함수(새 그림)');
+        assert.ok(tex22.indexOf("IM.stairsC") > 0 && tex22.indexOf("pilaster(") > 0, '계단 그림 + 계단실 벽기둥');
+        assert.ok(!/계단실 — 어두운 돌벽/.test(tex22), '예전 어두운 사각 상자 코드는 지움');
+        ok('본관 계단 — 계단실 안 지그재그 3개 · 꼭대기 = 위층 난간 틈 · 층 높이 이어짐',
+          hc22.stairs.map((x) => x.lowK + '→' + x.highK + '층 d' + x.lowD + '~' + x.highD).join(' · '));
+      }
+
+      /* ── ② 교관실 4곳 — 방 설정 · 문 자리와 포탈이 같은 곳 ── */
+      {
+        const rooms = hc22.rooms;
+        assert.strictEqual(rooms.length, 4, '교관실 4곳');
+        assert.deepStrictEqual(rooms.map((r) => r.element), ['fire', 'wind', 'earth', 'water']);
+        assert.deepStrictEqual(rooms.map((r) => r.k), [4, 3, 2, 1], '층마다 한 곳');
+        const KEY = { fire: 'academy_room_fire', wind: 'academy_room_wind', earth: 'academy_room_earth', water: 'academy_room_water' };
+        const WORLD22 = {};
+        for (const r of rooms) {
+          const key = KEY[r.element];
+          const R = R22[key];
+          assert.ok(R, key + ' 지역');
+          assert.strictEqual(R.name, r.name, '방 이름이 홀 문 표찰과 같음');
+          assert.strictEqual(R.world.indoor.style, r.element + '_room', '속성별 실내 분위기');
+          assert.strictEqual(R.portals.length, 1, '방 → 홀 포탈 하나');
+          assert.strictEqual(R.portals[0].to, 'academy_hall', '나가면 본관 홀로');
+          // 방 안: 교관 1명 · spawn·문 발판·교관 자리 모두 걸을 수 있음
+          const npc = cfg22.npcsForMap(key)[0];
+          assert.ok(npc, key + ' 교관');
+          assert.strictEqual(npc.kind, 'instructor', '오러 교관');
+          assert.ok(npc.portrait && npc.portrait.indexOf('portrait_') > 0, '4분할 초상화');
+          const W = world22.buildWorld(R);
+          WORLD22[key] = W;
+          const sp = R.spawn[0];
+          assert.ok(world22.isWalkable(W, sp[0], sp[1]), '들어온 자리가 걸을 수 있음');
+          assert.ok(world22.isWalkable(W, R.portals[0].x, R.portals[0].y), '현관 발판이 걸을 수 있음');
+          const np = world22.findPath(W, sp[0], sp[1], npc.x, npc.y + 1.0);
+          assert.ok(np.length > 0, '들어와서 교관 앞까지 길이 있음');
+          // 홀 쪽 문 포탈 — 방 설정의 층(k)과 자리(d)로 계산한 자리에 놓여 있어야 합니다
+          const floor = hc22.floors.find((f) => f.k === r.k);
+          const s = floor.s0 + 2;
+          const px = (s + r.d) / 2;
+          const py = (s - r.d) / 2;
+          const pt = H22.portals.find((p) => p.to === key);
+          assert.ok(pt, r.name + ' 홀 포탈');
+          assert.ok(Math.abs(pt.x - px) < 0.01 && Math.abs(pt.y - py) < 0.01,
+            '홀 포탈 자리 = 문 자리(d=' + r.d + ', ' + r.k + '층)');
+          assert.strictEqual(pt.ask, r.name + '에 들어가시겠습니까?', '들어가기 안내');
+          assert.strictEqual(pt.action, '들어가기');
+          // 홀에서 그 문 앞까지 걸어갈 수 있어야 합니다
+          const WH = world22.buildWorld(H22);
+          assert.ok(world22.isWalkable(WH, pt.x, pt.y), r.name + ' 문 앞이 걸을 수 있음');
+          const hp = world22.findPath(WH, H22.spawn[0][0], H22.spawn[0][1], pt.x, pt.y);
+          assert.ok(hp.length > 0, r.name + ' 문 앞까지 길');
+          // 방에서 나왔을 때 홀의 그 층 바닥에 서야 합니다
+          const back = R.portals[0].arrive;
+          const e = world22.buildWorld(H22).view.elevOf(back.x, back.y);
+          assert.strictEqual(e, (r.k - 1) * hc22.elev, '나오면 ' + r.k + '층 바닥');
+          assert.ok(world22.isWalkable(WH, back.x, back.y), '나온 자리가 걸을 수 있음');
+        }
+        assert.strictEqual(cfg22.npcsForMap('academy_hall').length, 1, '홀에는 교장님만');
+        assert.strictEqual(cfg22.npcsForMap('academy_hall')[0].id, 'principal');
+        ok('교관실 4곳 — 홀 문 표찰 = 방 이름 · 문 포탈 = 방 현관 발판 · 교관 1명씩',
+          rooms.map((r) => r.k + '층 ' + r.name).join(' · '));
+      }
+
+      /* ── ③ 홀 문 그림(굽기) — 표찰·속성 보석·문 그림을 그리는가 ── */
+      {
+        assert.ok(tex22.indexOf("const roomDoor = (r, yb) =>") > 0, '교관실 문 그리기');
+        assert.ok(tex22.indexOf("plaque(cxp, yb - 172, r.name || '교관실', glow)") > 0, '문 이름 표찰');
+        assert.ok(tex22.indexOf("const roomOf = (k) => (cfg.rooms || []).find") > 0, '층 → 방 찾기');
+        assert.ok(tex22.indexOf("G.fillText(text, cx + 12, cy + 1)") > 0, '표찰 글자');
+        assert.ok(tex22.indexOf("IM.carpetSmall") > 0, '문 앞 속성 융단');
+        assert.ok(tex22.indexOf("const FLOOR_OF_STYLE") > 0, '방마다 바닥(불=짙은 마루·물=돌)');
+        const IW = fs22.readFileSync(path22.join(__dirname, '..', 'public', 'textures.js'), 'utf8');
+        for (const st of ['fire_room', 'earth_room', 'wind_room', 'water_room']) {
+          assert.ok(IW.indexOf('  ' + st + ': {') > 0, 'INTERIOR_STYLE·WALL_SETS에 ' + st);
+        }
+        ok('교관실 문 그림 — 아치 문 + 속성 빛 + 이름 표찰 + 문 앞 융단', '4가지 방 분위기(불·대지·바람·물)');
+      }
+
+      /* ── ④ 서버 — 홀 문 → 방 → 홀로 왕복 · 방 안에서 교관 대화 ── */
+      {
+        const acc22 = await newAccount('r');
+        const ch22 = await newCharacter(acc22, '방지기', 'male');
+        const C22 = await connectPlayer(acc22, ch22.id);
+        const s22 = C22.socket;
+        let pos22 = { x: C22.welcome.you.x, y: C22.welcome.you.y };
+        const walk22 = async (to) => {
+          const dist = Math.hypot(to.x - pos22.x, to.y - pos22.y);
+          const steps = Math.max(1, Math.ceil(dist / 2.5));
+          for (let i = 1; i <= steps; i++) {
+            const t = i / steps;
+            s22.emit('move', { x: Math.round((pos22.x + (to.x - pos22.x) * t) * 100) / 100, y: Math.round((pos22.y + (to.y - pos22.y) * t) * 100) / 100, f: 1 });
+            await sleep(30);
+          }
+          pos22 = { x: to.x, y: to.y };
+          await sleep(150);
+        };
+        const go22 = async (from, to) => {
+          await sleep(BATTLE.mapEnterCooldownMs + 250);
+          const pt = cfg22.REGIONS[from].portals.find((p) => p.to === to);
+          await walk22({ x: pt.x, y: pt.y });
+          const p = once(s22, 'map:changed', 9000);
+          s22.emit('map:enter', { to });
+          const ch = await p;
+          pos22 = { x: ch.you.x, y: ch.you.y };
+          return ch;
+        };
+        // 마을 → 평원 → 아카데미 → 홀 (실제 성문)
+        await go22('village', 'plains');
+        await go22('plains', 'academy');
+        const inHall = await go22('academy', 'academy_hall');
+        assert.strictEqual(inHall.mapId, 'academy_hall');
+        // 홀 1층 문 → 물의 오러 교관실
+        const inWater = await go22('academy_hall', 'academy_room_water');
+        assert.strictEqual(inWater.mapId, 'academy_room_water');
+        assert.strictEqual(inWater.region.name, '물의 오러 교관실');
+        assert.strictEqual(inWater.clouds.length, 0, '방 안 몬스터 0');
+        // 방 안에서 레온과 대화 — 초상화·오러 고르기 그대로
+        const leon = cfg22.npcsForMap('academy_room_water')[0];
+        await walk22({ x: leon.x, y: leon.y + 0.6 });
+        const talkP = once(s22, 'npc:dialog', 6000);
+        s22.emit('npc:talk', { npcId: 'leon' });
+        const dlg = await talkP;
+        assert.strictEqual(dlg.name, '물의 오러 교관 레온');
+        assert.strictEqual(dlg.openJob, true, '오러 고르기');
+        assert.ok(dlg.portrait && dlg.portrait.includes('portrait_leon'), '초상화');
+        // 방 → 홀로 — 나오면 1층 문 앞
+        const backHall = await go22('academy_room_water', 'academy_hall');
+        assert.strictEqual(backHall.mapId, 'academy_hall');
+        assert.deepStrictEqual({ x: backHall.you.x, y: backHall.you.y },
+          R22.academy_room_water.portals[0].arrive, '나온 자리 = 문 앞(1층)');
+        // 2·3·4층 문도 같은 방식으로 왕복
+        for (const key of ['academy_room_earth', 'academy_room_wind', 'academy_room_fire']) {
+          await go22('academy_hall', key);
+          const npc = cfg22.npcsForMap(key)[0];
+          await walk22({ x: npc.x, y: npc.y + 0.6 });
+          const tp = once(s22, 'npc:dialog', 6000);
+          s22.emit('npc:talk', { npcId: npc.id });
+          const d2 = await tp;
+          assert.strictEqual(d2.name, npc.name, key + ' 교관 대화');
+          await go22(key, 'academy_hall');
+        }
+        // 저장 — 방 안 좌표가 디스크에 남는가
+        await go22('academy_hall', 'academy_room_fire');
+        await sleep(700);
+        const disk22 = readStore(DATA_FILE);
+        assert.strictEqual(disk22.characters[ch22.id].mapId, 'academy_room_fire', '방 mapId 저장');
+        s22.close();
+        ok('교관실 왕복 — 홀 문 → 방 → 홀(문 앞) · 방 안에서 교관 대화·초상화',
+          '물·대지·바람·불 네 방 모두 · 방 좌표 저장');
+        await sleep(300);
+      }
     }
 
     c4.close();
