@@ -66,6 +66,55 @@ function segDist(px, py, ax, ay, bx, by) {
 }
 
 /**
+ * 본관 계단 — 모듈형 두 오름판 + 층계참의 칸 사각형.
+ * 굽기(bakeHallScene)와 보행·충돌이 **같은 값**을 쓰도록 여기서 한 번만 계산합니다.
+ *
+ * 설계(2026-11-30 (3)):
+ *   · 오름판 하나는 층 높이의 절반만 오릅니다(아래층 → 층계참 → 위층).
+ *     그림(hall2_stairs_long)의 발치~꼭대기 비율이 그대로 살아 있어 픽셀이 뭉개지지 않습니다.
+ *   · A 판은 x 가 줄수록(x−) 오르고, B 판은 y 가 줄수록(y−) 올라 ㄱ자로 꺾입니다.
+ *     두 판을 나란히 겹쳐 세우므로 계단실이 8~11칸 폭 안에 들어옵니다.
+ *   · 꼭대기는 위층 앞자락(sTop)에, 발치는 아래층 바닥(sTop + 2L + W)에 정확히 닿습니다.
+ *
+ *   stairL  오름판의 달리기(칸, x/y 방향)  stairW  오름판의 폭(칸)
+ *   parts   { kind, axis, x0,x1,y0,y1, e0,e1, flip } — axis 'x'|'y' 이면 그 축이 줄수록 상승
+ */
+function hallStairParts(hall) {
+  const E = hall.elev || 128;
+  const L = hall.stairL || 3.6;
+  const Wd = hall.stairW || 2.4;
+  const out = [];
+  for (const st of hall.stairs || []) {
+    if (st.sTop == null || st.kLow == null) continue;
+    const eLow = ((st.kLow || 1) - 1) * E;
+    const eHigh = ((st.kHigh || 1) - 1) * E;
+    const rise = (eHigh - eLow) / 2;
+    /* ㄱ자 계단: A(x− 오름) → 참(정사각) → B(y− 오름). 세 판이 **겹치지 않고 변으로만** 붙습니다.
+     *   xa + ya = sTop + L + W/2 → B 판 꼭대기(가장 작은 s)가 위층 앞자락에 걸칩니다
+     *   xa − ya = d + 2W       → 계단실 왼쪽 끝이 홀 왼쪽(d)에 붙습니다 */
+    const sxy = st.sTop + L + Wd / 2;
+    const dxy = (st.d != null ? st.d : -21) + 2 * Wd;
+    const xa = (sxy + dxy) / 2;
+    const ya = (sxy - dxy) / 2;
+    const A = { kind: 'flight', axis: 'x', x0: xa, x1: xa + L, y0: ya, y1: ya + Wd, e0: eLow, e1: eLow + rise, flip: false };
+    const M = { kind: 'land', x0: xa - Wd, x1: xa, y0: ya, y1: ya + Wd, e0: eLow + rise, e1: eLow + rise, flip: false };
+    const B = { kind: 'flight', axis: 'y', x0: xa - Wd, x1: xa, y0: ya - L, y1: ya, e0: eLow + rise, e1: eHigh, flip: true };
+    /* 꼭대기 어귀 — 위층 난간 틈과 바닥 참이 이 자리에 놓입니다 */
+    const dTop = (B.x0 + B.x1) / 2 - B.y0;
+    out.push({
+      kLow: st.kLow, kHigh: st.kHigh, eLow, eHigh, rise,
+      sTop: st.sTop, sFoot: st.sTop + 2 * L + 1.5 * Wd,
+      d0: st.d != null ? st.d : -21, d1: (st.d != null ? st.d : -21) + 2 * (L + Wd),
+      dTop,
+      /* 계단실 전체(난간·바닥 참 포함)를 감싸는 칸 사각형 */
+      box: { x0: xa - Wd, x1: xa + L, y0: ya - L, y1: ya + Wd },
+      parts: [A, M, B], A, M, B
+    });
+  }
+  return out;
+}
+
+/**
  * 지역 하나의 타일 지도와 화면 좌표 변환을 만듭니다.
  * 지역이 늘어나도 이 함수를 지역 설정만 바꿔 다시 부르면 됩니다.
  */
@@ -289,11 +338,12 @@ function buildWorld(region) {
    *   hall.stairs []  { s0, s1, lowD, highD, lowK, highK }  계단(왼쪽 d 구간)
    * 바닥은 STONE, 난간·빈 터는 BUILD(막힘)입니다. */
   const hall = cfg.hall || null;
+  const stairParts = hall ? hallStairParts(hall) : [];
   if (hall) {
     for (let i = 0; i < grid.length; i++) grid[i] = TILE.BUILD;
     const half = hall.half || 20;
     const floors = hall.floors || [];
-    const stairs = hall.stairs || [];
+    const gapW = (hall.stairW || 2.7) / 2 + 0.3;
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const s = x + y;
@@ -303,28 +353,30 @@ function buildWorld(region) {
         for (const f of floors) {
           if (s < f.s0 || s >= f.s1) continue;
           walk = true;
-          // 앞쪽 난간 줄 — 계단이 닿는 자리만 엽니다
+          // 앞쪽 난간 줄 — 계단이 올라와 닿는 자리만 엽니다
           if (f.rail === s && Array.isArray(f.open)) {
-            walk = f.open.some((o) => Math.abs(d - o) <= 2);
+            walk = f.open.some((o) => Math.abs(d - o) <= gapW);
           }
           break;
         }
-        if (!walk) {
-          for (const st of stairs) {
-            if (s < st.s0 || s >= st.s1) continue;
-            const lo = Math.min(st.lowD, st.highD);
-            const hi = Math.max(st.lowD, st.highD);
-            if (d > hi) break;                       // 오른쪽은 빈 터(난간)
-            /* 2026-11-30 (2) — 계단은 '아래층과 맞닿은 줄'의 발치(lowD)로만 들어갑니다.
-             * 그 자리를 열어 두면 아래층에서 계단 한가운데를 골라 들어와
-             * 발이 계단 높이까지 순간이동합니다(계단 꼭대기 난간 틈에 걸리던 원인). */
-            if (s >= st.s1 - 1 && Math.abs(d - st.lowD) > 2) { walk = false; continue; }
-            if (d < lo) { walk = false; continue; }
-            walk = true;
-            break;
+        if (walk) set(x, y, TILE.STONE);
+      }
+    }
+    /* 계단실(2026-11-30 (3)) — 오름판·층계참 칸만 걷습니다. 계단실 안의 나머지
+     * (난간 밖·계단 옆 빈 틈)는 막혀 있어 계단 밖으로 떨어지지 않습니다. */
+    for (const st of stairParts) {
+      const b = st.box;
+      for (let y = Math.floor(b.y0); y < Math.ceil(b.y1); y++) {
+        for (let x = Math.floor(b.x0); x < Math.ceil(b.x1); x++) {
+          if (inside(x, y)) set(x, y, TILE.BUILD);
+        }
+      }
+      for (const p of st.parts) {
+        for (let y = Math.floor(p.y0); y < Math.ceil(p.y1); y++) {
+          for (let x = Math.floor(p.x0); x < Math.ceil(p.x1); x++) {
+            if (inside(x, y)) set(x, y, TILE.STONE);
           }
         }
-        if (walk) set(x, y, TILE.STONE);
       }
     }
   }
@@ -375,23 +427,32 @@ function buildWorld(region) {
   const oy = HB;
 
   /* 2026-11-29 — 계단식 홀의 층 높이. 타일 (x,y)의 화면 y에서 elev 만큼 빼면
-   * 그 층 바닥에 발이 닿습니다. 계단 구간에서는 d(=x−y)에 따라 높이가 미끄러집니다. */
+   * 그 층 바닥에 발이 닿습니다. 계단 칸은 오름판·층계참이 정한 높이를 씁니다. */
+  const stairE = (tx, ty) => {
+    for (const st of stairParts) {
+      for (const p of st.parts) {
+        if (tx < p.x0 || tx >= p.x1 || ty < p.y0 || ty >= p.y1) continue;
+        if (p.axis === 'x') {
+          const t = Math.min(1, Math.max(0, (p.x1 - tx) / (p.x1 - p.x0)));
+          return p.e0 + (p.e1 - p.e0) * t;
+        }
+        if (p.axis === 'y') {
+          const t = Math.min(1, Math.max(0, (p.y1 - ty) / (p.y1 - p.y0)));
+          return p.e0 + (p.e1 - p.e0) * t;
+        }
+        return p.e0;
+      }
+    }
+    return null;
+  };
   const elevOf = (tx, ty) => {
     if (!hall) return 0;
+    const se = stairE(tx, ty);
+    if (se != null) return se;
     const s = tx + ty;
-    const d = tx - ty;
     const E = hall.elev || 136;
     for (const f of hall.floors || []) {
       if (s >= f.s0 && s < f.s1) return ((f.k || 1) - 1) * E;
-    }
-    for (const st of hall.stairs || []) {
-      if (s < st.s0 || s >= st.s1) continue;
-      const lo = st.lowD;
-      const hi = st.highD;
-      const t = Math.min(1, Math.max(0, (d - lo) / ((hi - lo) || 1)));
-      const eLow = ((st.lowK || 1) - 1) * E;
-      const eHigh = ((st.highK || 2) - 1) * E;
-      return eLow + (eHigh - eLow) * t;
     }
     return 0;
   };
@@ -448,13 +509,20 @@ function buildWorld(region) {
       for (const f of hall.floors || []) {
         push(toXY(((f.k || 1) - 1) * E));
       }
-      for (const st of hall.stairs || []) {
-        /* 계단은 d(=u)가 정해지면 높이가 곧바로 나옵니다 — 한 번에 정확히 풉니다. */
-        const lo = st.lowD;
-        const hi = st.highD;
-        const t = Math.min(1, Math.max(0, (u - lo) / ((hi - lo) || 1)));
-        const e = ((st.lowK || 1) - 1) * E + (((st.highK || 2) - (st.lowK || 1)) * E) * t;
-        push(toXY(e));
+      /* 2026-11-30 (3) — 계단 칸은 오름판·층계참의 높이가 x·y 에 따라 달라서
+       * 한 번에 풀지 않고, 판마다 몇 번 되짚어 그 자리의 화면 좌표가 누른 점과
+       * 가장 잘 맞는 답을 고릅니다(계단 위를 눌러도 발이 계단에 놓이게). */
+      for (const st of stairParts) {
+        for (const p of st.parts) {
+          let e = (p.e0 + p.e1) / 2;
+          for (let k = 0; k < 5; k++) {
+            const q = toXY(e);
+            const ee = stairE(q.x, q.y);
+            if (ee == null) break;
+            e = ee;
+          }
+          push(toXY(e));
+        }
       }
       if (!cands.length) return toXY(0);
       cands.sort((a, b) => a.err - b.err);
@@ -465,7 +533,8 @@ function buildWorld(region) {
   return {
     region, cfg, W, H, grid, trees, rocks, buildings, plaza, view, inside, at, get,
     wallPieces, walls: cfg.walls || [], plots: cfg.plots || [],
-    starPaving: cfg.starPaving || [], bridges: cfg.bridges || []
+    starPaving: cfg.starPaving || [], bridges: cfg.bridges || [],
+    stairParts
   };
 }
 

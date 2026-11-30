@@ -3960,9 +3960,12 @@ async function newCharacter(acc, name, gender) {
         const fl = hc.floors.slice().sort((a, b) => a.s0 - b.s0);
         for (let i = 1; i < fl.length; i++) {
           assert.ok(fl[i].s0 > fl[i - 1].s1 - 1, '층 사이 간격 ' + i);
-          const st = hc.stairs.find((x) => x.s1 === fl[i].s0);
+          /* 모듈형 계단(2026-11-30 (3)) — 아래층에서 위층으로 오르는 계단 하나가
+           * 위층 앞자락(sTop = 위층 s1)에 닿고, 아래층에서 시작합니다 */
+          const st = hc.stairs.find((x) => x.kLow === fl[i].k);
           assert.ok(st, '층 사이 계단 ' + i);
-          assert.ok(st.lowD !== st.highD, '계단 방향 ' + i);
+          assert.strictEqual(st.kHigh, fl[i - 1].k, '계단 위층 ' + i);
+          assert.strictEqual(st.sTop, fl[i - 1].s1, '계단 꼭대기 = 위층 앞자락 ' + i);
         }
         const WH20 = world20.buildWorld(H);
         // 걷는 칸: 네 층 모두 · 계단 · 4층에서 1층까지 길이 이어짐
@@ -4275,37 +4278,66 @@ async function newCharacter(acc, name, gender) {
       const H22 = R22.academy_hall;
       const hc22 = H22.world.hall;
 
-      /* ── ① 계단 구조 — 계단실 안 · 꼭대기는 위층 난간 틈과 맞물림 ── */
+      /* ── ① 계단 구조 — 모듈형 두 오름판 + 층계참 (2026-11-30 (3) 영무 님 스펙) ── */
       {
         const half = hc22.half;
         assert.strictEqual(hc22.stairs.length, 3, '계단 3개(1↔2·2↔3·3↔4층)');
         const byK = {};
         for (const f of hc22.floors) byK[f.k] = f;
-        for (const st of hc22.stairs) {
-          assert.ok(st.lowD >= -half && st.lowD <= -11, '계단 아래 끝이 계단실 안 (d ' + st.lowD + ')');
-          assert.ok(st.highD >= -half && st.highD <= -11, '계단 위 끝이 계단실 안 (d ' + st.highD + ')');
-          assert.notStrictEqual(st.lowD, st.highD, '계단 방향');
-          assert.strictEqual(st.highK, st.lowK + 1, '한 층씩 오릅니다');
-          // 꼭대기 층의 난간 틈이 계단 꼭대기 자리와 맞아야 합니다
-          const up = byK[st.highK];
-          assert.ok(Array.isArray(up.open), '위층 난간 틈');
-          assert.ok(up.open.some((o) => Math.abs(o - st.highD) <= 2), '난간 틈 = 계단 꼭대기 자리');
-        }
-        // 층 높이 이어짐 — 계단 양 끝의 elevOf가 아래층·위층 바닥 높이와 정확히 같아야 합니다
         const w22 = world22.buildWorld(H22);
         const E = hc22.elev;
-        const sOf = (k) => hc22.stairs.find((x) => x.highK === k);
+        assert.strictEqual(w22.stairParts.length, 3, '계단 부품 3벌');
         for (const st of hc22.stairs) {
-          const bot = w22.view.elevOf(0.5 + (st.s1 - 0.5 - st.lowD) / 2 + st.lowD / 2, 0.5); // (아래) 계산용
-          const yBot = w22.view.elevOf((st.s1 - 0.5 + st.lowD) / 2, (st.s1 - 0.5 - st.lowD) / 2);
-          const yTop = w22.view.elevOf((st.s0 + 0.5 + st.highD) / 2, (st.s0 + 0.5 - st.highD) / 2);
-          assert.ok(Math.abs(yBot - (st.lowK - 1) * E) < 0.6, '계단 아래 = ' + st.lowK + '층 바닥 높이');
-          assert.ok(Math.abs(yTop - (st.highK - 1) * E) < 0.6, '계단 위 = ' + st.highK + '층 바닥 높이');
-          void bot;
+          assert.strictEqual(st.kHigh, st.kLow + 1, '한 층씩 오릅니다');
+          assert.strictEqual(st.sTop, byK[st.kHigh].s1, '꼭대기 = 위층 앞자락');
         }
-        assert.ok(tex22.indexOf("const stairRun = (st) => {") > 0, '계단 굽기 함수(새 그림)');
-        assert.ok(tex22.indexOf("IM.stairLong") > 0, '새 계단 시트 파츠(hall2_stairs_long)로 굽기');
-        assert.ok(tex22.indexOf("hall2_stairs_long") > 0 || tex22.indexOf("pic('hall2_stairs_long')") > 0, '계단 파츠 등록');
+        for (const sp of w22.stairParts) {
+          const { A, M, B } = sp;
+          const eLow = (sp.kLow - 1) * E, eHigh = (sp.kHigh - 1) * E;
+          /* 판 셋이 겹치지 않고 변으로만 붙습니다 — 그림과 충돌 영역이 같은 자리 */
+          const touch = (p, q) => (Math.abs(p.x1 - q.x0) < 1e-6 || Math.abs(p.x0 - q.x1) < 1e-6
+            || Math.abs(p.y1 - q.y0) < 1e-6 || Math.abs(p.y0 - q.y1) < 1e-6);
+          const overlap = (p, q) => Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0) > 1e-6
+            && Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) > 1e-6;
+          assert.ok(!overlap(A, M) && !overlap(M, B) && !overlap(A, B), '판이 겹치지 않음');
+          assert.ok(touch(A, M) && touch(M, B), '판이 변으로 이어짐');
+          /* 높이 — 발치 = 아래층 바닥 · 꼭대기 = 위층 바닥 · 참 = 중간 높이 */
+          const eA = w22.view.elevOf(A.x1 - 0.35, (A.y0 + A.y1) / 2);
+          const eM = w22.view.elevOf((M.x0 + M.x1) / 2, (M.y0 + M.y1) / 2);
+          const eB = w22.view.elevOf((B.x0 + B.x1) / 2, B.y0 + 0.35);
+          assert.ok(Math.abs(eA - eLow) < 12, '발치 = 아래층 바닥 (' + Math.round(eA) + ')');
+          assert.ok(Math.abs(eM - (eLow + eHigh) / 2) < 0.6, '층계참 = 층 높이 절반');
+          assert.ok(Math.abs(eB - eHigh) < 12, '꼭대기 = 위층 바닥 (' + Math.round(eB) + ')');
+          /* 계단 칸은 걸을 수 있고, 계단실 안 나머지는 막힘 */
+          for (const p of [A, M, B]) {
+            assert.ok(world22.isWalkable(w22, (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2), '계단 칸을 걸을 수 있음');
+          }
+          /* 위층 난간 틈이 계단 어귀(dTop)와 맞물림 */
+          const up = byK[sp.kHigh];
+          assert.ok(Array.isArray(up.open) && up.open.some((o) => Math.abs(o - sp.dTop) < 0.8),
+            '위층 난간 틈 = 계단 어귀 d' + sp.dTop.toFixed(1));
+          /* 계단은 홀 안(왼쪽 d −21)에 서고, 층 사이를 실제로 잇습니다 */
+          assert.ok(sp.d0 >= -half - 0.01, '계단실이 홀 왼쪽 안');
+          assert.ok(sp.d1 <= -9, '계단실이 왼쪽 3분의 1 안');
+          assert.ok(sp.sFoot > sp.sTop, '발치가 꼭대기보다 앞(아래)');
+        }
+        /* 위층에서 아래층까지 바닥이 계단으로만 이어집니다 — 층 사이 띠는 계단 칸 빼고 막힘 */
+        for (const up of hc22.floors) {
+          if (up.k === 1) continue;
+          const lo = byK[up.k - 1];
+          let hole = 0;
+          for (let s = up.s1; s < lo.s0; s++) {
+            for (let d = -half; d <= half; d++) {
+              const x = (s + d) / 2, y = (s - d) / 2;
+              if (world22.tileWalkable(w22, Math.floor(x), Math.floor(y))) hole++;
+            }
+          }
+          assert.ok(hole > 0, up.k + '층 ↔ ' + lo.k + '층 사이에 계단으로 난 길');
+        }
+        assert.ok(tex22.indexOf('const stairBay = (st) => {') > 0, '계단 굽기 함수(모듈형)');
+        assert.ok(tex22.indexOf('IM.stairLong') > 0, '새 계단 시트 파츠(hall2_stairs_long)로 굽기');
+        assert.ok(tex22.indexOf('flightArt(st.B)') > 0 && tex22.indexOf('landArt(st.M)') > 0
+          && tex22.indexOf('topLand(st)') > 0, '위층 어귀 참 · 오름판 두 장 · 층계참 조립');
         assert.ok(!/pilaster\(/.test(tex22) && !/8a7f68/.test(tex22), '예전 계단실 회색 상자·벽기둥 코드는 지움');
         // 새 계단 그림 파츠가 hdset.js에 등록되어 있어야 굽기에서 읽힙니다
         const hd22 = fs22.readFileSync(path22.join(__dirname, '..', 'public', 'hdset.js'), 'utf8');
@@ -4315,15 +4347,11 @@ async function newCharacter(acc, name, gender) {
           assert.ok(fs22.existsSync(path22.join(__dirname, '..', 'public', 'assets', 'tileset-hd', 'indoor', 'hall', key + '.png')),
             key + '.png 있음');
         }
-        // 계단 한 단 = 1타일(16px 높이) · 한 층 = 8단 → 층 높이 128
-        assert.strictEqual(hc22.elev, 128, '층 높이 = 8단');
-        for (const st of hc22.stairs) {
-          assert.strictEqual(Math.abs(st.highD - st.lowD), 8, '계단 달리기 8타일(' + st.lowK + '→' + st.highK + '층)');
-        }
-        // 위층 난간이 계단 꼭대기 자리에서 끊겨 있어야 계단이 난간에 막히지 않습니다
+        // 위층 난간이 계단 어귀에서 끊겨 있어야 계단이 난간에 막히지 않습니다
         assert.ok(/const gaps = \(f\.open \|\| \[\]\)/.test(tex22), '난간 틈(계단이 닿는 자리) 계산');
-        ok('본관 계단 — 새 계단 시트로 8단 계단 3개 · 꼭대기 = 위층 난간 틈 · 층 높이 이어짐',
-          hc22.stairs.map((x) => x.lowK + '→' + x.highK + '층 d' + x.lowD + '~' + x.highD).join(' · '));
+        ok('본관 계단 — 모듈형 두 오름판 + 층계참 3벌 · 판 겹침 0 · 높이 이어짐 · 위층 난간 틈',
+          w22.stairParts.map((x) => x.kLow + '→' + x.kHigh + '층 d' + x.d0 + '~' + x.d1.toFixed(1)
+            + ' (발치 s' + x.sFoot.toFixed(1) + ')').join(' · '));
       }
 
       /* ── ② 교관실 4곳 — 방 설정 · 문 자리와 포탈이 같은 곳 ── */

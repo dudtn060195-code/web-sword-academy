@@ -4638,51 +4638,103 @@ function bakeHallScene(scene, world) {
       for (const [a, b] of segs) G.fillRect(a, y, b - a, 26);
     };
 
-    /* ── 계단 — 층과 층 사이 (2026-11-30 (2) · 영무 님 새 계단 시트) ──
-     * 예전에는 계단 자리를 회색 돌 상자로 칠하고 계단 그림을 그 안에 눌러 넣어
-     * 벽에서 떼어 낸 상자처럼 보였습니다(영무 님: "계단 부분이 아직도 어색해").
-     * 이제는 아래층 뒤벽 앞에 계단을 그대로 세웁니다 — 계단 그림(8단)의 한 단이 1타일(32px),
-     * 한 층이 8단이라 아래층 바닥과 위층 발코니 앞자락에 정확히 맞아떨어집니다.
-     * 그림은 tools/hall_stairs_build.py가 영무 님 시트에서 흰 바탕·닫힌 흰 구멍까지 지워 뽑은
-     * 파츠(hall2_*)입니다. 계단이 지나가는 자리만 벽에 옅은 그늘을 드리워 벽 앞에 서 있게 합니다. */
-    const stairRun = (st) => {
-      const upLeft = (st.highD || 0) < (st.lowD || 0);        // 왼쪽으로 오르는 계단인가
-      const eLow = ((st.lowK || 1) - 1) * E;
-      const eHigh = ((st.highK || 1) - 1) * E;
-      const dA = Math.min(st.lowD, st.highD);
-      const dB = Math.max(st.lowD, st.highD);
-      const runX0 = X(dA), runX1 = X(dB);
-      const yFoot = Y(st.s1, eLow) + 20;    // 아래층 바닥에 닿는 발치
-      const yHead = Y(st.s0, eHigh) + 3;    // 위층 발코니 앞자락 (꼭대기)
-      if (yFoot <= yHead) return;
-      const im = IM.stairLong || IM.stairLongB || IM.stairsC || IM.stairsB || IM.stairsA;
-      if (!im) return;
-
-      /* ① 계단 뒤 벽은 그대로 두고, 계단 그림 자체의 명암으로 벽 앞에 서 있게 합니다.
-       *    (사각 그늘을 깔면 벽에 회색 상자가 다시 생깁니다 — 2026-11-30 (2) 지움) */
-      /* ② 계단 그림 — 발치가 아래층 바닥에 닿고 꼭대기가 위층 앞자락에 걸칩니다.
-       *    오른쪽으로 오르는 계단은 같은 그림을 좌우로 뒤집어 씁니다.
-       *    그림의 한 단이 1타일이라 가로·세로를 각각 칸에 맞추면(≈5%) 계단 선이 바닥과 어긋나지 않습니다. */
-      const inset = 2;
-      const w = (runX1 - runX0) - inset * 2;
-      const h = (yFoot - yHead) + 2;
-      blit(im, runX0 + inset, yHead, w, h, !upLeft);
-
-      /* ③ 발치 접지 그늘 — 계단이 바닥에 닿아 있다는 것만 옅은 타원으로 */
-      const cxFoot = (runX0 + runX1) / 2;
-      const rxFoot = (runX1 - runX0) * 0.5;
+    /* ── 계단 — 모듈형 두 오름판 + 층계참 (2026-11-30 (3) · 영무 님 상세 스펙) ──
+     * 한 장의 큰 그림을 늘려 붙이는 방식을 버리고, 시트의 파츠를 건축 구조로 조립합니다.
+     *   · 오름판 A(x− 로 오름, 그림 그대로) → 층계참(참) → 오름판 B(y− 로 오름, 좌우 뒤집기)
+     *   · 오름판 하나가 층 높이의 절반(64px)만 올라 그림의 비율이 살아 있습니다(참은 가운데).
+     *   · 발치는 아래층 바닥에, 꼭대기는 위층 앞자락에 정확히 앉고, 꼭대기 참이
+     *     위층 난간 틈으로 이어집니다(계단참 → 발코니).
+     * 칸 사각형은 world.js 의 hallStairParts() 가 정한 값 그대로 씁니다 —
+     * 보행·충돌 높이와 그림이 같은 좌표를 쓰므로 그래픽과 충돌 영역이 어긋나지 않습니다. */
+    const stairArt = (world && world.stairParts) || [];
+    const flightArt = (p) => {
+      const im = p.flip
+        ? (IM.stairLongB || IM.stairLong || IM.stairMid)
+        : (IM.stairLong || IM.stairLongB || IM.stairMid);
+      if (!im) return false;
+      const ext = (p.x1 - p.x0) + (p.y1 - p.y0);        // 그림이 덮는 d·s 폭(칸)
+      const wpx = ext * 32;
+      const hpx = ext * 16 + (p.e1 - p.e0) + 24;        // 발치~꼭대기 + 난간 손잡이
+      const dmin = p.x0 - p.y1;
+      const smax = p.x1 + p.y1;
+      /* 그림의 발치(아래 모서리)를 (dmin, smax) 칸에 앉힙니다 — 계단 선이 바닥 격자와 맞습니다 */
+      blit(im, X(dmin), Y(smax, p.e0) + 3 - hpx, wpx, hpx, !!p.flip);
+      return true;
+    };
+    const landArt = (p) => {
+      const im = IM.landCarpet || IM.platformC || IM.platform || IM.landMarble;
+      if (!im) return false;
+      const ext = (p.x1 - p.x0) + (p.y1 - p.y0);
+      const wpx = ext * 32;
+      const hpx = wpx * im.height / im.width;
+      const dmin = p.x0 - p.y1;
+      const smax = p.x1 + p.y1;
+      /* 참의 윗면이 참 높이(e0)에 오도록 슬래브 두께만큼 내려 앉힙니다 */
+      blit(im, X(dmin), Y(smax, p.e0) + 34 - hpx, wpx, hpx, false);
+      return true;
+    };
+    /** 위층 어귀의 참 — 발코니 앞자락에서 계단 꼭대기까지 바닥을 이어 줍니다.
+     *  바닥과 같은 체크 대리석으로 깔고, 앞면에 돌 두께를 보여 계단이 떠 보이지 않게 합니다. */
+    const topLand = (st) => {
+      const Wd = (world && world.cfg && world.cfg.hall && world.cfg.hall.stairW) || 2.7;
+      const dc = (st.dTop != null) ? st.dTop : (st.d0 + st.d1) / 2;
+      const dA = dc - Wd / 2, dB = dc + Wd / 2;
+      const sA = st.sTop - 1.2, sB = st.sTop + Wd / 2 + 0.5;
+      const e = st.eHigh;
+      const quad = (a0, a1, b0, b1, col) => path([
+        [X(a0), Y(b0, e)], [X(a1), Y(b0, e)], [X(a1), Y(b1, e)], [X(a0), Y(b1, e)]
+      ], col);
+      const yB = Y(sB, e);
+      // 슬래브 앞면(돌 두께) — 참이 떠 있지 않게, 발코니 바닥 슬래브와 같은 톤
+      const gF = G.createLinearGradient(0, yB, 0, yB + 17);
+      gF.addColorStop(0, '#e7dcc5');
+      gF.addColorStop(0.35, '#cabfa8');
+      gF.addColorStop(1, '#7d7364');
+      G.fillStyle = gF;
+      G.fillRect(X(dA), yB, X(dB) - X(dA), 17);
+      G.fillStyle = '#f6efdc';
+      G.fillRect(X(dA), yB - 1, X(dB) - X(dA), 2);
+      // 바닥면 — 체크 대리석, 발코니 바닥과 같은 톤
       G.save();
-      G.translate(cxFoot, yFoot - 2);
-      G.scale(1, 0.22);
-      const gFoot = G.createRadialGradient(0, 0, 2, 0, 0, rxFoot);
-      gFoot.addColorStop(0, 'rgba(0,0,0,0.26)');
-      gFoot.addColorStop(0.65, 'rgba(0,0,0,0.12)');
-      gFoot.addColorStop(1, 'rgba(0,0,0,0)');
-      G.fillStyle = gFoot;
       G.beginPath();
-      G.arc(0, 0, rxFoot, 0, Math.PI * 2);
-      G.fill();
+      G.moveTo(X(dA), Y(sA, e));
+      G.lineTo(X(dB), Y(sA, e));
+      G.lineTo(X(dB), Y(sB, e));
+      G.lineTo(X(dA), Y(sB, e));
+      G.closePath();
+      G.clip();
+      for (let s = Math.floor(sA); s < sB + 1; s++) {
+        for (let d = Math.floor(dA) - 1; d < dB + 1; d++) {
+          const cx = X(d), cy = Y(s, e);
+          const light = (((d + s) % 2) + 2) % 2 === 0;
+          path([[cx, cy - 16], [cx + 32, cy], [cx, cy + 16], [cx - 32, cy]],
+            light ? '#e4dcc9' : '#bfb5a3');
+          G.strokeStyle = 'rgba(120,110,94,0.20)';
+          G.lineWidth = 1;
+          G.beginPath();
+          G.moveTo(cx - 32, cy);
+          G.lineTo(cx, cy - 16);
+          G.lineTo(cx + 32, cy);
+          G.lineTo(cx, cy + 16);
+          G.closePath();
+          G.stroke();
+        }
+      }
+      // 앞자락 그늘 — 발코니 바닥처럼 가장자리가 어둡게
+      const gS = G.createLinearGradient(0, Y(sB, e) - 26, 0, Y(sB, e));
+      gS.addColorStop(0, 'rgba(28,20,12,0)');
+      gS.addColorStop(1, 'rgba(28,20,12,0.22)');
+      G.fillStyle = gS;
+      G.fillRect(X(dA) - 2, Y(sB, e) - 26, X(dB) - X(dA) + 4, 26);
       G.restore();
+    };
+    const stairBay = (st) => {
+      /* 위층 어귀 참을 먼저 깔고 오름판을 그 위에 세웁니다 —
+       * 참이 계단 꼭대기를 덮어 '선반'처럼 보이던 것을 바로잡았습니다(2026-11-30 (3)). */
+      topLand(st);                // 위층 어귀 참(발코니 바닥 이음)
+      flightArt(st.B);           // 뒤(위층 쪽) 판
+      landArt(st.M);              // 층계참
+      flightArt(st.A);            // 앞(아래층 쪽) 판
     };
 
     /* ── 층 사이 그늘(층 아래 어두운 마감) — 검은 구멍이 남지 않게 ── */
@@ -4758,11 +4810,13 @@ function bakeHallScene(scene, world) {
         if (IM.banH) blitBase(IM.banH, X(-4), wallTop + 74, 220, false, 108);
       } else if (f.k === 3) {
         if (IM.banH) blitBase(IM.banH, X(-3), wallTop + 150, 230, false, 116);
-        if (IM.banVLong) { blitBase(IM.banVLong, X(-18), wallTop + 150, null, false, 120, 120); blitBase(IM.banVLong, X(17), wallTop + 150, null, false, 120, 120); }
+        /* 2026-11-30 (3) — 왼쪽(d −18)은 계단실 자리라 오른쪽 배너만 남깁니다 */
+        if (IM.banVLong) blitBase(IM.banVLong, X(17), wallTop + 150, null, false, 120, 120);
         if (IM.window) blitBase(IM.window, X(-8), yb - 34, null, false, 150, 150);
       } else if (f.k === 2) {
         if (IM.banH) blitBase(IM.banH, X(-4), wallTop + 140, 220, false, 116);
-        if (IM.banWall) { blitBase(IM.banWall, X(-17), wallTop + 140, null, false, 120, 120); blitBase(IM.banWall, X(16.5), wallTop + 140, null, false, 120, 120); }
+        /* 2026-11-30 (3) — 왼쪽(d −17)은 계단실이 서는 자리라 배너를 오른쪽으로 옮겼습니다 */
+        if (IM.banWall) blitBase(IM.banWall, X(16.5), wallTop + 140, null, false, 120, 120);
         if (IM.window) blitBase(IM.window, X(-8.5), yb - 34, null, false, 150, 150);
       } else {
         if (IM.banH) blitBase(IM.banH, X(-3), wallTop + 142, 220, false, 116);
@@ -4835,11 +4889,11 @@ function bakeHallScene(scene, world) {
       inlay(f, e);
       floorDecor(f, e);
       railRun(f, e);
+      /* 이 층에서 위층으로 오르는 계단은 이 층을 다 그린 뒤에 세웁니다 (2026-11-30 (3)).
+       * 계단 발치는 이 층 바닥·벽 앞에 서고, 앞쪽(아래) 층은 나중에 그려져
+       * 계단 아래를 자연스럽게 가립니다 — 예전처럼 맨 위에 붙여 "스티커"처럼 보이지 않습니다. */
+      for (const st of stairArt) if (st.kLow === f.k) stairBay(st);
     }
-
-    /* 계단은 모든 층을 그린 뒤에 세웁니다 (2026-11-30 (2)) — 계단 꼭대기는 위층 발코니 앞자락에
-     * 걸쳐야 하는데, 위층을 나중에 그리면 위층 발코니 밑 그늘이 계단 꼭대기를 덮어 버립니다. */
-    for (const st of stairs) stairRun(st);
 
     /* 입구 — 1층 앞 가장자리. 가운데는 열린 아치 */
     {
