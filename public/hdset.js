@@ -175,6 +175,29 @@ const HD_SET = {
   "hall_wall_window": { src: "assets/tileset-hd/indoor/hall/hall_wall_window.png", w: 150, h: 118, ax: 0.5, label: "아카데미 벽(창)" },
   "hall_window": { src: "assets/tileset-hd/indoor/hall/hall_window.png", w: 110, h: 122, ax: 0.5, label: "아치 창" },
   /* ── 본관 홀 목록 끝 ── */
+  /* ── 본관 계단(2026-11-30 (2) · 영무 님 새 계단 시트) — tools/hall_stairs_build.py가 만든 목록 ──
+   * 흰 바탕은 물론 난간 기둥 사이·계단참 아래의 닫힌 흰 구멍까지 투명으로 지웠습니다.
+   * 한 단 1타일(32px) · 한 층 8단 — bakeHallScene의 stairRun()이 이 그림으로 층을 잇습니다. */
+  "hall2_stairs_long": { src: "assets/tileset-hd/indoor/hall/hall2_stairs_long.png", w: 263, h: 189, ax: 0.5, label: "긴 계단(8단·양쪽 난간)" },
+  "hall2_stairs_long_b": { src: "assets/tileset-hd/indoor/hall/hall2_stairs_long_b.png", w: 253, h: 189, ax: 0.5, label: "긴 계단(8단·양쪽 난간 B)" },
+  "hall2_stairs_mid": { src: "assets/tileset-hd/indoor/hall/hall2_stairs_mid.png", w: 219, h: 163, ax: 0.5, label: "중간 계단(6단)" },
+  "hall2_stairs_mid_b": { src: "assets/tileset-hd/indoor/hall/hall2_stairs_mid_b.png", w: 216, h: 183, ax: 0.5, label: "중간 계단(6단 B)" },
+  "hall2_stairs_short": { src: "assets/tileset-hd/indoor/hall/hall2_stairs_short.png", w: 171, h: 153, ax: 0.5, label: "짧은 계단(3단)" },
+  "hall2_stairs_short_b": { src: "assets/tileset-hd/indoor/hall/hall2_stairs_short_b.png", w: 154, h: 144, ax: 0.5, label: "짧은 계단(3단 B)" },
+  "hall2_stairs_top": { src: "assets/tileset-hd/indoor/hall/hall2_stairs_top.png", w: 179, h: 125, ax: 0.5, label: "계단 꼭대기 참(카펫 한 단)" },
+  "hall2_land_carpet": { src: "assets/tileset-hd/indoor/hall/hall2_land_carpet.png", w: 206, h: 130, ax: 0.5, label: "계단참(카펫)" },
+  "hall2_land_marble": { src: "assets/tileset-hd/indoor/hall/hall2_land_marble.png", w: 221, h: 145, ax: 0.5, label: "계단참(대리석)" },
+  "hall2_land_rail": { src: "assets/tileset-hd/indoor/hall/hall2_land_rail.png", w: 232, h: 158, ax: 0.5, label: "계단참(난간·카펫)" },
+  "hall2_land_steps": { src: "assets/tileset-hd/indoor/hall/hall2_land_steps.png", w: 213, h: 161, ax: 0.5, label: "계단참(카펫·두 단)" },
+  "hall2_land_steps_b": { src: "assets/tileset-hd/indoor/hall/hall2_land_steps_b.png", w: 191, h: 160, ax: 0.5, label: "계단참(카펫·두 단 B)" },
+  "hall2_rail_ramp": { src: "assets/tileset-hd/indoor/hall/hall2_rail_ramp.png", w: 160, h: 165, ax: 0.5, label: "계단 난간(비스듬)" },
+  "hall2_rail_ramp_b": { src: "assets/tileset-hd/indoor/hall/hall2_rail_ramp_b.png", w: 147, h: 160, ax: 0.5, label: "계단 난간(비스듬 B)" },
+  "hall2_rail_end": { src: "assets/tileset-hd/indoor/hall/hall2_rail_end.png", w: 92, h: 116, ax: 0.5, label: "난간 끝(벽 붙음)" },
+  "hall2_rail_turn": { src: "assets/tileset-hd/indoor/hall/hall2_rail_turn.png", w: 221, h: 102, ax: 0.5, label: "난간 모서리(ㄱ자)" },
+  "hall2_platform": { src: "assets/tileset-hd/indoor/hall/hall2_platform.png", w: 254, h: 170, ax: 0.5, label: "넓은 계단참(카펫)" },
+  "hall2_platform_b": { src: "assets/tileset-hd/indoor/hall/hall2_platform_b.png", w: 262, h: 168, ax: 0.5, label: "넓은 계단참(카펫 B)" },
+  "hall2_platform_c": { src: "assets/tileset-hd/indoor/hall/hall2_platform_c.png", w: 231, h: 156, ax: 0.5, label: "넓은 계단참(대리석)" },
+  /* ── 본관 계단 목록 끝 ── */
   /* ── NPC 도트 21명(2026-11-29) — tools/npc_extract.py가 영무 님 시트에서 뽑은 목록 ──
    * 흰 배경(다리 사이 구멍까지)을 투명으로 지우고 게임 화면 크기(높이 54~62px)로 줄였습니다.
    * config.js NPCS의 look 이름과 같습니다. */

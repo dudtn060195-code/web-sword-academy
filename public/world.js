@@ -312,7 +312,14 @@ function buildWorld(region) {
         if (!walk) {
           for (const st of stairs) {
             if (s < st.s0 || s >= st.s1) continue;
-            if (d > Math.max(st.lowD, st.highD)) break;   // 오른쪽은 빈 터(난간)
+            const lo = Math.min(st.lowD, st.highD);
+            const hi = Math.max(st.lowD, st.highD);
+            if (d > hi) break;                       // 오른쪽은 빈 터(난간)
+            /* 2026-11-30 (2) — 계단은 '아래층과 맞닿은 줄'의 발치(lowD)로만 들어갑니다.
+             * 그 자리를 열어 두면 아래층에서 계단 한가운데를 골라 들어와
+             * 발이 계단 높이까지 순간이동합니다(계단 꼭대기 난간 틈에 걸리던 원인). */
+            if (s >= st.s1 - 1 && Math.abs(d - st.lowD) > 2) { walk = false; continue; }
+            if (d < lo) { walk = false; continue; }
             walk = true;
             break;
           }
@@ -413,18 +420,45 @@ function buildWorld(region) {
     },
 
     /** 화면 좌표 → 타일 좌표(실수). 계단식 홀은 층 높이 때문에 몇 번 되짚어 풉니다. */
-    toTile(px, py) {
+    toTile(px, py, hint) {
       const u = (px - ox) / HA;
-      let v = (py - oy) / HB;
-      if (hall) {
-        for (let i = 0; i < 4; i++) {
-          const sx = (u + v) / 2;
-          const sy = (v - u) / 2;
-          const e = elevOf(sx, sy) / HB;
-          v = (py - oy) / HB + e;
-        }
+      const toXY = (e) => {
+        const v = (py - oy + (e || 0)) / HB;
+        return { x: (u + v) / 2, y: (v - u) / 2 };
+      };
+      if (!hall) return toXY(0);
+
+      /* 2026-11-30 (2) — 예전에는 한 가지 높이만 가정하고 네 번 되짚어 풀었는데,
+       * 층이 높아지면 엉뚱한 층의 자리로 수렴해 클릭한 곳과 다른 자리로 걸어갔습니다.
+       * 이제는 '층마다·계단마다' 풀어 보고, 그 자리의 화면 좌표가 누른 점과 가장 잘 맞는
+       * 답을 고릅니다(발놀림·클릭 이동이 층을 정확히 오가게). */
+      const E = hall.elev || 128;
+      const cands = [];
+      const push = (p) => {
+        const c = {
+          x: ox + (p.x - p.y) * HA,
+          y: oy + (p.x + p.y) * HB - elevOf(p.x, p.y)
+        };
+        let err = Math.abs(c.x - px) + Math.abs(c.y - py);
+        /* 같은 화면 자리에 '한 층 위·더 안쪽'과 '한 층 아래·더 바깥'이 겹칩니다.
+         * 지금 서 있는 자리(hint)에서 가까운 쪽을 고릅니다 — 누른 곳과 이어지는 층. */
+        if (hint) err += Math.min(6, Math.hypot(p.x - hint.x, p.y - hint.y) * 0.12);
+        cands.push({ p, err });
+      };
+      for (const f of hall.floors || []) {
+        push(toXY(((f.k || 1) - 1) * E));
       }
-      return { x: (u + v) / 2, y: (v - u) / 2 };
+      for (const st of hall.stairs || []) {
+        /* 계단은 d(=u)가 정해지면 높이가 곧바로 나옵니다 — 한 번에 정확히 풉니다. */
+        const lo = st.lowD;
+        const hi = st.highD;
+        const t = Math.min(1, Math.max(0, (u - lo) / ((hi - lo) || 1)));
+        const e = ((st.lowK || 1) - 1) * E + (((st.highK || 2) - (st.lowK || 1)) * E) * t;
+        push(toXY(e));
+      }
+      if (!cands.length) return toXY(0);
+      cands.sort((a, b) => a.err - b.err);
+      return cands[0].p;
     }
   };
 

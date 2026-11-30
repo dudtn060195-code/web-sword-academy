@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- 본관 홀 굽기(bakeHallScene)만 브라우저에서 1:1로 꺼내 보는 미리보기.
+     게임을 띄우지 않고 그림만 확인합니다 — tools/bake_preview.py가 스크린샷을 찍습니다. -->
+<html lang="ko">
+<meta charset="utf-8">
+<body style="margin:0;background:#101010">
+<div id="wrap"></div>
+<script>window.Phaser = { Textures: { FilterMode: { NEAREST: 0 } } };</script>
+<script src="/public/hdset.js"></script>
+<script src="/public/config.js"></script>
+<script src="/public/world.js"></script>
+<script src="/public/textures.js"></script>
+<script>
+window.__HALL_OFF = (new URLSearchParams(location.search).get('off') || '').split(',').filter(Boolean);
+function hdKey(scene, name) {
+  return (name && scene && scene.textures && scene.textures.exists('art-hd_' + name)) ? 'art-hd_' + name : null;
+}
+
+function makeScene() {
+  const store = {};
+  return {
+    textures: {
+      exists: (k) => !!store[k],
+      get: (k) => store[k],
+      createCanvas(key, w, h) {
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const t = { canvas: cv, context: cv.getContext('2d'), getSourceImage: () => cv, refresh() {}, setFilter() {} };
+        store[key] = t;
+        return t;
+      },
+      _store: store
+    }
+  };
+}
+
+function loadImg(src) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error('img ' + src));
+    im.src = src;
+  });
+}
+
+async function boot() {
+  const world = buildWorld(REGIONS.academy_hall);
+  const scene = makeScene();
+  const names = Object.keys(HD_SET).filter((n) => /^hall/.test(n));
+  const missing = [];
+  await Promise.all(names.map(async (n) => {
+    try {
+      const im = await loadImg('/public/' + HD_SET[n].src);
+      scene.textures._store['art-hd_' + n] = { getSourceImage: () => im };
+    } catch (e) { missing.push(n); }
+  }));
+  const key = bakeHallScene(scene, world);
+  const src = scene.textures.get(key).getSourceImage();
+  const wrap = document.getElementById('wrap');
+  src.style.display = 'block';
+  src.style.width = src.width + 'px';
+  wrap.appendChild(src);
+  window.__bake = { w: src.width, h: src.height, missing };
+  window.__bakeReady = true;
+}
+boot().catch((e) => { window.__bakeError = String(e && e.stack || e); window.__bakeReady = true; });
+</script>
+</body>
+</html>

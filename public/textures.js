@@ -4383,6 +4383,21 @@ function bakeHallScene(scene, world) {
     stairsD: pic('hall_stairs_d'),
     stairsWide: pic('hall_stairs_wide'),
     stairsSmall: pic('hall_stairs_small'),
+    /* 2026-11-30 (2) — 영무 님 새 계단 시트 파츠 (tools/hall_stairs_build.py) */
+    stairLong: pic('hall2_stairs_long'),
+    stairLongB: pic('hall2_stairs_long_b'),
+    stairMid: pic('hall2_stairs_mid'),
+    stairShort: pic('hall2_stairs_short'),
+    stairTop: pic('hall2_stairs_top'),
+    landCarpet: pic('hall2_land_carpet'),
+    landMarble: pic('hall2_land_marble'),
+    landRail: pic('hall2_land_rail'),
+    landSteps: pic('hall2_land_steps'),
+    railRamp: pic('hall2_rail_ramp'),
+    railEnd: pic('hall2_rail_end'),
+    railTurn: pic('hall2_rail_turn'),
+    platform: pic('hall2_platform'),
+    platformC: pic('hall2_platform_c'),
     desk: pic('hall_desk'),
     stool: pic('hall_stool'),
     bookcase: pic('hall_bookcase'),
@@ -4568,110 +4583,106 @@ function bakeHallScene(scene, world) {
       }
     };
 
-    /* ── 난간(발코니) ── */
+    /* ── 난간(발코니) ──
+     * 2026-11-30 (2) — 계단이 올라와 닿는 자리(f.open)는 난간을 잘라 틈을 내고,
+     * 틈 양옆은 난간 기둥으로 마감합니다. 예전에는 틈 폭이 40px(1.25타일)뿐이라
+     * 계단이 난간에 가려 '막혀' 보였습니다. 이제 틈 = 계단이 닿는 폭(2타일). */
     const railRun = (f, e) => {
       if (!(f.rail > 0)) return;
       const y = Y(f.rail + 1, e) + 4;
       const H = 60;
-      const gap = (f.open && f.open.length) ? f.open[0] : null;
-      const skip = gap == null ? null : (cx) => Math.abs(cx - X(gap)) < 40;
-      if (IM.rail && tileRun(IM.rail, -half, half, y, H, skip)) {
-        // 난간 아래 그늘
-        const g = G.createLinearGradient(0, y, 0, y + 26);
-        g.addColorStop(0, 'rgba(0,0,0,0.30)');
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        G.fillStyle = g;
-        G.fillRect(X(-half), y, half * 64, 26);
-        return;
+      const xa = X(-half);
+      const xb = X(half);
+      const gaps = (f.open || []).map((o) => [X(o) - 66, X(o) + 66]);
+      // 틈을 비켜 난간을 이어 붙일 구간들
+      let segs = [[xa, xb]];
+      for (const g of gaps) {
+        const next = [];
+        for (const [a, b] of segs) {
+          if (g[1] <= a || g[0] >= b) { next.push([a, b]); continue; }
+          if (g[0] > a) next.push([a, g[0]]);
+          if (g[1] < b) next.push([g[1], b]);
+        }
+        segs = next;
       }
-      // 그림이 없을 때 — 예전 난간
-      const seg = (a, b) => {
-        if (b - a < 0.4) return;
-        fill(a, b, y - 12, y + 4, C.base);
-        for (let d = a + 0.25; d < b - 0.15; d += 0.6) fill(d, d + 0.22, y - 38, y - 12, C.cornice);
-        fill(a, b, y - 50, y - 38, C.cornice);
-      };
-      if (gap == null) seg(-half, half);
-      else { seg(-half, gap - 2); seg(gap + 2, half); }
+      if (IM.rail) {
+        for (const [a, b] of segs) {
+          if (b - a < 20) continue;
+          const w = H * IM.rail.width / IM.rail.height;
+          for (let x = a; x < b; x += w - 1) blit(IM.rail, x, y - H, w, H);
+        }
+      } else {
+        const seg = (a, b) => {
+          if (b - a < 12) return;
+          const d0 = (a - X(0)) / 32;
+          const d1 = (b - X(0)) / 32;
+          fill(d0, d1, y - 12, y + 4, C.base);
+          for (let d = d0 + 0.25; d < d1 - 0.15; d += 0.6) fill(d, d + 0.22, y - 38, y - 12, C.cornice);
+          fill(d0, d1, y - 50, y - 38, C.cornice);
+        };
+        for (const [a, b] of segs) seg(a, b);
+      }
+      // 틈 양옆 마감 기둥 — 난간이 뚝 끊기지 않게
+      for (const g of gaps) {
+        for (const p of [g[0], g[1]]) {
+          if (p <= xa + 2 || p >= xb - 2) continue;
+          if (IM.pillarTall) blitBase(IM.pillarTall, p, y + 2, null, p === g[0], 62, 62);
+          else fillPx(p - 6, p + 6, y - 42, y + 2, C.cornice);
+        }
+      }
+      // 난간 아래 그늘
+      const g2 = G.createLinearGradient(0, y, 0, y + 26);
+      g2.addColorStop(0, 'rgba(0,0,0,0.30)');
+      g2.addColorStop(1, 'rgba(0,0,0,0)');
+      G.fillStyle = g2;
+      for (const [a, b] of segs) G.fillRect(a, y, b - a, 26);
     };
 
-    /* ── 계단 — 층과 층 사이 계단실 (2026-11-30 새로 그림) ──
-     * 계단은 아래층 뒤벽 앞에 세운 계단실 안에서 위층 발코니로 올라갑니다.
-     * 예전에는 계단실 자리를 어두운 사각 상자로 칠한 뒤 계단 그림을 그 안에 눌러 넣어
-     * (게다가 위·아래 높이가 뒤바뀌어) 벽에서 떼어 낸 상자처럼 보였습니다.
-     * 이제는 아래층 뒤벽·벽 띠를 그대로 두고 그 앞에 계단을 세웁니다 — 좌우는 벽기둥으로,
-     * 위는 위층 발코니 슬래브 면으로, 아래는 걸레받이·문턱으로 이어 붙입니다. */
+    /* ── 계단 — 층과 층 사이 (2026-11-30 (2) · 영무 님 새 계단 시트) ──
+     * 예전에는 계단 자리를 회색 돌 상자로 칠하고 계단 그림을 그 안에 눌러 넣어
+     * 벽에서 떼어 낸 상자처럼 보였습니다(영무 님: "계단 부분이 아직도 어색해").
+     * 이제는 아래층 뒤벽 앞에 계단을 그대로 세웁니다 — 계단 그림(8단)의 한 단이 1타일(32px),
+     * 한 층이 8단이라 아래층 바닥과 위층 발코니 앞자락에 정확히 맞아떨어집니다.
+     * 그림은 tools/hall_stairs_build.py가 영무 님 시트에서 흰 바탕·닫힌 흰 구멍까지 지워 뽑은
+     * 파츠(hall2_*)입니다. 계단이 지나가는 자리만 벽에 옅은 그늘을 드리워 벽 앞에 서 있게 합니다. */
     const stairRun = (st) => {
       const upLeft = (st.highD || 0) < (st.lowD || 0);        // 왼쪽으로 오르는 계단인가
       const eLow = ((st.lowK || 1) - 1) * E;
       const eHigh = ((st.highK || 1) - 1) * E;
-      const d0 = Math.min(st.lowD, st.highD);
-      const d1 = Math.max(st.lowD, st.highD);
-      const x0 = X(d0);
-      const x1 = X(d1);
-      const yTop = Y(st.s0, eHigh) + 16;   // 위층 발코니 슬래브 면 아래에서 시작
-      const yBot = Y(st.s1, eLow) + 18;    // 아래층 바닥에 닿는 발밑
-      const SW = x1 - x0;
-      const SH = yBot - yTop;
+      const dA = Math.min(st.lowD, st.highD);
+      const dB = Math.max(st.lowD, st.highD);
+      const runX0 = X(dA), runX1 = X(dB);
+      const yFoot = Y(st.s1, eLow) + 20;    // 아래층 바닥에 닿는 발치
+      const yHead = Y(st.s0, eHigh) + 3;    // 위층 발코니 앞자락 (꼭대기)
+      if (yFoot <= yHead) return;
+      const im = IM.stairLong || IM.stairLongB || IM.stairsC || IM.stairsB || IM.stairsA;
+      if (!im) return;
 
-      /* 계단실 안쪽 — 벽과 같은 돌이지만 한 겹 들어간 면(반음영 석벽 + 줄눈)이라
-       * 홀 벽의 금박 띠가 계단실 안으로 비치지 않습니다. */
-      fillPx(x0, x1, yTop, yBot, '#8a7f68');
-      for (let y = yTop + 14; y < yBot; y += 19) {
-        fillPx(x0, x1, y, y + 1, 'rgba(58,48,34,0.30)');
-        const off = ((((y - yTop) / 19) | 0) % 2) ? 0 : 23;
-        for (let x = x0 + off; x < x1; x += 46) fillPx(x, x + 1, y, Math.min(yBot, y + 19), 'rgba(58,48,34,0.22)');
-      }
-      /* 계단실 그늘 — 안쪽으로 들어갈수록 어둡게 */
-      const gIn = G.createLinearGradient(0, yTop, 0, yBot);
-      gIn.addColorStop(0, 'rgba(18,11,5,0.55)');
-      gIn.addColorStop(0.22, 'rgba(18,11,5,0.20)');
-      gIn.addColorStop(0.85, 'rgba(18,11,5,0.08)');
-      gIn.addColorStop(1, 'rgba(18,11,5,0.26)');
-      G.fillStyle = gIn;
-      G.fillRect(x0, yTop, SW, SH);
+      /* ① 계단 뒤 벽은 그대로 두고, 계단 그림 자체의 명암으로 벽 앞에 서 있게 합니다.
+       *    (사각 그늘을 깔면 벽에 회색 상자가 다시 생깁니다 — 2026-11-30 (2) 지움) */
+      /* ② 계단 그림 — 발치가 아래층 바닥에 닿고 꼭대기가 위층 앞자락에 걸칩니다.
+       *    오른쪽으로 오르는 계단은 같은 그림을 좌우로 뒤집어 씁니다.
+       *    그림의 한 단이 1타일이라 가로·세로를 각각 칸에 맞추면(≈5%) 계단 선이 바닥과 어긋나지 않습니다. */
+      const inset = 2;
+      const w = (runX1 - runX0) - inset * 2;
+      const h = (yFoot - yHead) + 2;
+      blit(im, runX0 + inset, yHead, w, h, !upLeft);
 
-      /* 계단 그림 — 계단실 띠에 비율을 맞춰 앉힙니다 (띠 1.58 : 그림 1.52) */
-      const im = IM.stairsC || IM.stairsD || IM.stairsA || IM.stairsB || IM.stairsWide;
-      if (im) blit(im, x0, yTop, SW, SH, !upLeft);
-
-      /* 계단실 좌우 벽기둥 — 계단과 벽 그림 사이를 마감합니다 */
-      const pilaster = (px, w) => {
-        const pw = w || 15;
-        const top = yTop - 16;
-        const bot = yBot + 6;
-        fillPx(px - pw / 2, px + pw / 2, top, bot, '#cfc5ad');       // 기둥 몸
-        fillPx(px - pw / 2, px - pw / 2 + 4, top, bot, '#efe6cf');   // 빛 받는 면
-        fillPx(px + pw / 2 - 5, px + pw / 2, top, bot, '#a9a08a');   // 그늘 면
-        fillPx(px - pw / 2 - 3, px + pw / 2 + 3, top, top + 7, '#e8dfc8');   // 머리
-        fillPx(px - pw / 2 - 3, px + pw / 2 + 3, top + 7, top + 9, 'rgba(60,48,32,0.35)');
-        fillPx(px - pw / 2 - 3, px + pw / 2 + 3, bot - 6, bot, '#e8dfc8');   // 밑동
-        fillPx(px - pw / 2 - 3, px + pw / 2 + 3, bot - 8, bot - 6, 'rgba(60,48,32,0.30)');
-      };
-      pilaster(x0 + 2, 16);
-      pilaster(x1 - 2, 16);
-
-      /* 위층 발코니 슬래브 — 계단 꼭대기를 깔끔하게 덜어 둡니다 */
-      const slabTop = Y(st.s0, eHigh) + 13;
-      fillPx(x0, x1, slabTop, slabTop + 2, 'rgba(240,232,214,0.92)');
-      fillPx(x0, x1, slabTop + 2, slabTop + 6, '#cbc1a8');
-      fillPx(x0, x1, slabTop + 6, slabTop + 8, 'rgba(66,52,36,0.45)');
-
-      /* 위층 발코니 그림자 — 슬래브가 계단 위를 덮고 있습니다 */
-      const shTop = G.createLinearGradient(0, yTop + 6, 0, yTop + 28);
-      shTop.addColorStop(0, 'rgba(8,5,3,0.40)');
-      shTop.addColorStop(1, 'rgba(8,5,3,0)');
-      G.fillStyle = shTop;
-      G.fillRect(x0, yTop + 6, SW, 22);
-
-      /* 아래 문턱 — 계단이 바닥으로 자연스럽게 내려앉습니다 */
-      fillPx(x0, x1, yBot - 3, yBot + 1, 'rgba(240,232,212,0.55)');
-      fillPx(x0, x1, yBot + 1, yBot + 5, 'rgba(120,108,90,0.45)');
-      const shBot = G.createLinearGradient(0, yBot + 4, 0, yBot + 20);
-      shBot.addColorStop(0, 'rgba(0,0,0,0.28)');
-      shBot.addColorStop(1, 'rgba(0,0,0,0)');
-      G.fillStyle = shBot;
-      G.fillRect(x0, yBot + 4, SW, 16);
+      /* ③ 발치 접지 그늘 — 계단이 바닥에 닿아 있다는 것만 옅은 타원으로 */
+      const cxFoot = (runX0 + runX1) / 2;
+      const rxFoot = (runX1 - runX0) * 0.5;
+      G.save();
+      G.translate(cxFoot, yFoot - 2);
+      G.scale(1, 0.22);
+      const gFoot = G.createRadialGradient(0, 0, 2, 0, 0, rxFoot);
+      gFoot.addColorStop(0, 'rgba(0,0,0,0.26)');
+      gFoot.addColorStop(0.65, 'rgba(0,0,0,0.12)');
+      gFoot.addColorStop(1, 'rgba(0,0,0,0)');
+      G.fillStyle = gFoot;
+      G.beginPath();
+      G.arc(0, 0, rxFoot, 0, Math.PI * 2);
+      G.fill();
+      G.restore();
     };
 
     /* ── 층 사이 그늘(층 아래 어두운 마감) — 검은 구멍이 남지 않게 ── */
@@ -4824,9 +4835,11 @@ function bakeHallScene(scene, world) {
       inlay(f, e);
       floorDecor(f, e);
       railRun(f, e);
-      const st = stairs.find((x) => x.s1 === f.s0);
-      if (st) stairRun(st);
     }
+
+    /* 계단은 모든 층을 그린 뒤에 세웁니다 (2026-11-30 (2)) — 계단 꼭대기는 위층 발코니 앞자락에
+     * 걸쳐야 하는데, 위층을 나중에 그리면 위층 발코니 밑 그늘이 계단 꼭대기를 덮어 버립니다. */
+    for (const st of stairs) stairRun(st);
 
     /* 입구 — 1층 앞 가장자리. 가운데는 열린 아치 */
     {

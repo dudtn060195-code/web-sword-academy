@@ -3018,10 +3018,13 @@ async function newCharacter(acc, name, gender) {
         assert.ok(main12.includes('clickMove(px, py)') && main12.includes('pathStep()'), '클릭 이동 · 경로 따라가기');
         assert.ok(main12.includes('showClickMarker') && main12.includes('clearClickMarker'), '목표 표시');
         assert.ok(main12.includes('tryStep') && main12.includes('Math.PI / 2'), '끼임 방지(옆으로 비켜서기)');
-        assert.ok(main12.includes('if (this.press && p.id === this.press.id && !this.press.joy)'),
-          '끌면 조이스틱 · 살짝 탭하면 클릭 이동');
-        ok('③ 클릭 이동 — A* 길찾기 · 목표 표시 · 끼임 방지 · 탭/드래그 구분',
-          '스폰→북문 ' + road.length + '칸 · WASD는 그대로');
+        assert.ok(!/this\.joy|applyJoy|createJoystick|drawJoystick|id="joy"/.test(main12 + html12),
+          '조이스틱 코드·요소가 남아 있지 않음');
+        assert.ok(main12.includes("this.input.on('pointerup', endPress)") &&
+          main12.includes('this.clickMove(p.x, p.y)'), '누르고 뗀 자리로 클릭 이동');
+        assert.ok(!/addKeys\(\{|KeyCodes\.W\b|k\.w\.isDown/.test(main12), '키보드 걸어가기(WASD·방향키) 없음');
+        ok('③ 클릭 이동 — A* 길찾기 · 목표 표시 · 끼임 방지 · 클릭(탭) 전용',
+          '스폰→북문 ' + road.length + '칸 · 조이스틱·키보드 걷기 제거');
 
         /* ④ 왼쪽 위 '접속 중' 제거 */
         assert.ok(!html12.includes('id="topbar"'), 'topbar 없음');
@@ -3083,13 +3086,12 @@ async function newCharacter(acc, name, gender) {
       {
         const html13 = await (await fetch(BASE + '/index.html')).text();
         const main13 = await (await fetch(BASE + '/main.js')).text();
-        const bind = main13.slice(main13.indexOf('bindInput() {'), main13.indexOf('applyJoy(x, y) {'));
+        const bind = main13.slice(main13.indexOf('bindInput() {'), main13.indexOf('inputLocked() {'));
         assert.ok(bind.length > 200, 'bindInput 함수를 찾음');
         assert.ok(bind.includes('kb.disableGlobalCapture()'), '전역 preventDefault 끄기');
         assert.ok(bind.includes('kb.clearCaptures()'), '캡처 목록 비우기');
-        assert.ok(/addKeys\(\{[\s\S]*?\},\s*false\)/.test(bind), 'addKeys(..., false) — 키를 캡처하지 않음');
-        const addKeysCall = bind.match(/this\.keys = kb\.addKeys\(([\s\S]*?)\);/);
-        assert.ok(addKeysCall && /,\s*false\s*$/.test(addKeysCall[1]), 'addKeys 두 번째 인자가 false');
+        // 2026-11-30 (2) — 걷기 키(WASD·방향키)를 없앴으므로 addKeys 자체가 없습니다.
+        assert.ok(!/kb\.addKeys\(/.test(main13), '걷기 키 등록(addKeys) 없음 — 입력창 글자를 가로채지 않음');
         assert.ok(!main13.includes('addCapture('), 'addCapture 직접 호출 없음');
         assert.ok(!/kb\.addKey\(/.test(main13), '캡처 기본값 addKey 호출 없음');
 
@@ -3104,7 +3106,7 @@ async function newCharacter(acc, name, gender) {
         assert.ok(e2e.includes('keyboard.type') && e2e.includes('#login-pw') && e2e.includes('#chat-input'),
           '실제 키 입력 e2e 테스트(Playwright) 있음');
         ok('⑨ 입력창 w/a/s/d 먹통 수정 — Phaser 전역 캡처 OFF · 입력 중 이동 잠금 · 실제 키 입력 검사',
-          'disableGlobalCapture · addKeys(...,false) · e2e-keyboard.py');
+          'disableGlobalCapture · 걷기 키 없음 · e2e-keyboard.py');
       }
 
       /* ══════════ 2026-11-27 — 필드 HP 자동 회복 속도 ══════════
@@ -3221,9 +3223,10 @@ async function newCharacter(acc, name, gender) {
           '설정 창이 #hud 안에 있어 타이틀에서 열 수 없습니다');
         assert.ok(!hudBlock.includes('id="sheet-help"'),
           '조작 안내 창이 #hud 안에 있어 타이틀에서 열 수 없습니다');
-        for (const text of ['바닥을 누르면', 'W', 'Esc', '조이스틱']) {
+        for (const text of ['바닥을 누르면', 'Esc', '클릭']) {
           assert.ok(htmlT.includes(text), '조작 안내 창에 "' + text + '" 안내가 없습니다');
         }
+        assert.ok(!/조이스틱이 생깁니다|키보드로 직접 걷기/.test(htmlT), '조작 안내에 조이스틱·키보드 걷기 문구가 없어야 합니다');
 
         /* main.js — 타이틀 흐름 (로그인 하나 + 설정/조작 안내, 세션이 살아 있으면 이어하기) */
         for (const fn of ['function titleSession()', 'function openAuthCard(', 'function closeAuthCard(',
@@ -3952,7 +3955,7 @@ async function newCharacter(acc, name, gender) {
         assert.ok(hc, 'hall 설정');
         assert.strictEqual(hc.floors.length, 4, ' 층 4개');
         assert.strictEqual(hc.stairs.length, 3, ' 계단 3개');
-        assert.strictEqual(hc.elev, 136, '층 높이 136px');
+        assert.strictEqual(hc.elev, 128, '층 높이 128px = 계단 8단 × 16px (새 계단 그림 한 단과 같은 높이)');
         // 층은 뒤(작은 s)에서 앞(큰 s)으로 이어지고, 사이에 계단 띠가 들어갑니다
         const fl = hc.floors.slice().sort((a, b) => a.s0 - b.s0);
         for (let i = 1; i < fl.length; i++) {
@@ -4277,9 +4280,25 @@ async function newCharacter(acc, name, gender) {
           void bot;
         }
         assert.ok(tex22.indexOf("const stairRun = (st) => {") > 0, '계단 굽기 함수(새 그림)');
-        assert.ok(tex22.indexOf("IM.stairsC") > 0 && tex22.indexOf("pilaster(") > 0, '계단 그림 + 계단실 벽기둥');
-        assert.ok(!/계단실 — 어두운 돌벽/.test(tex22), '예전 어두운 사각 상자 코드는 지움');
-        ok('본관 계단 — 계단실 안 지그재그 3개 · 꼭대기 = 위층 난간 틈 · 층 높이 이어짐',
+        assert.ok(tex22.indexOf("IM.stairLong") > 0, '새 계단 시트 파츠(hall2_stairs_long)로 굽기');
+        assert.ok(tex22.indexOf("hall2_stairs_long") > 0 || tex22.indexOf("pic('hall2_stairs_long')") > 0, '계단 파츠 등록');
+        assert.ok(!/pilaster\(/.test(tex22) && !/8a7f68/.test(tex22), '예전 계단실 회색 상자·벽기둥 코드는 지움');
+        // 새 계단 그림 파츠가 hdset.js에 등록되어 있어야 굽기에서 읽힙니다
+        const hd22 = fs22.readFileSync(path22.join(__dirname, '..', 'public', 'hdset.js'), 'utf8');
+        for (const key of ['hall2_stairs_long', 'hall2_stairs_mid', 'hall2_stairs_short', 'hall2_land_carpet',
+          'hall2_land_marble', 'hall2_rail_ramp', 'hall2_rail_end', 'hall2_rail_turn']) {
+          assert.ok(hd22.indexOf('"' + key + '"') > 0, key + ' 파츠 등록');
+          assert.ok(fs22.existsSync(path22.join(__dirname, '..', 'public', 'assets', 'tileset-hd', 'indoor', 'hall', key + '.png')),
+            key + '.png 있음');
+        }
+        // 계단 한 단 = 1타일(16px 높이) · 한 층 = 8단 → 층 높이 128
+        assert.strictEqual(hc22.elev, 128, '층 높이 = 8단');
+        for (const st of hc22.stairs) {
+          assert.strictEqual(Math.abs(st.highD - st.lowD), 8, '계단 달리기 8타일(' + st.lowK + '→' + st.highK + '층)');
+        }
+        // 위층 난간이 계단 꼭대기 자리에서 끊겨 있어야 계단이 난간에 막히지 않습니다
+        assert.ok(/const gaps = \(f\.open \|\| \[\]\)/.test(tex22), '난간 틈(계단이 닿는 자리) 계산');
+        ok('본관 계단 — 새 계단 시트로 8단 계단 3개 · 꼭대기 = 위층 난간 틈 · 층 높이 이어짐',
           hc22.stairs.map((x) => x.lowK + '→' + x.highK + '층 d' + x.lowD + '~' + x.highD).join(' · '));
       }
 

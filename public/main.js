@@ -3265,11 +3265,7 @@
   function talkToNpc(npcId) {
     if (!npcId || net.inBattle) return;
     if (!net.socket || !net.socket.connected || !net.joined) return;
-    if (net.scene) {
-      net.scene.joy.active = false;
-      net.scene.joy.vx = 0;
-      net.scene.joy.vy = 0;
-    }
+    if (net.scene && net.scene.path && net.scene.path.length) net.scene.cancelClickMove(true);
     net.socket.emit('npc:talk', { npcId });
   }
 
@@ -3283,7 +3279,7 @@
     }
     if (el.ndNext) {
       const more = dialog.page < pages.length - 1;
-      el.ndNext.textContent = more ? '다음 ▸' : '닫기';
+      el.ndNext.textContent = more ? '계속하기' : '닫기';
       el.ndNext.dataset.kind = more ? 'next' : 'close';
     }
   }
@@ -3670,11 +3666,7 @@
   function inspectRelic(relicId) {
     if (!relicId) return;
     if (!net.socket || !net.socket.connected || !net.joined || net.inBattle) return;
-    if (net.scene) {
-      net.scene.joy.active = false;
-      net.scene.joy.vx = 0;
-      net.scene.joy.vy = 0;
-    }
+    if (net.scene && net.scene.path && net.scene.path.length) net.scene.cancelClickMove(true);
     net.socket.emit('relic:inspect', { relicId });
   }
 
@@ -3747,7 +3739,6 @@
       this.cloudTick = 0;
       this.clouds = new Map();
       this.lastSent = { x: -1, y: -1, f: 1 };
-      this.joy = { active: false, ox: 0, oy: 0, vx: 0, vy: 0, pointerId: null };
       this.press = null;
       this.path = [];
       this.pathIdx = 0;
@@ -3812,7 +3803,6 @@
       this.createClouds();
       this.createVeil();
       this.createAmbience();
-      this.createJoystick();
       this.bindInput();
       this.applyZoom();
       // 지역을 옮기면 이 씬은 꺼지므로 resize 리스너도 함께 정리합니다.
@@ -4619,9 +4609,6 @@
     enterBattle(d) {
       this.inBattle = true;
       this.setLocked(true);
-      this.joy.active = false;
-      this.joy.vx = 0;
-      this.joy.vy = 0;
       if (el.npcPrompt) el.npcPrompt.classList.add('hidden');
       if (el.relicPrompt) el.relicPrompt.classList.add('hidden');
       this.npcNear = false;
@@ -4939,9 +4926,6 @@
     setLocked(v) {
       this.locked = v;
       if (v) {
-        this.joy.active = false;
-        this.joy.vx = 0;
-        this.joy.vy = 0;
         this.press = null;
         if (this.path && this.path.length) this.cancelClickMove(true);
       }
@@ -4957,17 +4941,6 @@
       // (3) 혹시 남아 있을 캡처 목록도 비웁니다.
       kb.disableGlobalCapture();
       kb.clearCaptures();
-      this.keys = kb.addKeys({
-        up: Phaser.Input.Keyboard.KeyCodes.UP,
-        down: Phaser.Input.Keyboard.KeyCodes.DOWN,
-        left: Phaser.Input.Keyboard.KeyCodes.LEFT,
-        right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
-        w: Phaser.Input.Keyboard.KeyCodes.W,
-        a: Phaser.Input.Keyboard.KeyCodes.A,
-        s: Phaser.Input.Keyboard.KeyCodes.S,
-        d: Phaser.Input.Keyboard.KeyCodes.D
-      }, false);
-
       // 교관 앞에서는 E 키로도 말을 걸 수 있습니다. (NPC 대화 → '오러 고르기')
       kb.on('keydown-E', () => {
         if (this.inBattle || this.inputLocked()) return;
@@ -5002,67 +4975,22 @@
           }
         }
 
-        // 2026-11-27 — 이동은 '누른 자리로 걸어가기'가 기본입니다.
-        // 끌면(12px 이상) 그 자리에 조이스틱이 생기고, 살짝 놓으면 클릭 이동입니다.
-        this.press = { x: p.x, y: p.y, id: p.id, joy: false, at: this.time.now };
-        this.joy.active = false;
-        this.joy.pointerId = p.id;
-        this.joy.ox = p.x;
-        this.joy.oy = p.y;
-        this.joy.vx = 0;
-        this.joy.vy = 0;
+        // 2026-11-30 (2) — 영무 님 요청: 가상 조이스틱을 없애고 '오직 클릭(모바일 탭)'으로만 걷습니다.
+        // 누르면 그 자리를 목표로 삼고, 손을 떼면 그 자리로 걸어갑니다(끌어도 조이스틱 없음).
+        this.press = { x: p.x, y: p.y, id: p.id, at: this.time.now };
       });
 
-      this.input.on('pointermove', (p) => {
-        if (this.press && p.id === this.press.id && !this.press.joy) {
-          if (Math.hypot(p.x - this.press.x, p.y - this.press.y) > 12) {
-            this.press.joy = true;
-            this.cancelClickMove(true);
-            this.joy.active = true;
-          }
-        }
-        if (!this.joy.active || p.id !== this.joy.pointerId) return;
-        this.applyJoy(p.x, p.y);
-      });
-
-      const endJoy = (p) => {
+      const endPress = (p) => {
         const press = this.press;
-        if (press && (!p || p.id === undefined || p.id === press.id)) {
-          this.press = null;
-          // 끌지 않고 살짝 눌렀다 놓으면 — 그 자리로 걸어갑니다
-          if (!press.joy && p && p.id !== undefined) this.clickMove(p.x, p.y);
-        }
-        if (!this.joy.active) return;
-        if (p && p.id !== undefined && p.id !== this.joy.pointerId) return;
-        this.joy.active = false;
-        this.joy.pointerId = null;
-        this.joy.vx = 0;
-        this.joy.vy = 0;
+        if (!press) return;
+        if (p && p.id !== undefined && p.id !== press.id) return;
+        this.press = null;
+        // 손을 뗀 자리로 걸어갑니다 — 마우스 클릭도, 모바일 탭도 같은 길입니다.
+        if (p && p.id !== undefined) this.clickMove(p.x, p.y);
       };
-      this.input.on('pointerup', endJoy);
-      this.input.on('pointerupoutside', endJoy);
-      this.input.on('gameout', endJoy);
-    }
-
-    applyJoy(x, y) {
-      const dx = x - this.joy.ox;
-      const dy = y - this.joy.oy;
-      const len = Math.hypot(dx, dy);
-      const max = 52;
-      if (len < 1) {
-        this.joy.vx = 0;
-        this.joy.vy = 0;
-        return;
-      }
-      const m = Math.min(len, max) / max;
-      this.joy.vx = (dx / len) * m;
-      this.joy.vy = (dy / len) * m;
-    }
-
-    createJoystick() {
-      // 조이스틱은 카메라 줌의 영향을 받지 않도록 DOM으로 그립니다 (index.html의 #joy)
-      this.joyEl = document.getElementById('joy');
-      this.joyKnob = document.getElementById('joy-knob');
+      this.input.on('pointerup', endPress);
+      this.input.on('pointerupoutside', endPress);
+      this.input.on('gameout', endPress);
     }
 
     /** 카메라가 따라갈 흔들림 없는 기준점 — 인물의 발밑 타일 자리(화면 좌표) */
@@ -5073,19 +5001,6 @@
       }
       this.camAnchor.x = x;
       this.camAnchor.y = y;
-    }
-
-    drawJoystick() {
-      const el = this.joyEl;
-      if (!el) return;
-      if (!this.joy.active) {
-        if (el.style.display !== 'none') el.style.display = 'none';
-        return;
-      }
-      el.style.display = 'block';
-      el.style.left = this.joy.ox + 'px';
-      el.style.top = this.joy.oy + 'px';
-      this.joyKnob.style.transform = 'translate(' + (this.joy.vx * 38).toFixed(1) + 'px,' + (this.joy.vy * 38).toFixed(1) + 'px)';
     }
 
     inputLocked() {
@@ -5104,10 +5019,7 @@
       this.updateClouds(dt);
       this.updateAmbience(dt);
 
-      if (this.inBattle) {
-        this.drawJoystick();
-        return;
-      }
+      if (this.inBattle) return;
 
       if (this.me && !this.locked) this.step(dt);
       this.updateRemotes(dt);
@@ -5115,30 +5027,16 @@
       this.updateRelics();
       this.updatePortals();
       this.checkCloudContact();
-      this.drawJoystick();
     }
 
     step(dt) {
+      /* 2026-11-30 (2) — 영무 님 요청: 이동은 클릭(모바일 탭) 하나뿐입니다.
+       * 키보드 WASD·방향키 걷기와 조이스틱은 없앴습니다(입력창 글자는 그대로 씁니다).
+       * 누른 자리로 길을 찾아(this.path) 그 길을 따라 걷습니다. */
       let ix = 0;
       let iy = 0;
-      let fromKeys = false;
 
-      if (!this.inputLocked()) {
-        const k = this.keys;
-        if (k.left.isDown || k.a.isDown) { ix -= 1; fromKeys = true; }
-        if (k.right.isDown || k.d.isDown) { ix += 1; fromKeys = true; }
-        if (k.up.isDown || k.w.isDown) { iy -= 1; fromKeys = true; }
-        if (k.down.isDown || k.s.isDown) { iy += 1; fromKeys = true; }
-      }
-
-      const joyOn = this.joy.active && Math.hypot(this.joy.vx, this.joy.vy) > 0.16;
-
-      // 2026-11-27 — 키보드·조이스틱을 잡으면 클릭 이동 목표는 바로 접습니다.
-      if ((fromKeys || joyOn) && this.path && this.path.length) this.cancelClickMove(true);
-      if (joyOn) {
-        ix = this.joy.vx;
-        iy = this.joy.vy;
-      } else if (!fromKeys && this.path && this.path.length) {
+      if (this.path && this.path.length) {
         const dir = this.pathStep();
         if (dir) {
           ix = dir.x;
@@ -5321,7 +5219,7 @@
       if (!me || this.locked || this.inBattle) return;
       if (typeof ED !== 'undefined' && ED.state && ED.state.active) return;   // 편집 중에는 이동하지 않습니다
       const wp = this.cameras.main.getWorldPoint(px, py);
-      const tile = this.view.toTile(wp.x, wp.y);
+      const tile = this.view.toTile(wp.x, wp.y, { x: me.x, y: me.y });
       const path = (typeof findPath === 'function')
         ? findPath(this.world, me.x, me.y, tile.x, tile.y)
         : [];

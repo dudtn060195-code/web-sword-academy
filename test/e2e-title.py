@@ -247,12 +247,16 @@ def main():
             page.click("#sheet-settings .sheet-close")
             page.wait_for_timeout(300)
 
-            # ⑨ 조작 안내 — 클릭 이동·WASD·단축키
+            # ⑨ 조작 안내 — 2026-11-30: 이동은 클릭(탭) 하나 · 조이스틱·WASD 걷기 안내는 없음
             page.click("#title-help")
             page.wait_for_timeout(400)
             help_text = page.eval_on_selector("#sheet-help", "el => el.innerText")
-            ok_help = visible(page, "#sheet-help") and all(k in help_text for k in ("W", "A", "S", "D", "Esc"))
-            ck.check("'조작 안내' → 조작 안내 창", ok_help, help_text.split("\n")[1][:40] if ok_help else "")
+            ok_help = (visible(page, "#sheet-help")
+                       and all(k in help_text for k in ("클릭", "Esc"))
+                       and "조이스틱이 생깁니다" not in help_text
+                       and "키보드로 직접 걷기" not in help_text)
+            ck.check("'조작 안내' → 조작 안내 창 (클릭·탭 이동)", ok_help,
+                     help_text.split("\n")[1][:40] if ok_help else "")
             page.keyboard.press("Escape")
             page.wait_for_timeout(300)
             ck.check("Esc → 조작 안내 닫힘", not visible(page, "#sheet-help"), "")

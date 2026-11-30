@@ -962,43 +962,13 @@
     cursor: pointer;
   }
 
-  /* 터치 조이스틱 (카메라 줌 영향 없음) */
-  #joy {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: 120px;
-    height: 120px;
-    margin: -60px 0 0 -60px;
-    border-radius: 50%;
-    background: rgba(8, 18, 15, 0.3);
-    border: 2px solid rgba(255, 255, 255, 0.18);
-    pointer-events: none;
-    display: none;
-    z-index: 12;
-  }
-
-  #joy-knob {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 46px;
-    height: 46px;
-    margin: -23px 0 0 -23px;
-    border-radius: 50%;
-    background: rgba(243, 233, 200, 0.26);
-    border: 2px solid rgba(243, 233, 200, 0.5);
-    will-change: transform;
-  }
-
   @media (max-width: 420px) {
     h1 { font-size: 21px; }
     .panel { padding: 22px 18px 18px; }
   }
 
   /* ── 전투 상태에서 필드 UI 정리 ── */
-  #hud.in-battle #chat-form,
-  #hud.in-battle #joy { display: none !important; }
+  #hud.in-battle #chat-form { display: none !important; }
   #hud.in-battle #log { display: none; }
 
   @media (max-width: 480px) {
@@ -2495,9 +2465,6 @@
 
   #battle-banner { font-weight: 900; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.9), 0 0 26px rgba(255, 190, 90, 0.5); }
 
-  /* 터치 조이스틱은 HUD 판넬보다 아래에 깔아, HUD 글자가 가려지지 않게 */
-  #joy { z-index: 4; }
-
   /* ══════════ 왼쪽 아래 — 원형 캐릭터 HUD + 하단 메뉴 바 ══════════ */
 
   #bottom-bar {
@@ -3493,6 +3460,257 @@
     font-size: 10px; line-height: 1.35;
   }
   .hidden { display: none !important; }
+
+  /* ══════════ 2026-11-30 (3) — 마비노기풍 NPC 대화창 ══════════
+   * 화면 아래를 가로지르는 어두운 갈색 상자 + 고풍스러운 금테(이중 테두리),
+   * 그 왼쪽 위로 NPC 일러스트가 크게 서고, 아래는 대화 상자로 페이드됩니다.
+   * PC·모바일 모두에서 상자와 버튼이 잘리지 않게 크기를 화면에 맞춥니다. */
+  #npc-dialog {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    transform: none;
+    z-index: 24;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-end;
+    pointer-events: none;
+    padding: 0 clamp(6px, 1.6vw, 18px) env(safe-area-inset-bottom);
+  }
+
+  #npc-dialog.hidden { display: none; }
+
+  /* ── 왼쪽 위 스탠딩 일러스트 ── */
+  #npc-dialog .nd-stand {
+    position: relative;
+    order: 0;
+    align-self: flex-start;
+    margin-left: clamp(2px, 3vw, 56px);
+    width: min(46vh, 360px);
+    height: min(46vh, 360px);
+    margin-bottom: -10px;
+    pointer-events: none;
+    filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.55));
+    -webkit-mask-image:
+      linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 6%, #000 82%, rgba(0, 0, 0, 0) 100%),
+      linear-gradient(to right, rgba(0, 0, 0, 0) 0%, #000 5%, #000 95%, rgba(0, 0, 0, 0) 100%);
+    mask-image:
+      linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, #000 6%, #000 82%, rgba(0, 0, 0, 0) 100%),
+      linear-gradient(to right, rgba(0, 0, 0, 0) 0%, #000 5%, #000 95%, rgba(0, 0, 0, 0) 100%);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+
+  #npc-dialog .nd-stand img {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    height: 100%;
+    width: auto;
+    max-width: none;
+    object-fit: contain;
+    object-position: 50% 100%;
+    -webkit-user-drag: none;
+    pointer-events: none;
+    border-radius: 4px;
+  }
+
+  /* 전용 일러스트가 없는 일반 NPC — 어중간하게 키운 도트 그림은 배경에 묻혀 어색해서
+   * 빈 액자 없이 이름표 + 대화 상자만 깔끔하게 보여 줍니다(2026-11-30 (3)). */
+  #npc-dialog .nd-stand:not(.photo) { display: none; }
+
+  #npc-dialog .nd-stand.empty { display: none; }
+
+  /* ── 대화 상자 ── */
+  #npc-dialog .nd-card {
+    order: 1;
+    pointer-events: auto;
+    position: relative;
+    width: min(1120px, 100%);
+    margin: 0 auto;
+    max-height: min(50vh, 380px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 15px 22px 13px;
+    border-radius: 5px;
+    border: 2px solid #100b06;
+    background:
+      radial-gradient(120% 130% at 50% 0%, rgba(96, 73, 54, 0.55) 0%, rgba(66, 50, 39, 0.92) 42%, rgba(52, 39, 30, 0.97) 100%),
+      #3f3028;
+    box-shadow:
+      0 0 0 2px #8a6a33,
+      inset 0 0 0 2px #d9b463,
+      inset 0 0 0 4px #4a3521,
+      inset 0 0 0 5px rgba(217, 180, 99, 0.42),
+      inset 0 0 46px rgba(0, 0, 0, 0.5),
+      0 -8px 30px rgba(0, 0, 0, 0.45);
+    color: #f0e4c8;
+    animation: npcPop 0.18s ease-out;
+  }
+
+  /* 금테 안쪽 장식선 + 모서리 마름모 */
+  #npc-dialog .nd-rule {
+    position: absolute;
+    inset: 9px;
+    border: 1px solid rgba(217, 180, 99, 0.30);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+
+  #npc-dialog .nd-card::before,
+  #npc-dialog .nd-card::after {
+    content: '';
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: linear-gradient(180deg, #f4dca0, #b3893c);
+    transform: rotate(45deg);
+    box-shadow: 0 0 0 1px rgba(20, 12, 5, 0.7);
+    pointer-events: none;
+  }
+
+  #npc-dialog .nd-card::before { left: 6px; top: 6px; }
+  #npc-dialog .nd-card::after { right: 6px; bottom: 6px; }
+
+  #npc-dialog .nd-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 0 8px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid rgba(217, 180, 99, 0.28);
+  }
+
+  #npc-dialog .nd-name {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #f6d98f;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.65);
+  }
+
+  #npc-dialog .nd-name::before { content: '◆ '; font-size: 10px; color: #d9b463; }
+
+  #npc-dialog #nd-close {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+    font-family: inherit;
+    color: #f0e4c8;
+    background: linear-gradient(180deg, rgba(122, 94, 62, 0.75), rgba(58, 42, 30, 0.9));
+    border: 1px solid #8a6a33;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+
+  #npc-dialog #nd-close:hover { filter: brightness(1.15); }
+
+  #npc-dialog .nd-main { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
+  #npc-dialog .nd-col { min-width: 0; }
+
+  #npc-dialog .nd-text {
+    margin: 0;
+    min-height: 46px;
+    padding: 0;
+    background: none;
+    border: 0;
+    font-size: 14.5px;
+    line-height: 1.72;
+    color: #f1e5ca;
+    word-break: keep-all;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  }
+
+  #npc-dialog .nd-text::after {
+    content: '▮';
+    margin-left: 2px;
+    color: #e3c274;
+    animation: pxCaret 1s steps(2, end) infinite;
+  }
+
+  #npc-dialog .nd-quests { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  #npc-dialog .nd-quests:empty { display: none; }
+
+  #npc-dialog .nd-quest {
+    padding: 7px 10px 8px;
+    background: rgba(24, 16, 10, 0.42);
+    border: 1px solid rgba(217, 180, 99, 0.28);
+    border-radius: 3px;
+  }
+
+  #npc-dialog .nd-foot {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 11px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(217, 180, 99, 0.22);
+  }
+
+  #npc-dialog .nd-actions { display: flex; flex: 0 0 auto; gap: 7px; }
+
+  #npc-dialog .nd-btn {
+    flex: none;
+    white-space: nowrap;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 6px 16px;
+    color: #f3e6c8;
+    background: linear-gradient(180deg, #5b4632, #3a2b1e);
+    border: 1px solid #8a6a33;
+    border-radius: 3px;
+    box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.25), 0 2px 0 #1a120b;
+    cursor: pointer;
+  }
+
+  #npc-dialog .nd-btn:hover { filter: brightness(1.12); }
+  #npc-dialog .nd-btn:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.2); }
+  #npc-dialog .nd-btn[hidden] { display: none; }
+
+  #npc-dialog .nd-btn.primary {
+    color: #2a1a08;
+    background: linear-gradient(180deg, #edD492, #c39b4a);
+    border-color: #f4e0ad;
+    box-shadow: inset 0 1px 0 rgba(255, 250, 225, 0.7), 0 2px 0 #4a3517;
+  }
+
+  #npc-dialog .nd-page { margin-left: auto; font-size: 10.5px; color: #c8ab73; letter-spacing: 0.05em; }
+
+  /* 퀘스트 목록의 작은 글씨도 갈색 상자에 맞춥니다 */
+  #npc-dialog .nd-q-name { color: #f6e3b4; }
+  #npc-dialog .nd-q-state { color: #d9b463; }
+  #npc-dialog .nd-q-goal { color: #dccbaa; }
+
+  /* ── 모바일·낮은 화면 ── */
+  @media (max-width: 760px) {
+    #npc-dialog .nd-stand {
+      width: min(34vh, 220px);
+      height: min(34vh, 220px);
+      margin-left: clamp(2px, 2vw, 16px);
+    }
+    #npc-dialog .nd-card { padding: 12px 14px 11px; max-height: min(54vh, 420px); }
+    #npc-dialog .nd-text { font-size: 13.5px; line-height: 1.66; min-height: 42px; }
+    #npc-dialog .nd-name { font-size: 13px; }
+    #npc-dialog .nd-btn { font-size: 12px; padding: 6px 13px; }
+  }
+
+  @media (max-height: 470px) {
+    #npc-dialog .nd-stand { width: min(40vh, 190px); height: min(40vh, 190px); }
+    #npc-dialog .nd-card { max-height: 52vh; padding: 9px 12px 8px; }
+    #npc-dialog .nd-text { font-size: 12.5px; line-height: 1.55; min-height: 32px; }
+    #npc-dialog .nd-head { margin-bottom: 5px; padding-bottom: 5px; }
+  }
+
 </style>
 </head>
 <body>
@@ -3741,7 +3959,6 @@
     </form>
   </div>
 
-  <div id="joy"><div id="joy-knob"></div></div>
 </div>
 
 <div id="battle-ui">
@@ -3781,26 +3998,29 @@
   </div>
 </div>
 
-<!-- Step 6 — NPC 대화창 · 퀘스트 -->
+<!-- Step 6 — NPC 대화창 · 퀘스트
+     2026-11-30 (3) — 영무 님 요청: 마비노기풍. 화면 아래를 가로지르는 갈색+금테 대화 상자,
+     그 왼쪽 위로 NPC 스탠딩 일러스트가 크게 올라옵니다(아래는 대화 상자로 페이드). -->
 <div id="npc-dialog" class="hidden" role="dialog" aria-labelledby="nd-name">
+  <div class="nd-stand empty" id="nd-portrait-box"><img id="nd-portrait" alt="" draggable="false"></div>
   <div class="nd-card">
+    <div class="nd-rule" aria-hidden="true"></div>
     <div class="nd-head">
       <span class="nd-name" id="nd-name">NPC</span>
       <button id="nd-close" type="button" aria-label="대화 닫기">✕</button>
     </div>
     <div class="nd-main">
-      <div class="nd-portrait empty" id="nd-portrait-box"><img id="nd-portrait" alt="" draggable="false"></div>
       <div class="nd-col">
         <p class="nd-text" id="nd-text"></p>
         <div class="nd-quests" id="nd-quests"></div>
       </div>
     </div>
     <div class="nd-foot">
-      <span class="nd-page" id="nd-page"></span>
       <span class="nd-actions" id="nd-actions">
         <button class="nd-btn" id="nd-job" type="button" hidden>오러 고르기</button>
-        <button class="nd-btn primary" id="nd-next" type="button">다음 ▸</button>
+        <button class="nd-btn primary" id="nd-next" type="button">계속하기</button>
       </span>
+      <span class="nd-page" id="nd-page"></span>
     </div>
   </div>
 </div>
@@ -3926,10 +4146,10 @@
       </div>
       <div class="sheet-note">
         <b>조작 안내</b><br>
-        이동 — 바닥을 클릭하면 그 자리로 걸어갑니다 (표시된 목표점까지)<br>
-        키보드 — <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 방향키로도 걷기, <kbd>E</kbd>로 말 걸기<br>
+        이동 — 바닥을 클릭(모바일은 탭)하면 그 자리로 걸어갑니다 (표시된 목표점까지)<br>
+        말 걸기 — NPC를 누르거나 가까이 가서 <kbd>E</kbd><br>
         단축키 — <kbd>M</kbd>지도 · <kbd>S</kbd>기술 · <kbd>I</kbd>아이템 · <kbd>C</kbd>내정보 · <kbd>O</kbd>설정 · <kbd>Q</kbd>퀘스트 접기 · <kbd>Esc</kbd>닫기<br>
-        모바일 — 화면을 끌면 그 자리에 조이스틱, 살짝 탭하면 그 자리로 이동<br>
+        이동 수단 — 클릭(모바일 탭) 하나뿐입니다. 조이스틱은 없습니다.<br>
         채팅 — 아래 입력창에 쓰고 Enter<br>
         성문 앞에서는 <b>이동</b>을 눌러야 다음 지역으로 넘어갑니다.
       </div>
@@ -3946,8 +4166,7 @@
       <button class="sheet-close" type="button" data-close="help" aria-label="닫기">✕</button>
     </div>
     <div class="sheet-body">
-      <div class="help-row"><span class="help-keys">🖱 클릭</span><span class="help-desc">바닥을 누르면 그 자리까지 걸어갑니다. 가는 길에 장애물이 있으면 돌아서 갑니다.</span></div>
-      <div class="help-row"><span class="help-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span class="help-desc">키보드로 직접 걷기 (방향키도 같습니다)</span></div>
+      <div class="help-row"><span class="help-keys">🖱 클릭</span><span class="help-desc">바닥을 누르면 그 자리까지 걸어갑니다. 가는 길에 장애물이 있으면 돌아서 갑니다 (이동은 클릭·탭 하나뿐).</span></div>
       <div class="help-row"><span class="help-keys"><kbd>E</kbd></span><span class="help-desc">NPC에게 말 걸기 · 조사하기</span></div>
       <div class="help-row"><span class="help-keys"><kbd>M</kbd></span><span class="help-desc">지도 — 대륙 지도와 지금 지역 지도</span></div>
       <div class="help-row"><span class="help-keys"><kbd>S</kbd></span><span class="help-desc">기술 · 오러 검기 창 (짧게 톡 누를 때)</span></div>
@@ -3956,7 +4175,7 @@
       <div class="help-row"><span class="help-keys"><kbd>O</kbd></span><span class="help-desc">설정 — 배경음 · 효과음 · 타격 이펙트</span></div>
       <div class="help-row"><span class="help-keys"><kbd>Q</kbd></span><span class="help-desc">퀘스트 창 접기 / 펴기</span></div>
       <div class="help-row"><span class="help-keys"><kbd>Esc</kbd></span><span class="help-desc">열린 창 닫기</span></div>
-      <div class="help-row"><span class="help-keys">📱 모바일</span><span class="help-desc">화면을 끌면 그 자리에 조이스틱이 생깁니다. 살짝 탭하면 그 자리로 이동합니다.</span></div>
+      <div class="help-row"><span class="help-keys">📱 모바일</span><span class="help-desc">이동은 클릭·탭 하나뿐입니다 — 조이스틱 없이 누른 자리로 걸어갑니다.</span></div>
       <div class="help-row"><span class="help-keys">💬 채팅</span><span class="help-desc">아래 입력창에 쓰고 Enter — 같은 지역의 친구에게 보입니다.</span></div>
       <div class="sheet-note">
         성문 앞에서는 <b>이동</b>을 눌러야 다음 지역으로 넘어갑니다.<br>

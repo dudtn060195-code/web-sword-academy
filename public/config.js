@@ -673,7 +673,7 @@ const REGIONS = {
       indoor: { wallH: 200, frontH: 0, style: 'academy' },
       hall: {
         half: 21,
-        elev: 136,
+        elev: 128,
         wallH: 200,
         floors: [
           { k: 4, s0: 21, s1: 33, rail: 32, open: [-21] },
@@ -681,12 +681,14 @@ const REGIONS = {
           { k: 2, s0: 53, s1: 65, rail: 64, open: [-21] },
           { k: 1, s0: 69, s1: 85, rail: -1, open: [] }
         ],
-        /* 계단은 왼쪽 계단실(d −21~−11, 10타일) 안에서 지그재그로 층을 잇습니다.
+        /* 2026-11-30 (2) — 계단은 왼쪽 계단 자리(d −21~−11) 안에서 지그재그로 층을 잇습니다.
+         * 계단 그림(영무 님 새 시트)은 한 단이 1타일(32px)·한 층이 8단이라, 층 높이 elev=128 ·
+         * 계단 달리기 8타일이 그림과 정확히 맞습니다. 남는 2타일은 계단 발치의 참(아래층 바닥)입니다.
          * 위층 발코니 난간이 끊기는 자리(open)가 계단 꼭대기와 맞습니다. */
         stairs: [
-          { s0: 33, s1: 37, lowD: -11, highD: -21, lowK: 3, highK: 4 },
-          { s0: 49, s1: 53, lowD: -21, highD: -11, lowK: 2, highK: 3 },
-          { s0: 65, s1: 69, lowD: -11, highD: -21, lowK: 1, highK: 2 }
+          { s0: 33, s1: 37, lowD: -13, highD: -21, lowK: 3, highK: 4 },
+          { s0: 49, s1: 53, lowD: -19, highD: -11, lowK: 2, highK: 3 },
+          { s0: 65, s1: 69, lowD: -13, highD: -21, lowK: 1, highK: 2 }
         ],
         /* 2026-11-30 — 4대 오러 교관실 문. 층마다 아치 문 하나씩, 홀 오른쪽 벽에 있습니다.
          *   k = 층, d = 문의 자리(홀 안 x−y), name = 표찰 이름, glow = 속성 빛깔

@@ -183,7 +183,7 @@ def main():
             else:
                 ck.check("채팅 입력 중 캐릭터 위치 확인", False, "위치를 읽지 못함")
 
-            # ⑦ 입력창을 벗어나면 WASD로 다시 걸어져야 함
+            # ⑦ 입력창을 벗어나도 WASD로는 걷지 않습니다 (2026-11-30 — 이동은 클릭·탭 하나뿐)
             page.evaluate("() => document.activeElement && document.activeElement.blur()")
             page.wait_for_timeout(150)
             pos1 = player(page)
@@ -194,10 +194,25 @@ def main():
             pos2 = player(page)
             if pos1 and pos2:
                 walked = abs(pos2["x"] - pos1["x"]) + abs(pos2["y"] - pos1["y"])
-                ck.check("입력창 밖에서는 WASD로 캐릭터가 움직임 (기존 이동 유지)",
-                         walked > 0.05, "이동량 %.3f 타일 (locked=%s)" % (walked, pos2.get("locked")))
+                ck.check("입력창 밖에서도 WASD로는 걷지 않음 (클릭·탭 전용 이동)",
+                         walked < 0.01, "이동량 %.3f 타일 (locked=%s)" % (walked, pos2.get("locked")))
             else:
-                ck.check("입력창 밖 WASD 이동 확인", False, "위치를 읽지 못함")
+                ck.check("입력창 밖 WASD 확인", False, "위치를 읽지 못함")
+
+            # ⑧ 조이스틱 요소가 없고, 화면을 끌어도 조이스틱이 생기지 않습니다
+            has_joy = page.evaluate("() => !!document.getElementById('joy')")
+            ck.check("가상 조이스틱 DOM 없음", not has_joy, "joy=%s" % has_joy)
+            canvas = page.query_selector("canvas")
+            box = canvas.bounding_box() if canvas else None
+            if box:
+                cx, cy = box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.55
+                page.mouse.move(cx, cy)
+                page.mouse.down()
+                page.mouse.move(cx + 90, cy + 40, steps=8)
+                page.wait_for_timeout(200)
+                joy_shown = page.evaluate("() => { const j = document.getElementById('joy'); return !!j && getComputedStyle(j).display !== 'none'; }")
+                page.mouse.up()
+                ck.check("화면을 끌어도 조이스틱이 뜨지 않음", not joy_shown, "display=%s" % joy_shown)
 
             ck.check("콘솔 페이지 오류 없음", not errors, "; ".join(errors[:3]))
             browser.close()
