@@ -4235,6 +4235,30 @@ async function newCharacter(acc, name, gender) {
 
 
     /* ============================================================
+     * 23. 2026-11-30 (3) — 마비노기풍 NPC 대화창
+     *   영무 님: "대화창을 이런 느낌으로 바꾸고 싶어" (마비노기 레퍼런스)
+     *   · 화면 아래 갈색+금테 대화 상자 · 왼쪽 위 스탠딩 일러스트 · 계속하기/닫기
+     *   · 전용 일러스트가 없는 NPC는 이름+상자만 · PC/아이폰 반응형
+     * ============================================================ */
+    {
+      const html23 = await (await fetch(BASE + '/index.html')).text();
+      const main23 = await (await fetch(BASE + '/main.js')).text();
+      assert.ok(html23.includes('<div class="nd-stand empty" id="nd-portrait-box">'), '대화창 스탠딩 일러스트 자리');
+      assert.ok(html23.includes('<div class="nd-rule" aria-hidden="true">'), '금테 안쪽 장식선');
+      assert.ok(html23.includes('id="nd-name"') && html23.includes('id="nd-text"') && html23.includes('id="nd-next"'),
+        '이름 · 대사 · 계속하기 단추');
+      assert.ok(html23.includes('계속하기'), '계속하기 단추 글자');
+      assert.ok(/#npc-dialog \{[^}]*left: 0;[^}]*right: 0;[^}]*bottom: 0;/.test(html23), '화면 아래를 가로지르는 상자');
+      assert.ok(/#npc-dialog \.nd-card \{[\s\S]{0,400}?#3f3028|radial-gradient\(120% 130%/.test(html23), '어두운 갈색 바탕');
+      assert.ok(/#npc-dialog \.nd-stand:not\(\.photo\) \{ display: none; \}/.test(html23), '일러스트 없는 NPC는 이름+상자만');
+      assert.ok(/#npc-dialog \.nd-stand[\s\S]{0,600}?mask-image/.test(html23), '일러스트 아래 페이드');
+      assert.ok(/@media \(max-width: 760px\)[\s\S]{0,400}#npc-dialog \.nd-stand/.test(html23), '모바일 크기 조정');
+      assert.ok(main23.includes("'계속하기' : '닫기'"), '마지막 장은 닫기');
+      ok('마비노기풍 대화창 — 하단 갈색+금테 상자 · 왼쪽 위 스탠딩 일러스트 · PC/아이폰 반응형',
+        '교관 일러스트 크게 · 일반 NPC는 이름+상자 · 계속하기/닫기');
+    }
+
+    /* ============================================================
      * 22. 2026-11-30 — 본관 계단 개편 · 4대 오러 교관실(방 4곳)
      *   영무 님: "교관들은 각자의 방이 있고 그곳에서 만날 수 있게 해주고
      *            계단이 좀 별로다 뭐가 이상한지 모르겠어?"

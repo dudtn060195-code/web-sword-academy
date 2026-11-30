@@ -17,7 +17,8 @@ import npc_shots as N  # noqa: E402  (서버·걷기 도우미를 그대로 씁�
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 OUT = os.path.join(ROOT, "preview")
-BASE = N.BASE
+BASE = os.environ.get("BASE") or N.BASE
+LIVE = "127.0.0.1" not in BASE and "localhost" not in BASE
 
 
 def dump(page):
@@ -129,7 +130,8 @@ def main():
     def want(name):
         return not only or any(k in name for k in only)
 
-    server = N.start_server()
+    server = None if LIVE else N.start_server()
+    print('  · 대상:', BASE)
     fails = []
     try:
         with sync_playwright() as p:
@@ -220,11 +222,12 @@ def main():
             print("  · 콘솔 오류:", len(real), real[:3])
             browser.close()
     finally:
-        server.terminate()
-        try:
-            server.wait(timeout=5)
-        except Exception:
-            server.kill()
+        if server:
+            server.terminate()
+            try:
+                server.wait(timeout=5)
+            except Exception:
+                server.kill()
     print("실패", len(fails))
 
 
