@@ -211,7 +211,7 @@ def main():
                 if want("mob-leon"):
                     page.set_viewport_size({"width": 390, "height": 844})
                     page.wait_for_timeout(900)
-                    N.look(page, 8.0, 5.0, 1.2)
+                    N.look(page, 8.0, 6.0, 0.62)
                     page.wait_for_timeout(500)
                     print("     · 교관 모바일:", dump(page))
                     shot("dialog-04-instructor-iphone")
