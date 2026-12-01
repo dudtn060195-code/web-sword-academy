@@ -3336,7 +3336,8 @@
   .map-sub::before { content: ''; width: 4px; height: 10px; background: var(--px-gold); box-shadow: 0 0 0 1px #241a08; }
   #world-map-wrap { padding: 4px; background: #08100d; border: 2px solid var(--px-line); box-shadow: 0 0 0 2px var(--px-dark); }
   /* 2026-11-27 — 지도 그림은 실제 비율을 지키고(늘어남 없음), 칸 크기는 화면에 맞춰 다시 그립니다. */
-  #world-map-canvas { display: block; width: 100%; height: auto; aspect-ratio: 520 / 150; image-rendering: pixelated; }
+  /* 2026-12-01 — 대륙 지도 그림(16:9)을 그대로 깔아 거점을 누를 수 있게 넓혔습니다 */
+  #world-map-canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 2px; }
   #map-canvas-wrap { padding: 4px; background: #08100d; border: 2px solid var(--px-line); box-shadow: 0 0 0 2px var(--px-dark); }
   #map-canvas { display: block; width: 100%; height: auto; aspect-ratio: 94 / 84; max-height: min(48vh, 380px); image-rendering: pixelated; }
   .map-route { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
@@ -3391,7 +3392,7 @@
     .item-grid { grid-template-columns: repeat(5, 1fr); }
     /* 2026-11-27 — 지도 팝업 속 지도도 화면에 맞춰 (늘어나지 않게) */
     #map-modal .sheet-card { width: 100%; }
-    #world-map-canvas { max-height: 112px; }
+    #world-map-canvas { max-height: 200px; }
     #map-canvas { max-height: min(38vh, 240px); }
   }
 
@@ -3408,7 +3409,7 @@
     .ch-name { min-width: 52px; padding: 0 7px; font-size: 11px; }
     .ch-stat { font-size: 8.5px; }
     #side-panel #quest-list { max-height: 26vh; }
-    #world-map-canvas { max-height: 96px; }
+    #world-map-canvas { max-height: 150px; }
     #map-canvas { max-height: min(30vh, 170px); }
   }
 
@@ -4089,8 +4090,8 @@
       <button class="sheet-close" type="button" data-close="map" aria-label="닫기">✕</button>
     </div>
     <div class="sheet-body">
-      <div class="map-sub">대륙 · 소드리아 <b id="map-region-name"></b></div>
-      <div id="world-map-wrap"><canvas id="world-map-canvas" width="520" height="150" aria-label="대륙 지도"></canvas></div>
+      <div class="map-sub">대륙 · 제국의 대륙 <b id="map-region-name"></b></div>
+      <div id="world-map-wrap"><canvas id="world-map-canvas" width="520" height="292" aria-label="대륙 지도 — 거점을 누르면 그 지역 설명이 나옵니다"></canvas></div>
       <div class="map-sub">지역 지도</div>
       <div id="map-canvas-wrap"><canvas id="map-canvas" width="520" height="300" aria-label="지역 지도"></canvas></div>
       <div class="map-route" id="map-route"></div>

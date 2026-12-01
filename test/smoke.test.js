@@ -258,8 +258,16 @@ async function newCharacter(acc, name, gender) {
 
     assert.strictEqual(plain.npcSpawn, true, 'NPC는 기본으로 맵에 섭니다');
     assert.strictEqual(plain.relicSpawn, true, '조사 유물도 기본으로 섭니다');
-    assert.strictEqual(plain.total, 23, 'NPC 23명 (새 도트 21 + 2막 조우 2)');
-    assert.strictEqual(plain.npcs.filter((n) => n > 0).length, 13, 'NPC가 서는 지역 13곳(교관실 4곳 포함)');
+    /* 2026-12-01 — 제국의 대륙 11개 지역 중 사람이 사는 7곳에 NPC 12명이 더 섰습니다. */
+    assert.strictEqual(plain.total, 35, 'NPC 35명 (새 도트 21 + 2막 조우 2 + 제국의 대륙 12)');
+    assert.strictEqual(plain.npcs.filter((n) => n > 0).length, 20, 'NPC가 서는 지역 20곳(교관실 4곳 포함)');
+    assert.deepStrictEqual(plain.ids.moon_forest, ['moon_keeper']);
+    assert.deepStrictEqual(plain.ids.lumina_island, ['lumina_mage', 'lumina_warden']);
+    assert.deepStrictEqual(plain.ids.yailin_port, ['port_master', 'ferryman', 'port_merchant']);
+    assert.deepStrictEqual(plain.ids.magic_plains, ['plain_farmer']);
+    assert.deepStrictEqual(plain.ids.sun_desert, ['desert_merchant']);
+    assert.deepStrictEqual(plain.ids.dwarf_citadel, ['dwarf_smith', 'dwarf_captain', 'dwarf_miner']);
+    assert.deepStrictEqual(plain.ids.demon_citadel, ['demon_envoy']);
     assert.deepStrictEqual(plain.ids.village, ['elder', 'guard', 'villager_woman', 'youngman', 'boy', 'girl']);
     assert.deepStrictEqual(plain.ids.academy_hall, ['principal']);
     assert.deepStrictEqual(plain.ids.academy_room_fire, ['garon']);
@@ -287,8 +295,8 @@ async function newCharacter(acc, name, gender) {
       assert.ok(ins.look.indexOf('npc_') === 0, ins.id + ' — 새 도트 그림');
       assert.ok(ins.portrait && ins.portrait.includes('portrait_' + ins.id), ins.id + ' — 4분할 일러스트 초상화');
     }
-    ok('배포 기본값 — NPC 23명(새 도트 21 + 2막 조우 2) · 유물 2개가 서 있음',
-      '마을 6 · 광장 6 · 본관 홀 1 · 교관실 4 · 실내 4 · 2막 2 / 교관 ' + plain.instructors.map((i) => i.name).join(' · '));
+    ok('배포 기본값 — NPC 35명(새 도트 21 + 2막 조우 2 + 제국의 대륙 12) · 유물 2개가 서 있음',
+      '마을 6 · 광장 6 · 본관 홀 1 · 교관실 4 · 실내 4 · 2막 2 · 제국의 대륙 7곳 12 / 교관 ' + plain.instructors.map((i) => i.name).join(' · '));
 
     /* 스위치(setNpcSpawn)로 다시 끌 수 있는지 — 2026-11-27 방식이 그대로 살아 있는지 */
     const off = JSON.parse(vm.runInNewContext(cfgSrc + `
@@ -1640,13 +1648,17 @@ async function newCharacter(acc, name, gender) {
 
       /* ── 설정: 장면 10개 · 프롤로그 3 + 1장 7 · 장(章) 구조 ── */
       {
-        assert.deepStrictEqual(Object.keys(R7), ['village', 'plains', 'academy', 'academy_hall', 'village_house', 'village_inn', 'academy_library', 'academy_shop', 'academy_room_fire', 'academy_room_earth', 'academy_room_wind', 'academy_room_water', 'forest', 'swamp', 'canyon', 'frost_peak', 'frozen_ruins'],
-          '지역은 그대로 (1막 + 2막 + 실내 + 교관실 4곳)');
+        assert.deepStrictEqual(Object.keys(R7).slice(0, 17), ['village', 'plains', 'academy', 'academy_hall', 'village_house', 'village_inn', 'academy_library', 'academy_shop', 'academy_room_fire', 'academy_room_earth', 'academy_room_wind', 'academy_room_water', 'forest', 'swamp', 'canyon', 'frost_peak', 'frozen_ruins'],
+          '기존 지역은 그대로 (1막 + 2막 + 실내 + 교관실 4곳)');
+        /* 2026-12-01 — 제국의 대륙 11개 지역이 뒤에 붙습니다 */
+        assert.deepStrictEqual(Object.keys(R7).slice(17), ['moon_forest', 'lumina_island', 'yailin_port', 'magic_plains', 'sun_desert', 'forgotten_kingdom', 'dwarf_citadel', 'glacier_island', 'demon_citadel', 'lava_mountains', 'volcano_island'],
+          '제국의 대륙 11개 지역');
         assert.strictEqual(R7.academy.name, '제국 아카데미');
         assert.strictEqual(R7.forest.name, '비밀의 숲');
         assert.deepStrictEqual(R7.village.portals.map((p) => p.to), ['plains', 'village_house', 'village_inn']);
         assert.deepStrictEqual(R7.plains.portals.map((p) => p.to), ['village', 'academy']);
-        assert.deepStrictEqual(R7.academy.portals.map((p) => p.to), ['plains', 'forest', 'academy_hall', 'academy_library', 'academy_shop']);
+        assert.deepStrictEqual(R7.academy.portals.map((p) => p.to), ['plains', 'forest', 'academy_hall', 'academy_library', 'academy_shop', 'moon_forest', 'glacier_island', 'dwarf_citadel', 'magic_plains'],
+          '아카데미 — 기존 다섯 문 + 제국의 대륙 성문 넷');
         assert.deepStrictEqual(R7.forest.portals.map((p) => p.to), ['academy', 'swamp']);
 
         assert.deepStrictEqual(STORY_ORDER, ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10']);
@@ -2304,13 +2316,19 @@ async function newCharacter(acc, name, gender) {
         const { REGIONS: R9, CONTINENT_ROUTE: ROUTE9, CONTINENT_NODES: NODES9,
                 npcsForMap: npcs9, relicOf: relic9, MAP_IDS: IDS9, STORY: STORY9, STORY_ORDER: ORDER9 } = cfg9;
         const NEW9 = ['swamp', 'canyon', 'frost_peak', 'frozen_ruins'];
+        const NEW12 = ['moon_forest', 'lumina_island', 'yailin_port', 'magic_plains', 'sun_desert',
+          'forgotten_kingdom', 'dwarf_citadel', 'glacier_island', 'demon_citadel', 'lava_mountains', 'volcano_island'];
 
         /* ── 설정: 지역 4곳 · 동선 · 권장 레벨 · 1막은 그대로 ── */
         {
-          assert.deepStrictEqual(IDS9, ['village', 'plains', 'academy', 'academy_hall', 'village_house', 'village_inn', 'academy_library', 'academy_shop', 'academy_room_fire', 'academy_room_earth', 'academy_room_wind', 'academy_room_water', 'forest', ...NEW9]);
+          assert.deepStrictEqual(IDS9.slice(0, 17), ['village', 'plains', 'academy', 'academy_hall', 'village_house', 'village_inn', 'academy_library', 'academy_shop', 'academy_room_fire', 'academy_room_earth', 'academy_room_wind', 'academy_room_water', 'forest', ...NEW9],
+            '1막·2막 지역은 그대로');
+          assert.deepStrictEqual(IDS9.slice(17), NEW12, '제국의 대륙 11개 지역이 뒤에 붙음');
           assert.deepStrictEqual(NEW9.map((k) => R9[k].name),
             ['그림자 늪지', '용굴 협곡', '서리 봉우리', '얼어붙은 고대 유적']);
-          assert.deepStrictEqual(ROUTE9, ['village', 'plains', 'academy', 'forest', ...NEW9]);
+          assert.deepStrictEqual(ROUTE9, ['glacier_island', 'academy', 'moon_forest', 'lumina_island', 'yailin_port',
+            'magic_plains', 'sun_desert', 'forgotten_kingdom', 'volcano_island', 'lava_mountains', 'demon_citadel', 'dwarf_citadel'],
+            '대륙 한 바퀴 동선 — 이웃한 두 거점은 실제 성문으로 이어짐');
           assert.deepStrictEqual(R9.forest.portals.map((p) => p.to), ['academy', 'swamp']);
           assert.deepStrictEqual(R9.swamp.portals.map((p) => p.to), ['forest', 'canyon']);
           assert.deepStrictEqual(R9.canyon.portals.map((p) => p.to), ['swamp', 'frost_peak']);
@@ -2335,14 +2353,16 @@ async function newCharacter(acc, name, gender) {
           }
           const edges = new Set();
           for (const k of IDS9) {
-            for (const pt of R9[k].portals) edges.add([k, pt.to].sort().join('|'));
+            for (const pt of R9[k].portals) {
+              if (NODES9[k] && NODES9[pt.to]) edges.add([k, pt.to].sort().join('|'));
+            }
           }
-          assert.strictEqual(edges.size, IDS9.length - 1, '지도에 그릴 연결선은 지역 트리 그대로');
+          assert.strictEqual(edges.size, 19, '대륙 거점 사이 성문 연결선 19개');
           for (let i = 1; i < ROUTE9.length; i++) {
             assert.ok(edges.has([ROUTE9[i - 1], ROUTE9[i]].sort().join('|')),
               ROUTE9[i - 1] + ' ↔ ' + ROUTE9[i] + ' 연결선');
           }
-          ok('Step 9 대륙 지도 — 지역 8곳 자리 · 연결선 7개', '왼쪽 마을 → 오른쪽 유적 지그재그');
+          ok('대륙 지도 — 거점 12곳 자리 · 성문 연결선 19개', '빙하의 섬 → 제국 아카데미 → … → 드워프의 성채 한 바퀴');
         }
 
         /* ── 지도 생성: 늪지 웅덩이 · 협곡 바위 벽 · 설원 · 유적 ── */
@@ -3479,7 +3499,7 @@ async function newCharacter(acc, name, gender) {
           for (const s of A.spawn) assert.ok(world16.isWalkable(WA, s[0], s[1]), '스폰 (' + s[0] + ',' + s[1] + ')');
           assert.ok(world16.isWalkable(WA, A.safe.x, A.safe.y), '안전 지점');
           assert.strictEqual(WA.grid[38 * WA.W + 44], world16.TILE.BUILD, '분수대 자리는 막힘');
-          assert.deepStrictEqual(A.portals.map((p) => p.to), ['plains', 'forest', 'academy_hall', 'academy_library', 'academy_shop'], '성문 둘 + 본관 문 + 건물 문 둘');
+          assert.deepStrictEqual(A.portals.map((p) => p.to), ['plains', 'forest', 'academy_hall', 'academy_library', 'academy_shop', 'moon_forest', 'glacier_island', 'dwarf_citadel', 'magic_plains'], '성문 둘 + 본관 문 + 건물 문 둘 + 제국의 대륙 성문 넷');
           const west = A.portals.find((p) => p.to === 'plains');
           const east = A.portals.find((p) => p.to === 'forest');
           const WPlains = world16.buildWorld(cfg16.REGIONS.plains);
@@ -4517,6 +4537,309 @@ async function newCharacter(acc, name, gender) {
         await sleep(300);
       }
     }
+
+      /* ============================================================
+       * 16. 2026-12-01 — 제국의 대륙: 신규 11개 지역 · 성문 그물 · 대륙 지도
+       *     영무 님이 보내 준 대륙 지도(12개 거점) 가운데 아카데미를 뺀 11곳을 실제 맵으로 만들고,
+       *     지도에 그려진 길대로 성문을 이었습니다. 여기서는 그 뼈대를 전부 확인합니다.
+       * ============================================================ */
+      {
+        const cfgC = require('../public/config.js');
+        const worldC = require('../public/world.js');
+        const cloudsC = require('../public/clouds.js');
+        const {
+          REGIONS: RC, CONTINENT_NODES: NODESC, CONTINENT_ROUTE: ROUTEC,
+          CONTINENT_MAP: MAPC, BATTLE: BC, portalsOf: portalsC, npcsForMap: npcsC
+        } = cfgC;
+
+        const CONTINENT11 = ['moon_forest', 'lumina_island', 'yailin_port', 'magic_plains', 'sun_desert',
+          'forgotten_kingdom', 'dwarf_citadel', 'glacier_island', 'demon_citadel', 'lava_mountains', 'volcano_island'];
+        const NAME11 = ['달의 숲', '루미나 섬', '예일린 항구', '마법의 평원', '태양의 사막',
+          '잊혀진 왕국', '드워프의 성채', '빙하의 섬', '마왕의 성채', '용암의 산맥', '화산섬'];
+
+        /* ── ① 지역 11곳 — 이름·장면 키·크기·권장 레벨 ── */
+        {
+          assert.deepStrictEqual(CONTINENT11.map((k) => RC[k].name), NAME11, '지도에 적힌 11개 지역 이름 그대로');
+          for (const k of CONTINENT11) {
+            const r = RC[k];
+            assert.ok(r, k + ' 지역이 있어야 합니다');
+            assert.strictEqual(r.sceneKey, 'region-' + k.replace(/_/g, '-'), k + ' 씬 키');
+            assert.ok(r.world.w >= 36 && r.world.w <= 60 && r.world.h >= 32 && r.world.h <= 44,
+              k + ' 지도 크기 ' + r.world.w + '×' + r.world.h);
+            assert.ok(Array.isArray(r.recommend) && r.recommend[0] < r.recommend[1], k + ' 권장 레벨');
+            assert.ok(r.world.art === 'hd', k + ' 고품질 타일셋');
+            assert.ok(r.world.palette && r.world.palette.grass, k + ' 지역 색');
+            assert.ok(r.world.mini && Object.keys(r.world.mini).length >= 7, k + ' 미니맵 색');
+            assert.ok(r.spawn.length >= 6 && r.safe, k + ' 스폰·안전 지점');
+            assert.ok(r.world.props.length >= 15, k + ' 소품 ' + r.world.props.length + '개');
+            assert.ok(r.world.gates.length === r.portals.length, k + ' 성문 수 = 포탈 수');
+          }
+          /* 지도에 그려진 지형 성격이 실제로 다르게 나오는가 */
+          assert.ok(RC.moon_forest.world.veil && RC.moon_forest.world.veil.alpha >= 0.15, '달의 숲은 밤숲 공기막');
+          assert.ok((RC.moon_forest.world.starPaving || []).length > 0, '달의 숲 달 제단 바닥');
+          assert.ok(RC.lumina_island.world.ponds.length >= 6, '루미나 섬은 바다에 둘러싸인 섬');
+          assert.ok(RC.yailin_port.world.buildings.length >= 5, '예일린 항구는 건물이 있는 항구 도시');
+          assert.ok((RC.yailin_port.world.bridges || []).length > 0, '예일린 항구 부두');
+          assert.ok(RC.magic_plains.world.plots.length >= 2, '마법의 평원 밀밭');
+          assert.ok(RC.sun_desert.world.ground.grass === 'dirt', '태양의 사막 모래바닥');
+          assert.ok(RC.forgotten_kingdom.world.walls.length > 0, '잊혀진 왕국 성벽 폐허');
+          assert.ok(RC.dwarf_citadel.world.walls.length > 0 && RC.dwarf_citadel.world.wallGaps.length >= 5,
+            '드워프의 성채 성벽 + 성문 다섯');
+          assert.ok(RC.glacier_island.world.ground.wash && RC.glacier_island.world.ground.wash[3] > 0.4,
+            '빙하의 섬 눈빛');
+          assert.ok(RC.demon_citadel.world.veil && RC.demon_citadel.world.veil.alpha >= 0.15, '마왕의 성채 검붉은 공기');
+          for (const k of ['lava_mountains', 'volcano_island']) {
+            const p = RC[k].world.palette;
+            assert.ok(p.waterM[0] > p.waterM[2] + 60, k + ' 용암 빛(붉은 물)');
+            assert.ok((RC[k].world.props || []).some((x) => x.glow), k + ' 용암 발광');
+          }
+          ok('제국의 대륙 11개 지역 — 이름·크기·권장 레벨·지형 성격', NAME11.map((n, i) => n + ' Lv.' + RC[CONTINENT11[i]].recommend.join('~')).join(' · '));
+        }
+
+        /* ── ② 성문 그물 — 모든 포탈이 걸을 수 있고, 왕복 도착지가 정확히 맞물림 ── */
+        {
+          const worlds = {};
+          const W = (k) => (worlds[k] || (worlds[k] = worldC.buildWorld(RC[k])));
+          const reach = (k) => {
+            const w = W(k);
+            const seen = new Uint8Array(w.W * w.H);
+            const q = [[Math.floor(RC[k].safe.x), Math.floor(RC[k].safe.y)]];
+            seen[q[0][1] * w.W + q[0][0]] = 1;
+            while (q.length) {
+              const [x, y] = q.shift();
+              for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const nx = x + dx;
+                const ny = y + dy;
+                if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H) continue;
+                const id = ny * w.W + nx;
+                if (seen[id]) continue;
+                if (!worldC.isWalkable(w, nx + 0.5, ny + 0.5)) continue;
+                seen[id] = 1;
+                q.push([nx, ny]);
+              }
+            }
+            return seen;
+          };
+          const REACH = {};
+          for (const k of Object.keys(RC)) REACH[k] = reach(k);
+
+          /* 지도에 그린 길 그대로 — 이어져야 하는 성문 쌍 19개 */
+          const WANT = [
+            ['academy', 'moon_forest'], ['academy', 'magic_plains'], ['academy', 'dwarf_citadel'], ['academy', 'glacier_island'],
+            ['moon_forest', 'lumina_island'], ['moon_forest', 'magic_plains'],
+            ['lumina_island', 'yailin_port'],
+            ['yailin_port', 'magic_plains'], ['yailin_port', 'sun_desert'],
+            ['magic_plains', 'sun_desert'], ['magic_plains', 'forgotten_kingdom'],
+            ['sun_desert', 'forgotten_kingdom'],
+            ['forgotten_kingdom', 'dwarf_citadel'], ['forgotten_kingdom', 'volcano_island'],
+            ['dwarf_citadel', 'demon_citadel'], ['dwarf_citadel', 'lava_mountains'], ['dwarf_citadel', 'volcano_island'],
+            ['demon_citadel', 'lava_mountains'], ['lava_mountains', 'volcano_island']
+          ];
+          let checked = 0;
+          for (const [a, b] of WANT) {
+            const pa = portalsC(a).find((p) => p.to === b);
+            const pb = portalsC(b).find((p) => p.to === a);
+            assert.ok(pa, a + ' → ' + b + ' 성문');
+            assert.ok(pb, b + ' → ' + a + ' 성문(왕복)');
+            assert.ok(worldC.isWalkable(W(a), pa.x, pa.y), a + ' → ' + b + ' 성문 자리 걸을 수 있음');
+            assert.ok(worldC.isWalkable(W(b), pa.arrive.x, pa.arrive.y), a + ' → ' + b + ' 도착지 걸을 수 있음');
+            assert.ok(worldC.isWalkable(W(b), pb.x, pb.y), b + ' → ' + a + ' 성문 자리 걸을 수 있음');
+            assert.ok(worldC.isWalkable(W(a), pb.arrive.x, pb.arrive.y), b + ' → ' + a + ' 도착지 걸을 수 있음');
+            const inB = REACH[b];
+            const inA = REACH[a];
+            assert.ok(inB[Math.floor(pa.arrive.y) * W(b).W + Math.floor(pa.arrive.x)],
+              a + ' → ' + b + ' 도착지가 ' + b + ' 중심(안전 지점)과 이어짐');
+            assert.ok(inA[Math.floor(pb.arrive.y) * W(a).W + Math.floor(pb.arrive.x)],
+              b + ' → ' + a + ' 도착지가 ' + a + ' 중심과 이어짐');
+            const d = Math.hypot(pb.arrive.x - pa.x, pb.arrive.y - pa.y);
+            assert.ok(d > pa.r + BC.contactPad, a + ' 성문에서 돌아온 자리가 성문 밖 (' + d.toFixed(2) + '타일)');
+            checked += 2;
+          }
+          for (const k of CONTINENT11) {
+            for (const p of portalsC(k)) {
+              assert.ok(RC[p.to], k + ' 포탈 대상 지역 ' + p.to);
+              assert.strictEqual(p.r, 1.6, k + ' 포탈 반경');
+              assert.ok(p.arrive, k + ' 포탈 도착지');
+            }
+            for (const g of RC[k].world.gates) {
+              assert.ok(worldC.isWalkable(W(k), g.x, g.y + 1.5), k + ' 성문 앞이 걸을 수 있음');
+              const seen = REACH[k];
+              assert.ok(seen[Math.floor((g.y + 1.5)) * W(k).W + Math.floor(g.x)], k + ' 성문이 중심과 이어짐');
+            }
+          }
+          ok('성문 그물 — 지도에 그린 19쌍 모두 왕복 · 도착지 걸을 수 있음 · 중심과 이어짐',
+            '포탈 ' + checked + '방향 · 성문 ' + CONTINENT11.reduce((n, k) => n + RC[k].world.gates.length, 0) + '곳');
+        }
+
+        /* ── ③ 사냥터 · 거점 — 몬스터와 사람 ── */
+        {
+          for (const k of CONTINENT11) {
+            const w = worldC.buildWorld(RC[k]);
+            const mine = cloudsC.cloudsForMap(k);
+            assert.ok(mine.length >= 2, k + ' 몬스터 ' + mine.length + '마리');
+            let bad = 0;
+            for (const c of mine) {
+              if (!worldC.isWalkable(w, c.x, c.y)) bad++;
+              for (let i = 0; i < 36; i++) {
+                const pt = cloudsC.cloudPosAt(c, (i / 36) * c.period);
+                if (!worldC.isWalkable(w, pt.x, pt.y)) { bad++; break; }
+              }
+              assert.ok(c.hp > 0 && c.damage[0] < c.damage[1] && c.exp > 0, k + ' ' + c.id + ' 전투 수치');
+              assert.ok(Math.hypot(c.x - RC[k].safe.x, c.y - RC[k].safe.y) >= 4.5, k + ' ' + c.id + ' 중심에서 떨어짐');
+            }
+            assert.strictEqual(bad, 0, k + ' 몬스터 궤도가 모두 걸을 수 있는 자리');
+            for (const s of RC[k].spawn) {
+              assert.ok(worldC.isWalkable(w, s[0], s[1]), k + ' 스폰 걸을 수 있음');
+            }
+            const people = npcsC(k);
+            if (RC[k].kind === 'safe') assert.ok(people.length >= 1, k + ' 안전 거점에는 사람이 있음');
+            for (const n of people) assert.ok(worldC.isWalkable(w, n.x, n.y), k + ' NPC ' + n.name + ' 자리');
+          }
+          /* 난이도 — 대륙 동선을 따라 평균 HP가 올라가는가 */
+          const avgHp = (k) => {
+            const list = cloudsC.cloudsForMap(k);
+            return list.reduce((n, c) => n + c.hp, 0) / list.length;
+          };
+          const tierOrder = ['moon_forest', 'magic_plains', 'sun_desert', 'forgotten_kingdom',
+            'dwarf_citadel', 'glacier_island', 'lava_mountains', 'volcano_island', 'demon_citadel'];
+          for (let i = 1; i < tierOrder.length; i++) {
+            assert.ok(avgHp(tierOrder[i]) > avgHp(tierOrder[i - 1]),
+              tierOrder[i] + ' 몬스터가 ' + tierOrder[i - 1] + '보다 셈 (' + Math.round(avgHp(tierOrder[i - 1])) + ' → ' + Math.round(avgHp(tierOrder[i])) + ')');
+          }
+          assert.ok(avgHp('demon_citadel') > 700, '마왕의 성채는 대륙 최종 사냥터');
+          ok('사냥터·거점 — 몬스터 ' + CONTINENT11.reduce((n, k) => n + cloudsC.cloudsForMap(k).length, 0) + '마리 · 사람 ' +
+            CONTINENT11.reduce((n, k) => n + npcsC(k).length, 0) + '명 · 동선 따라 난이도 상승',
+            '달의 숲 ' + Math.round(avgHp('moon_forest')) + ' → 마왕의 성채 ' + Math.round(avgHp('demon_citadel')) + ' 평균 HP');
+        }
+
+        /* ── ④ 아카데미 쪽 성문 — 새 성문 넷이 성벽에 뚫려 있고 길이 이어짐 ── */
+        {
+          const A = RC.academy;
+          const WA = worldC.buildWorld(A);
+          const pairs = [['moon_forest', '북'], ['glacier_island', '북동'], ['dwarf_citadel', '남'], ['magic_plains', '남서']];
+          for (const [to, where] of pairs) {
+            const pt = A.portals.find((p) => p.to === to);
+            assert.ok(pt, '아카데미 → ' + to + ' 성문');
+            assert.ok(worldC.isWalkable(WA, pt.x, pt.y), where + ' 성문 앞 걸을 수 있음');
+            const path = worldC.findPath(WA, A.safe.x, A.safe.y, pt.x, pt.y);
+            assert.ok(path.length > 0, where + ' 성문까지 광장에서 걸어갈 수 있음');
+            const back = RC[to].portals.find((p) => p.to === 'academy');
+            assert.ok(worldC.isWalkable(WA, back.arrive.x, back.arrive.y), where + ' 성문 안쪽 도착지 걸을 수 있음');
+            assert.ok(Math.hypot(back.arrive.x - pt.x, back.arrive.y - pt.y) > pt.r + BC.contactPad,
+              where + ' 성문 도착지가 포탈 밖');
+          }
+          /* 성벽에 실제로 틈이 뚫렸는가 — 옛 성벽 둘레에 새 성문 자리가 비어 있음 */
+          assert.ok(A.world.wallGaps.length >= 6, '아카데미 성문 자리 6곳(서·동·남 + 새 셋)');
+          ok('아카데미 새 성문 넷 — 성벽 틈 · 광장에서 걸어감 · 왕복 도착지', '북 달의 숲 · 북동 빙하의 섬 · 남 드워프의 성채 · 남서 마법의 평원');
+        }
+
+        /* ── ⑤ 대륙 지도 UI — 그림·거점 12곳·동선·누르기 ── */
+        {
+          assert.ok(MAPC && MAPC.image, '대륙 지도 그림 설정');
+          const imgFile = path.join(__dirname, '..', 'public', MAPC.image);
+          assert.ok(fs.existsSync(imgFile), '대륙 지도 그림 파일 ' + MAPC.image);
+          const buf = fs.readFileSync(imgFile);
+          assert.strictEqual(buf.slice(0, 2).toString('hex'), 'ffd8', '대륙 지도는 JPEG');
+          const bytes = buf.length;
+          assert.ok(bytes > 120 * 1024 && bytes < 900 * 1024, '그림 크기 ' + Math.round(bytes / 1024) + 'KB');
+          assert.ok(MAPC.image.indexOf('assets/continent/') === 0, '그림은 public/assets/continent/ 아래');
+          assert.deepStrictEqual(Object.keys(NODESC).sort(), ['academy', ...CONTINENT11].sort(), '지도 거점 12곳');
+          for (const k of Object.keys(NODESC)) {
+            assert.ok(NODESC[k].x > 0 && NODESC[k].x < 1 && NODESC[k].y > 0 && NODESC[k].y < 1, k + ' 지도 자리(0~1)');
+          }
+          assert.deepStrictEqual(Object.keys(NODESC), ROUTEC, '동선 순서 = 지도 번호 순서');
+          assert.strictEqual(ROUTEC.length, 12, '동선 12거점');
+          const edgesAll = new Set();
+          for (const k of Object.keys(NODESC)) {
+            for (const pt of portalsC(k)) if (NODESC[pt.to]) edgesAll.add([k, pt.to].sort().join('|'));
+          }
+          assert.strictEqual(edgesAll.size, 19, '거점 사이 성문 연결선 19개');
+          for (let i = 1; i < ROUTEC.length; i++) {
+            assert.ok(edgesAll.has([ROUTEC[i - 1], ROUTEC[i]].sort().join('|')),
+              ROUTEC[i - 1] + ' ↔ ' + ROUTEC[i] + ' 동선 연결');
+          }
+          /* 화면 쪽 — 그림을 배경으로 깔고 거점을 눌러 설명을 봄 */
+          const mainC = await (await fetch(BASE + '/main.js')).text();
+          assert.ok(mainC.includes('const CONTINENT_ART'), '대륙 지도 그림 로더');
+          assert.ok(mainC.includes('CONTINENT_MAP.image'), '그림 경로를 설정에서 읽음');
+          assert.ok(mainC.includes('g.drawImage(art.img, bx, by, bw, bh)'), '그림을 배경으로 그림');
+          assert.ok(mainC.includes('function bindContinentClick'), '거점 누르기');
+          assert.ok(mainC.includes('function continentNodeNote'), '거점 설명');
+          const htmlC = await (await fetch(BASE + '/')).text();
+          assert.ok(htmlC.includes('id="world-map-canvas"') && htmlC.includes('aspect-ratio: 16 / 9'),
+            '지도 팝업 칸이 그림 비율(16:9)');
+          ok('대륙 지도 UI — 그림 배경 + 거점 12곳 + 성문 연결선 19개 + 누르면 지역 설명',
+            MAPC.title + ' · ' + Math.round(bytes / 1024) + 'KB · 동선 12거점');
+        }
+
+        /* ── ⑥ 서버 — 아카데미 성문으로 새 지역에 들어가 몬스터와 싸운다 ── */
+        {
+          const accC = await newAccount('c');
+          const chC = await newCharacter(accC, '대륙지기', 'male');
+          const CC = await connectPlayer(accC, chC.id);
+          const sC = CC.socket;
+          let posC = { x: CC.welcome.you.x, y: CC.welcome.you.y };
+          const walkC = async (to) => {
+            const dist = Math.hypot(to.x - posC.x, to.y - posC.y);
+            const steps = Math.max(1, Math.ceil(dist / 2.5));
+            for (let i = 1; i <= steps; i++) {
+              const t = i / steps;
+              sC.emit('move', { x: Math.round((posC.x + (to.x - posC.x) * t) * 100) / 100, y: Math.round((posC.y + (to.y - posC.y) * t) * 100) / 100, f: 1 });
+              await sleep(25);
+            }
+            posC = { x: to.x, y: to.y };
+            await sleep(120);
+          };
+          const goC = async (from, to) => {
+            await sleep(BC.mapEnterCooldownMs + 200);
+            const pt = cfgC.REGIONS[from].portals.find((p) => p.to === to);
+            await walkC({ x: pt.x, y: pt.y });
+            const p = once(sC, 'map:changed', 9000);
+            sC.emit('map:enter', { to });
+            const ch = await p;
+            posC = { x: ch.you.x, y: ch.you.y };
+            return ch;
+          };
+          await goC('village', 'plains');
+          await goC('plains', 'academy');
+          const inMoon = await goC('academy', 'moon_forest');
+          assert.strictEqual(inMoon.mapId, 'moon_forest');
+          assert.strictEqual(inMoon.region.name, '달의 숲');
+          assert.deepStrictEqual({ x: inMoon.you.x, y: inMoon.you.y },
+            cfgC.REGIONS.academy.portals.find((p) => p.to === 'moon_forest').arrive, '도착지 = 달의 숲 성문 안쪽');
+          assert.ok(inMoon.clouds.length >= 5, '달의 숲 몬스터 구름');
+          /* 달의 숲 → 마법의 평원 → 아카데미 (대륙 성문이 서버에서도 이어짐) */
+          const inPlain = await goC('moon_forest', 'magic_plains');
+          assert.strictEqual(inPlain.mapId, 'magic_plains');
+          const backAcc = await goC('magic_plains', 'academy');
+          assert.strictEqual(backAcc.mapId, 'academy');
+          /* 달의 숲 몬스터와 실제 전투 — 새 사냥터가 전투까지 이어지는가 */
+          await goC('academy', 'moon_forest');
+          const beast = cloudsC.cloudsForMap('moon_forest')[0];
+          const beastNow = cloudsC.cloudPosAt(beast, Date.now());
+          await walkC({ x: Math.round(beastNow.x * 100) / 100, y: Math.round(beastNow.y * 100) / 100 });
+          const bStart = once(sC, 'battle:started', 8000);
+          sC.emit('battle:start', { cloudId: beast.id });
+          const bs = await bStart;
+          assert.strictEqual(bs.monsterName, beast.name, '달의 숲 몬스터 이름');
+          assert.strictEqual(bs.monsterMaxHp, beast.hp, '몬스터 HP = 설정값');
+          assert.strictEqual(bs.monsterElement, beast.element, '몬스터 속성');
+          const endC = once(sC, 'battle:ended', 40000);
+          sC.emit('battle:action', { action: 'attack' });
+          let ended = await Promise.race([endC, sleep(1200).then(() => null)]);
+          let guard = 0;
+          while (!ended && guard++ < 30) {
+            sC.emit('battle:action', { action: 'attack' });
+            ended = await Promise.race([endC, sleep(1000).then(() => null)]);
+          }
+          assert.ok(ended && ended.result, '전투 결과');
+          ok('서버 — 아카데미 → 달의 숲 → 마법의 평원 → 아카데미 왕복 · 달의 숲 전투',
+            '몬스터 ' + bs.monsterName + ' HP ' + bs.monsterMaxHp + ' · 결과 ' + ended.result);
+          sC.close();
+          await sleep(300);
+        }
+      }
+
 
     c4.close();
     c3.close();

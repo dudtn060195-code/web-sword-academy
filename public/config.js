@@ -425,7 +425,11 @@ const REGIONS = {
         { pts: [[44, 38], [48, 44], [50, 50], [48, 56]], w: 4.2 },                      // 주택가 거리
         { pts: [[30, 50.5], [27, 55], [24, 60]], w: 3.2 },                              // 남서 골목
         { pts: [[44, 38], [53, 47], [63, 55], [71, 60.5]], w: 3.6 },                    // 남쪽 정문 길
-        { x: 4.2, y: 40, r: 3.2 }, { x: 83.8, y: 40, r: 3.2 }                           // 성문 앞 마당
+        { x: 4.2, y: 40, r: 3.2 }, { x: 83.8, y: 40, r: 3.2 },                         // 성문 앞 마당
+        /* 2026-12-01 — 제국의 대륙 성문 네 곳으로 이어지는 길 (북·북동·남서) */
+        { pts: [[44, 8.4], [44, 19], [40.6, 22.6], [39.2, 28.6], [40.6, 33], [43, 36.4], [44, 38]], w: 3.2 },  // 북문 길 (달의 숲)
+        { pts: [[69.4, 15.6], [67, 18], [66, 22], [63, 27], [59, 31], [54, 34], [48, 36.6], [44, 38]], w: 3.2 }, // 북동문 길 (빙하의 섬)
+        { pts: [[23.6, 60.4], [20.4, 61.6], [17.8, 63.2]], w: 2.8 }                    // 남서문 길 (마법의 평원)
       ],
       // 분수대 자리 · 기사 석상 네 기 자리(발 디딤 막힘)
       blockers: [
@@ -458,7 +462,11 @@ const REGIONS = {
       wallGaps: [
         { x: 3.1, y: 40, r: 3.9 },      // 서쪽 성문
         { x: 84.9, y: 40, r: 3.9 },     // 동쪽 성문
-        { x: 73.0, y: 62.0, r: 4.6 }    // 남쪽 정문
+        { x: 73.0, y: 62.0, r: 4.6 },   // 남쪽 정문 (드워프의 성채)
+        /* 2026-12-01 — 제국의 대륙으로 열린 성문 셋 */
+        { x: 44.0, y: 4.4, r: 4.0 },    // 북문 — 달의 숲
+        { x: 71.0, y: 12.2, r: 3.6 },   // 북동문 — 빙하의 섬
+        { x: 17.8, y: 63.2, r: 3.0 }    // 남서문 — 마법의 평원
       ],
       /* 성벽 밖 강물 — 왼쪽 아래와 오른쪽 위로 크게 휘어 흐릅니다 */
       streams: [
@@ -614,10 +622,24 @@ const REGIONS = {
         { look: 'hd_lantern_b', x: 5.6, y: 38.4, s: 1.0, post: 34 },
         { look: 'hd_lantern_b', x: 82.4, y: 38.4, s: 1.0, post: 34 },
         { look: 'hd_signpost', x: 5.8, y: 41.8, s: 1.15 },
-        { look: 'hd_signpost', x: 82.2, y: 41.8, s: 1.15 }
+        { look: 'hd_signpost', x: 82.2, y: 41.8, s: 1.15 },
+
+        /* ── 2026-12-01 — 제국의 대륙 성문 셋 (북·북동·남서) ── */
+        { look: 'v-gate', x: 44.0, y: 5.8, s: 1.5 },
+        { look: 'v-gate', x: 71.2, y: 13.6, s: 1.5, flip: true },
+        { look: 'v-gate', x: 18.6, y: 63.4, s: 1.4 },
+        { look: 'hd_lantern_b', x: 46.4, y: 7.4, s: 1.0, post: 34 },
+        { look: 'hd_lantern_b', x: 41.6, y: 7.4, s: 1.0, post: 34 },
+        { look: 'hd_lantern_b', x: 67.8, y: 15.0, s: 1.0, post: 34 },
+        { look: 'hd_lantern_b', x: 21.2, y: 60.8, s: 1.0, post: 34 },
+        { look: 'hd_signpost', x: 42.4, y: 10.4, s: 1.15 },
+        { look: 'hd_signpost', x: 67.2, y: 17.0, s: 1.15 },
+        { look: 'hd_signpost', x: 22.6, y: 57.6, s: 1.15 }
       ],
       trees: {
         border: true,
+        /* 2026-12-01 — 제국의 대륙으로 열린 성문 셋 앞은 나무를 비웁니다 */
+        clear: [[44, 7.0, 4.6], [71, 15.0, 4.4], [20, 60.6, 4.0]],
         /* 성벽 밖은 숲, 성벽 안은 길과 마당으로 비워 둡니다 */
         clusters: [
           [8, 8], [14, 6], [20, 5], [26, 6], [32, 5], [38, 6], [44, 5], [50, 6], [56, 5], [62, 6],
@@ -632,7 +654,12 @@ const REGIONS = {
       },
       gates: [
         { x: 3.4, y: 39.6, label: '← 바람의 평원' },
-        { x: 84.6, y: 39.6, label: '비밀의 숲 →' }
+        { x: 84.6, y: 39.6, label: '비밀의 숲 →' },
+        /* 2026-12-01 — 제국의 대륙으로 열린 성문 셋 + 남쪽 정문 */
+        { x: 44.0, y: 8.0, label: '↑ 달의 숲', noPosts: true },
+        { x: 71.0, y: 16.4, label: '빙하의 섬 →', noPosts: true },
+        { x: 23.6, y: 57.4, label: '← 마법의 평원', noPosts: true },
+        { x: 73.0, y: 61.0, label: '드워프의 성채 →', noPosts: true }
       ]
     },
     spawn: [
@@ -647,7 +674,13 @@ const REGIONS = {
       { id: 'academy-hall', to: 'academy_hall', label: '제국 아카데미 본관', ask: '들어가시겠습니까?', action: '들어가기', x: 30.0, y: 26.9, r: 1.1, arrive: { x: 41.5, y: 41.5 } },
       /* 2026-11-28 — 도서관·상점 문 앞 → 실내 */
       { id: 'academy-library', to: 'academy_library', label: '도서관', ask: '들어가시겠습니까?', action: '들어가기', x: 46.5, y: 29.5, r: 1.0, arrive: { x: 13.0, y: 9.6 } },
-      { id: 'academy-shop', to: 'academy_shop', label: '상점', ask: '들어가시겠습니까?', action: '들어가기', x: 28.5, y: 48.5, r: 1.0, arrive: { x: 9.8, y: 7.6 } }
+      { id: 'academy-shop', to: 'academy_shop', label: '상점', ask: '들어가시겠습니까?', action: '들어가기', x: 28.5, y: 48.5, r: 1.0, arrive: { x: 9.8, y: 7.6 } },
+      /* 2026-12-01 — 제국의 대륙: 성문 넷이 새 지역으로 열립니다.
+       * 도착지는 그 지역 성문 안쪽(8타일)이고, 그 지역에서 돌아올 때는 위 성문 앞으로 섭니다. */
+      { id: 'academy-moon-forest', to: 'moon_forest', label: '달의 숲', x: 44.0, y: 8.6, r: 2.0, arrive: { x: 21.0, y: 26.0 } },
+      { id: 'academy-glacier', to: 'glacier_island', label: '빙하의 섬', x: 69.4, y: 15.5, r: 2.0, arrive: { x: 19.0, y: 26.0 } },
+      { id: 'academy-dwarf', to: 'dwarf_citadel', label: '드워프의 성채', x: 70.0, y: 59.4, r: 2.0, arrive: { x: 8.0, y: 15.0 } },
+      { id: 'academy-magic-plains', to: 'magic_plains', label: '마법의 평원', x: 23.6, y: 60.4, r: 2.0, arrive: { x: 38.0, y: 14.0 } }
     ]
   },
 
@@ -1670,7 +1703,1055 @@ const REGIONS = {
     ]
   }
 };
+/* <<CONTINENT-REGIONS-BEGIN>> */
+/* ══════════════════════════════════════════════════════════════════════
+ * 2026-12-01 — 제국의 대륙: 신규 11개 지역
+ *
+ * 영무 님이 보내 준 새 대륙 지도(「제국의 대륙 — 다시, 빛이 닿는 곳까지」)의 12개 거점 중
+ * 이미 있던 제국 아카데미를 빼고 11곳을 실제로 걸어 다닐 수 있는 지역(Scene)으로 만듭니다.
+ *
+ *   달의 숲(moon_forest)        마법의 평원(magic_plains)   루미나 섬(lumina_island)
+ *   예일린 항구(yailin_port)    태양의 사막(sun_desert)     잊혀진 왕국(forgotten_kingdom)
+ *   드워프의 성채(dwarf_citadel) 빙하의 섬(glacier_island)   마왕의 성채(demon_citadel)
+ *   용암의 산맥(lava_mountains)  화산섬(volcano_island)
+ *
+ * 기존 1~2막 여덟 지역(마을·평원·아카데미·숲·늪지·협곡·서리 봉우리·유적)은 그대로 두고,
+ * 제국 아카데미에서 새 네 곳(달의 숲·마법의 평원·드워프의 성채·빙하의 섬)으로 성문이 열립니다.
+ *
+ * 지형은 world.js의 기존 설정(palette · ground · lanes · pavings · streams · walls · props …)을
+ * 그대로 씁니다. 지역마다 되풀이되는 뼈대(가장자리 성문 · 성문에서 중심까지 길 · 나무 비우기 ·
+ * 포탈 왕복 도착지)는 buildContinentRegion이 한 번에 만들고, 그 지역만의 색·지형·소품만
+ * CONTINENT_SPECS에 적습니다. 그래서 포탈의 '가는 곳'과 '도착지'가 언제나 정확히 맞물립니다.
+ * ------------------------------------------------------------------ */
 
+/** 성문 안쪽 도착 자리 — 지역 key → { 상대 지역 key → {x,y} } (buildContinentRegion이 채웁니다) */
+const CONTINENT_GATE_INNER = {};
+
+/** 제국 아카데미 쪽 성문 안쪽 자리 — 아카데미는 손으로 지은 도시라 새 성문 자리를 여기에 적습니다. */
+const CONTINENT_ACADEMY_INNER = {
+  moon_forest: { x: 44.0, y: 12.0 },
+  glacier_island: { x: 65.5, y: 13.0 },
+  dwarf_citadel: { x: 67.0, y: 56.0 },
+  magic_plains: { x: 24.0, y: 57.0 }
+};
+
+/**
+ * 가장자리 성문 하나의 자리.
+ *   W(서)  portal(2.6, y)  gate(4.2, y)  안쪽(8.0, y)
+ *   E(동)  portal(W-2.6, y) gate(W-4.2, y) 안쪽(W-8.0, y)
+ *   N(북)  portal(x, 2.6)  gate(x, 4.2)  안쪽(x, 8.0)
+ *   S(남)  portal(x, H-2.6) gate(x, H-4.2) 안쪽(x, H-8.0)
+ * 성문→안쪽은 길(roads)로 이어 붙여, 포탈 자리와 도착지가 모두 흙길 위에 놓입니다.
+ */
+function continentGateGeo(W, H, g) {
+  const at = g.at != null ? g.at : (g.side === 'W' || g.side === 'E' ? Math.round(H / 2) : Math.round(W / 2));
+  if (g.side === 'W') {
+    return {
+      portal: { x: 2.6, y: at }, gate: { x: 4.2, y: at }, inner: { x: 8.0, y: at },
+      road: { x0: 0, y0: at - 2, x1: 9, y1: at + 2 },
+      arrow: '← ', label: '← '
+    };
+  }
+  if (g.side === 'E') {
+    return {
+      portal: { x: W - 2.6, y: at }, gate: { x: W - 4.2, y: at }, inner: { x: W - 8.0, y: at },
+      road: { x0: W - 9, y0: at - 2, x1: W, y1: at + 2 },
+      arrow: ' →', label: ' →'
+    };
+  }
+  if (g.side === 'N') {
+    return {
+      portal: { x: at, y: 2.6 }, gate: { x: at, y: 4.4 }, inner: { x: at, y: 8.0 },
+      road: { x0: at - 2, y0: 0, x1: at + 2, y1: 9 },
+      arrow: '↑ ', label: '↑ '
+    };
+  }
+  return {
+    portal: { x: at, y: H - 2.6 }, gate: { x: at, y: H - 4.4 }, inner: { x: at, y: H - 8.0 },
+    road: { x0: at - 2, y0: H - 9, x1: at + 2, y1: H },
+    arrow: '↓ ', label: '↓ '
+  };
+}
+
+/**
+ * 가장자리에 붙이지 않는 문(루미나 섬의 마법진처럼 섬 안에 선 포탈).
+ * 포탈 자리에서 중심 쪽으로 4.2타일 들어온 곳을 도착지로 잡습니다.
+ */
+function continentPointGateGeo(g, hub) {
+  const dx = hub.x - g.x;
+  const dy = hub.y - g.y;
+  const len = Math.hypot(dx, dy) || 1;
+  return {
+    portal: { x: g.x, y: g.y },
+    gate: { x: g.x, y: g.y - 2.0 },
+    inner: { x: g.x + (dx / len) * 4.2, y: g.y + (dy / len) * 4.2 },
+    road: null,
+    arrow: '· ', label: ''
+  };
+}
+
+/** 성문에서 중심(hub)까지 굽이치는 길 — 성문마다 조금씩 휘어 같은 별 모양이 되지 않게 합니다. */
+function continentLane(inner, hub, wiggle, straight) {
+  if (straight) return { pts: [[inner.x, inner.y], [hub.x, hub.y]], w: 2.8 };
+  const dx = hub.x - inner.x;
+  const dy = hub.y - inner.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const off = wiggle || 0;
+  const px = (-dy / len) * off;
+  const py = (dx / len) * off;
+  const m1 = { x: inner.x + dx * 0.38 + px, y: inner.y + dy * 0.38 + py };
+  const m2 = { x: inner.x + dx * 0.72 + px * 0.6, y: inner.y + dy * 0.72 + py * 0.6 };
+  return { pts: [[inner.x, inner.y], [m1.x, m1.y], [m2.x, m2.y], [hub.x, hub.y]], w: 2.8 };
+}
+
+/**
+ * 지역 하나를 만듭니다.
+ * spec의 뼈대 설정 + 그 지역만의 지형·소품으로 REGIONS에 들어갈 항목을 완성합니다.
+ */
+function buildContinentRegion(spec) {
+  const W = spec.w;
+  const H = spec.h;
+  const hub = spec.hub;
+  const gates = (spec.gates || []).map((g) => {
+    const geo = g.x != null ? continentPointGateGeo(g, hub) : continentGateGeo(W, H, g);
+    const name = REGIONS[g.to] ? REGIONS[g.to].name : (CONTINENT_SPEC_NAME[g.to] || g.to);
+    return { def: g, geo, name };
+  });
+
+  /* 성문 → 중심 길 */
+  const roads = gates.map((g) => g.geo.road).filter(Boolean);
+  const lanes = [];
+  gates.forEach((g, i) => {
+    lanes.push(continentLane(g.geo.inner, hub, ((i * 7) % 5 - 2) * 1.15, spec.straightLanes));
+  });
+
+  /* 성문 자리 · 길 끝 · 중심은 나무를 심지 않습니다 */
+  const clears = [];
+  for (const g of gates) clears.push([g.geo.inner.x, g.geo.inner.y, 3.0]);
+  clears.push([hub.x, hub.y, (spec.hubR || 3.0) + 2.0]);
+
+  const treeCfg = Object.assign({ border: true }, spec.trees || {});
+  treeCfg.clear = (treeCfg.clear || []).concat(clears);
+
+  const pavings = [];
+  if (spec.hubPaved !== false) pavings.push({ x: hub.x, y: hub.y, r: spec.hubR || 3.0 });
+  for (const p of spec.pavings || []) pavings.push(p);
+
+  const portals = gates.map((g) => ({
+    id: spec.key + '-' + g.def.to,
+    to: g.def.to,
+    label: g.name,
+    x: g.geo.portal.x,
+    y: g.geo.portal.y,
+    r: 1.6,
+    auto: true
+  }));
+
+  const gateList = gates.map((g) => ({
+    x: g.geo.gate.x,
+    y: g.geo.gate.y,
+    label: (g.def.label || (g.geo.label + g.name)),
+    noPosts: g.def.noPosts === true
+  }));
+
+  CONTINENT_GATE_INNER[spec.key] = {};
+  for (const g of gates) CONTINENT_GATE_INNER[spec.key][g.def.to] = g.geo.inner;
+
+  const spawn = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    spawn.push([
+      Math.round((hub.x + Math.cos(a) * 1.5) * 10) / 10,
+      Math.round((hub.y + Math.sin(a) * 1.3) * 10) / 10
+    ]);
+  }
+
+  const world = {
+    seed: spec.seed,
+    w: W,
+    h: H,
+    art: 'hd',
+    palette: spec.palette,
+    ground: spec.ground,
+    mini: spec.mini,
+    plaza: spec.plaza || { x: hub.x, y: hub.y, r: spec.hubR || 3.0 },
+    plazaCross: false,
+    rockKeepsPath: true,
+    pavings,
+    roads,
+    lanes,
+    trees: treeCfg,
+    props: spec.props || [],
+    gates: gateList
+  };
+  if (spec.veil) world.veil = spec.veil;
+  if (spec.treeTint != null) world.treeTint = spec.treeTint;
+  if (spec.rockTint != null) world.rockTint = spec.rockTint;
+  if (spec.propTint != null) world.propTint = spec.propTint;
+  if (spec.plaza) world.plaza = spec.plaza;
+  for (const k of ['ponds', 'streams', 'bridges', 'rocks', 'buildings', 'walls', 'wallGaps', 'blockers', 'starPaving', 'plots', 'stones']) {
+    if (spec[k]) world[k] = spec[k];
+  }
+
+  return {
+    key: spec.key,
+    sceneKey: 'region-' + spec.key.replace(/_/g, '-'),
+    name: spec.name,
+    label: spec.name,
+    stage: spec.stage,
+    recommend: spec.recommend,
+    kind: spec.kind || 'field',
+    world,
+    spawn,
+    safe: { x: hub.x, y: hub.y },
+    portals
+  };
+}
+
+/** 성문 이름을 만들 때 상대 지역 이름을 알아야 해서, 스펙을 먼저 이름표로 모읍니다. */
+const CONTINENT_SPEC_NAME = {};
+
+/* ──────────────────────────────────────────────────────────────────────
+ * 1. 달의 숲 — 짙은 초록의 밤숲, 달 문양이 새겨진 돌 제단
+ *    북: 루미나 섬 · 서: 마법의 평원 · 남: 제국 아카데미
+ * ────────────────────────────────────────────────────────────────────── */
+const SPEC_MOON_FOREST = {
+  key: 'moon_forest', name: '달의 숲', stage: 9, recommend: [13, 16],
+  w: 40, h: 34, seed: 20261210,
+  hub: { x: 20, y: 17 }, hubR: 3.0,
+  palette: {
+    grass: [54, 86, 74], grassL: [66, 102, 86], grassD: [42, 70, 62], tuft: [38, 64, 58], flower: [176, 208, 192],
+    path: [86, 84, 66], pathL: [102, 98, 78], pathD: [68, 66, 52],
+    waterM: [28, 58, 72], waterL: [38, 72, 88], waterHi: [64, 104, 118], foam: [96, 140, 150],
+    stoneA: [104, 112, 104], stoneB: [96, 104, 96], stoneD: [84, 92, 86], stoneL: [118, 126, 116],
+    stoneRim: [70, 78, 72], grout: [60, 68, 64],
+    sand: [126, 132, 118], sandD: [110, 116, 104],
+    rock: [74, 80, 80], rockL: [92, 98, 96], rockD: [58, 62, 64],
+    woods: [18, 34, 30], woodsL: [26, 46, 40], woodsD: [12, 24, 22]
+  },
+  ground: { grass: 'grassD', path: 'dirt', patWeight: 0.34, mul: [0.52, 0.74, 0.86], wash: [16, 40, 62, 0.46] },
+  veil: { color: 0x0a1630, alpha: 0.3 },
+  treeTint: 0x3f5668, rockTint: 0x7c94a0, propTint: 0x9cb4c0,
+  mini: { 0: '#2c4a40', 1: '#4a4636', 2: '#5c665e', 3: '#22424e', 4: '#33402f', 5: '#14261e', 6: '#4a5250', 7: '#6a7268' },
+  ponds: [{ x: 30, y: 8.5, r: 2.4 }, { x: 10, y: 26.5, r: 2.6 }],
+  rocks: [{ x: 33, y: 22, r: 1.5 }, { x: 6.5, y: 9, r: 1.4 }, { x: 17, y: 29.5, r: 1.2, v: 2 }],
+  starPaving: [{ x: 12, y: 12, r: 3.4 }],
+  gates: [
+    { to: 'lumina_island', side: 'N', at: 21 },
+    { to: 'magic_plains', side: 'W', at: 17 },
+    { to: 'academy', side: 'S', at: 21 }
+  ],
+  trees: {
+    clusters: [
+      [6, 6], [12, 5], [19, 4], [26, 5], [33, 7], [36, 13], [34, 19], [36, 26],
+      [31, 31], [24, 30], [17, 30], [10, 30], [5, 27], [4, 21], [6, 14],
+      [9, 20], [14, 23], [25, 23], [28, 15], [32, 13], [19, 14], [24, 9], [9, 13], [15, 8]
+    ],
+    clear: [[30, 8.5, 3.4], [10, 26.5, 3.6], [12, 12, 5.4], [19, 17, 5.0], [21, 8, 2.8], [8, 17, 2.6], [21, 26, 2.6]]
+  },
+  props: [
+    /* 달 제단 — 여덟 갈래 별 바닥 위에 선 돌기둥 고리와 아치 */
+    { look: 'hd_stone_pillar', x: 12, y: 9.4, s: 1.2 },
+    { look: 'hd_stone_pillar', x: 9.4, y: 12, s: 1.15, flip: true },
+    { look: 'hd_stone_pillar', x: 14.6, y: 12, s: 1.15 },
+    { look: 'hd_stone_pillar', x: 12, y: 14.6, s: 1.2, flip: true },
+    { look: 'ruin_arch', x: 12, y: 10.8, s: 1.0 },
+    { look: 'relic_stele', x: 12, y: 12.6, s: 0.85 },
+    { glow: true, x: 12, y: 12, s: 1.1, color: 0x9fd8ff, alpha: 0.32 },
+    { glow: true, x: 16.4, y: 20.6, s: 0.6, color: 0xb8f0d0, alpha: 0.34 },
+    { glow: true, x: 24, y: 20.4, s: 0.5, color: 0xb8f0d0, alpha: 0.3 },
+    { glow: true, x: 22.6, y: 13.4, s: 0.55, color: 0xb8f0d0, alpha: 0.28 },
+    { glow: true, x: 15.6, y: 13.6, s: 0.5, color: 0xb8f0d0, alpha: 0.26 },
+    { look: 'hd_flowers', x: 17.6, y: 18.4, s: 0.8, flat: true },
+    { look: 'hd_flowers', x: 22.4, y: 18.4, s: 0.8, flat: true },
+    { look: 'hd_bush_flower', x: 27.4, y: 17.4, s: 0.95 },
+    { look: 'hd_bush_flower', x: 12.6, y: 21.4, s: 0.9, flip: true },
+    { look: 'hd_rocks', x: 33, y: 22, s: 0.7 },
+    { look: 'hd_rocks', x: 6.5, y: 9, s: 0.65 },
+    { look: 'hd_lantern_a', x: 17.4, y: 15.4, s: 1.0, post: 30 },
+    { look: 'hd_lantern_a', x: 22.6, y: 15.4, s: 1.0, post: 30 },
+    { look: 'hd_signpost', x: 17.4, y: 24.0, s: 1.1 }
+  ]
+};
+
+/* ──────────────────────────────────────────────────────────────────────
+ * 2. 루미나 섬 — 바다 한가운데 보랏빛 마법 섬. 마법진 두 곳이 성문 노릇을 합니다
+ *    마법진: 달의 숲 · 예일린 항구
+ * ────────────────────────────────────────────────────────────────────── */
+const SPEC_LUMINA_ISLAND = {
+  key: 'lumina_island', name: '루미나 섬', stage: 11, recommend: [15, 18], kind: 'safe',
+  w: 38, h: 34, seed: 20261211,
+  hub: { x: 19, y: 17 }, hubR: 4.0,
+  palette: {
+    grass: [86, 96, 148], grassL: [104, 114, 168], grassD: [70, 80, 128], tuft: [66, 72, 120], flower: [206, 190, 250],
+    path: [120, 110, 156], pathL: [138, 128, 174], pathD: [100, 92, 134],
+    waterM: [36, 52, 108], waterL: [48, 66, 126], waterHi: [86, 112, 172], foam: [150, 174, 226],
+    stoneA: [146, 142, 172], stoneB: [136, 132, 162], stoneD: [120, 116, 148], stoneL: [162, 158, 188],
+    stoneRim: [100, 96, 130], grout: [86, 82, 116],
+    sand: [138, 132, 168], sandD: [120, 114, 150],
+    rock: [96, 92, 124], rockL: [116, 112, 146], rockD: [76, 72, 102],
+    woods: [34, 32, 62], woodsL: [46, 44, 80], woodsD: [22, 20, 44]
+  },
+  ground: { grass: 'grassD', path: 'stone', patWeight: 0.46, mul: [0.86, 0.84, 1.24], wash: [86, 88, 156, 0.34] },
+  veil: { color: 0x5a4ab8, alpha: 0.16 },
+  treeTint: 0x8a8ac0, rockTint: 0xb8b4e8, propTint: 0xd0ccf4,
+  mini: { 0: '#4c5296', 1: '#6a62a0', 2: '#8a86ac', 3: '#2c3c84', 4: '#463a72', 5: '#232a56', 6: '#6a6a92', 7: '#8f8fba' },
+  ponds: [
+    { x: 1, y: 1, r: 5.4 }, { x: 37, y: 1, r: 5.4 }, { x: 1, y: 33, r: 5.4 }, { x: 37, y: 33, r: 5.4 },
+    { x: 19, y: 0.5, r: 3.4 }, { x: 0.5, y: 17, r: 3.4 }, { x: 37.5, y: 17, r: 3.4 }, { x: 19, y: 33.5, r: 3.4 }
+  ],
+  rocks: [{ x: 28, y: 9, r: 1.4 }, { x: 9, y: 25, r: 1.3, v: 2 }],
+  starPaving: [{ x: 19, y: 17, r: 5.2 }],
+  gates: [
+    { to: 'moon_forest', x: 11.5, y: 20.5, label: '마법진 · 달의 숲' },
+    { to: 'yailin_port', x: 26.5, y: 20.5, label: '마법진 · 예일린 항구' }
+  ],
+  trees: {
+    variants: [0, 1, 2],
+    clusters: [
+      [5, 5], [10, 4], [15, 3], [23, 4], [29, 5], [33, 9], [34, 15], [33, 22],
+      [30, 28], [24, 30], [17, 31], [10, 30], [5, 27], [4, 21], [5, 12],
+      [13, 15], [25, 15], [16, 23], [23, 23]
+    ],
+    clear: [[19, 17, 6.6], [11.5, 20.5, 3.4], [26.5, 20.5, 3.4], [28, 9, 2.6], [9, 25, 2.6]]
+  },
+  props: [
+    { look: 'v-magic-blue', x: 19, y: 17, s: 1.7, flat: true },
+    { look: 'v-plaza-ring', x: 19, y: 17, s: 1.15, flat: true },
+    { look: 'v-magic-pillar', x: 15.4, y: 13.4, s: 1.1 },
+    { look: 'v-magic-pillar', x: 22.6, y: 13.4, s: 1.1, flip: true },
+    { look: 'v-magic-pillar', x: 15.4, y: 20.6, s: 1.1, flip: true },
+    { look: 'v-magic-pillar', x: 22.6, y: 20.6, s: 1.1 },
+    { look: 'hd_stone_pillar', x: 27.6, y: 12.4, s: 1.15 },
+    { look: 'hd_stone_pillar', x: 10.4, y: 13.0, s: 1.0, flip: true },
+    { look: 'hd_hall_crystal', x: 30.4, y: 22.4, s: 0.0, h: 96 },
+    { look: 'hd_hall_crystal', x: 8.6, y: 21.6, s: 0.0, h: 74, flip: true },
+    { glow: true, x: 19, y: 17, s: 1.6, color: 0xb08cff, alpha: 0.3 },
+    { glow: true, x: 11.5, y: 20.5, s: 1.0, color: 0x8fc0ff, alpha: 0.36 },
+    { glow: true, x: 26.5, y: 20.5, s: 1.0, color: 0x8fc0ff, alpha: 0.36 },
+    { glow: true, x: 30.4, y: 21.0, s: 0.8, color: 0xa88cff, alpha: 0.3 },
+    { glow: true, x: 8.6, y: 20.4, s: 0.7, color: 0xa88cff, alpha: 0.28 },
+    { look: 'hd_flowers', x: 16.4, y: 22.4, s: 0.8, flat: true },
+    { look: 'hd_flowers', x: 21.6, y: 22.4, s: 0.8, flat: true },
+    { look: 'hd_bush_flower', x: 24.4, y: 24.4, s: 0.9 },
+    { look: 'hd_bush_flower', x: 13.2, y: 11.4, s: 0.85, flip: true },
+    { look: 'v-magic-blue', x: 11.5, y: 20.5, s: 0.62, flat: true },
+    { look: 'v-magic-blue', x: 26.5, y: 20.5, s: 0.62, flat: true }
+  ]
+};
+
+/* ──────────────────────────────────────────────────────────────────────
+ * 3. 예일린 항구 — 서쪽 바다로 열린 항구 도시. 부두·등대·창고·노점
+ *    북: 루미나 섬 · 동: 마법의 평원 · 남: 태양의 사막
+ * ────────────────────────────────────────────────────────────────────── */
+const SPEC_YAILIN_PORT = {
+  key: 'yailin_port', name: '예일린 항구', stage: 12, recommend: [16, 19], kind: 'safe',
+  w: 44, h: 38, seed: 20261212,
+  hub: { x: 25, y: 20 }, hubR: 5.0,
+  palette: {
+    grass: [96, 132, 88], grassL: [112, 148, 100], grassD: [82, 116, 76], tuft: [74, 104, 66], flower: [226, 214, 150],
+    path: [168, 150, 118], pathL: [184, 166, 132], pathD: [148, 132, 104],
+    waterM: [42, 96, 148], waterL: [58, 118, 168], waterHi: [98, 158, 198], foam: [172, 216, 236],
+    stoneA: [156, 152, 140], stoneB: [146, 142, 132], stoneD: [132, 128, 118], stoneL: [172, 168, 154],
+    stoneRim: [112, 108, 100], grout: [98, 94, 88],
+    sand: [206, 190, 150], sandD: [182, 166, 128],
+    rock: [104, 100, 92], rockL: [124, 118, 108], rockD: [84, 80, 74],
+    woods: [40, 58, 42], woodsL: [52, 72, 52], woodsD: [30, 44, 32]
+  },
+  ground: { grass: 'grass', path: 'dirt', patWeight: 0.56, mul: [1.0, 1.0, 0.98], wash: [196, 214, 208, 0.16] },
+  veil: { color: 0x4a7a9a, alpha: 0.1 },
+  treeTint: 0xa8c0a0, rockTint: 0xc8c0b0, propTint: 0xe2dcc8,
+  mini: { 0: '#5c7a4e', 1: '#8a7a5c', 2: '#8a857a', 3: '#2b6298', 4: '#5a4030', 5: '#24381f', 6: '#5a564c', 7: '#a09a8a' },
+  ponds: [
+    { x: 0.5, y: 8, r: 6.5 }, { x: 0.5, y: 24, r: 7.5 }, { x: 4, y: 2, r: 5.0 },
+    { x: 3, y: 34, r: 6.0 }, { x: 10, y: 0.5, r: 4.0 }
+  ],
+  bridges: [{ x0: 3, y0: 17, x1: 11, y1: 20 }, { x0: 4, y0: 27, x1: 10, y1: 30 }],
+  rocks: [{ x: 34, y: 8, r: 1.4 }, { x: 38, y: 28, r: 1.3 }],
+  buildings: [
+    { x: 30, y: 12, w: 5, h: 4, kind: 'side', art: 'house_red' },
+    { x: 36, y: 18, w: 5, h: 4, kind: 'side', art: 'house_blue' },
+    { x: 33, y: 24, w: 5, h: 4, kind: 'side', art: 'house_blue' },
+    { x: 19, y: 28, w: 5, h: 4, kind: 'side', art: 'house_red' },
+    { x: 34, y: 33, w: 4, h: 3, kind: 'side', art: 'house_red' },
+    { x: 14, y: 12, w: 5, h: 4, kind: 'manor', art: 'manor' }
+  ],
+  gates: [
+    { to: 'lumina_island', side: 'N', at: 26 },
+    { to: 'magic_plains', side: 'E', at: 16 },
+    { to: 'sun_desert', side: 'S', at: 32 }
+  ],
+  trees: {
+    variants: [0, 1],
+    clusters: [
+      [12, 6], [18, 4], [24, 5], [31, 4], [38, 6], [40, 12], [41, 22], [40, 32],
+      [34, 20], [26, 32], [18, 34], [12, 33], [7, 22], [8, 14]
+    ],
+    clear: [[25, 20, 7.0], [26, 8, 3.0], [40, 16, 3.0], [32, 30, 3.0], [6, 18, 4.0], [7, 28, 4.0]]
+  },
+  props: [
+    /* 부두 — 바다 위로 뻗은 나무 다리 두 줄과 그 끝의 등대 */
+    { look: 'v-bridge-long', x: 5.4, y: 18.6, s: 1.0, z: 2 },
+    { look: 'v-bridge-long', x: 6.6, y: 29.0, s: 0.9, z: 2, flip: true },
+    { look: 'hd_watchtower', x: 9.4, y: 17.0, s: 1.35, h: 118 },
+    { glow: true, x: 9.4, y: 13.6, s: 1.0, color: 0xffd27a, alpha: 0.34 },
+    { look: 'v-crate', x: 11.6, y: 19.6, s: 1.0 },
+    { look: 'v-crate', x: 12.6, y: 20.8, s: 0.9 },
+    { look: 'v-barrel', x: 13.6, y: 19.2, s: 1.0 },
+    { look: 'v-barrel', x: 10.6, y: 21.4, s: 0.9 },
+    { look: 'v-barrel', x: 14.4, y: 21.0, s: 0.85 },
+    { look: 'v-hay', x: 10.4, y: 27.6, s: 0.9 },
+    { look: 'v-crate', x: 8.6, y: 26.4, s: 0.95 },
+    { look: 'v-stall-red', x: 22.0, y: 18.0, s: 1.0 },
+    { look: 'v-stall', x: 27.4, y: 18.4, s: 1.0, flip: true },
+    { look: 'v-stall-red', x: 25.0, y: 22.6, s: 0.95, flip: true },
+    { look: 'hd_lantern_b', x: 20.4, y: 21.4, s: 1.0, post: 32 },
+    { look: 'hd_lantern_b', x: 29.6, y: 21.4, s: 1.0, post: 32 },
+    { look: 'hd_lantern_a', x: 25.0, y: 16.4, s: 1.0, post: 30 },
+    { look: 'v-fountain', x: 25, y: 20, s: 1.15, ay: 0.769 },
+    { look: 'hd_signpost', x: 21.6, y: 22.8, s: 1.1 },
+    { look: 'hd_bush_flower', x: 31.6, y: 24.4, s: 0.9 },
+    { look: 'hd_flowers', x: 19.0, y: 17.0, s: 0.8, flat: true },
+    { look: 'hd_flowers', x: 31.0, y: 17.6, s: 0.8, flat: true },
+    { look: 'hd_rocks', x: 34, y: 8, s: 0.7 },
+    { look: 'hd_rocks', x: 38, y: 28, s: 0.65 }
+  ]
+};
+
+/* ──────────────────────────────────────────────────────────────────────
+ * 4. 마법의 평원 — 풍차와 밀밭, 떠도는 마력의 평원
+ *    동: 제국 아카데미 · 북: 달의 숲 · 서: 예일린 항구 · 남: 태양의 사막 · 동남: 잊혀진 왕국
+ * ────────────────────────────────────────────────────────────────────── */
+const SPEC_MAGIC_PLAINS = {
+  key: 'magic_plains', name: '마법의 평원', stage: 10, recommend: [14, 17],
+  w: 46, h: 38, seed: 20261213,
+  hub: { x: 23, y: 19 }, hubR: 3.6,
+  palette: {
+    grass: [112, 158, 84], grassL: [130, 176, 98], grassD: [96, 140, 72], tuft: [80, 120, 60], flower: [244, 228, 150],
+    path: [188, 172, 132], pathL: [204, 190, 150], pathD: [168, 152, 116],
+    waterM: [62, 132, 168], waterL: [80, 152, 188], waterHi: [140, 196, 220], foam: [204, 232, 244],
+    stoneA: [162, 158, 146], stoneB: [152, 148, 138], stoneD: [138, 134, 124], stoneL: [178, 174, 160],
+    stoneRim: [118, 114, 104], grout: [104, 100, 92],
+    sand: [206, 190, 146], sandD: [182, 166, 124],
+    rock: [108, 104, 94], rockL: [128, 122, 110], rockD: [88, 84, 76],
+    woods: [44, 66, 40], woodsL: [58, 82, 50], woodsD: [32, 50, 30]
+  },
+  ground: { grass: 'grass', path: 'dirt', patWeight: 0.6, mul: [1.02, 1.0, 0.94], wash: [206, 226, 196, 0.12] },
+  veil: { color: 0x88c070, alpha: 0.07 },
+  treeTint: 0xb4d49a, rockTint: 0xd8d0b8, propTint: 0xf0e8cc,
+  mini: { 0: '#6a964e', 1: '#a08c62', 2: '#8a8678', 3: '#3f7aa0', 4: '#6a4a32', 5: '#2c4222', 6: '#6a6458', 7: '#a09a8a' },
+  ponds: [{ x: 7, y: 7, r: 2.2 }, { x: 34, y: 34, r: 2.4 }],
+  plots: [
+    { x0: 7.4, y0: 22.4, x1: 13.4, y1: 26.4 },
+    { x0: 30.6, y0: 9.4, x1: 37.0, y1: 13.4 }
+  ],
+  rocks: [{ x: 18, y: 30, r: 1.5 }, { x: 39, y: 20, r: 1.4, v: 2 }, { x: 5, y: 15, r: 1.3 }],
+  starPaving: [{ x: 34, y: 22, r: 3.0 }],
+  gates: [
+    { to: 'academy', side: 'E', at: 14 },
+    { to: 'forgotten_kingdom', side: 'E', at: 29 },
+    { to: 'moon_forest', side: 'N', at: 13 },
+    { to: 'yailin_port', side: 'W', at: 20 },
+    { to: 'sun_desert', side: 'S', at: 24 }
+  ],
+  trees: {
+    variants: [0, 0, 1],
+    clusters: [
+      [5, 6], [11, 4], [18, 5], [25, 4], [32, 5], [39, 7], [42, 13], [42, 24],
+      [41, 33], [34, 34], [26, 33], [18, 34], [11, 33], [5, 30], [4, 23], [6, 18],
+      [15, 14], [28, 15], [21, 25], [29, 26], [16, 24]
+    ],
+    clear: [[23, 19, 6.4], [13, 8, 3.0], [42, 14, 2.8], [42, 29, 2.8], [13, 20, 3.0], [24, 30, 2.8],
+      [10, 24, 4.4], [34, 11, 4.4], [34, 22, 4.2], [10, 9, 3.2], [36, 29, 3.0]]
+  },
+  props: [
+    { look: 'hd_windmill', x: 10, y: 24, s: 1.35, h: 168 },
+    { look: 'hd_windmill', x: 34, y: 11, s: 1.2, h: 150, flip: true },
+    { look: 'v-crops', x: 8.4, y: 23.4, s: 1.0, flat: true },
+    { look: 'v-crops', x: 10.8, y: 24.4, s: 1.0, flat: true },
+    { look: 'v-crops', x: 12.8, y: 25.2, s: 1.0, flat: true },
+    { look: 'v-crops', x: 31.6, y: 10.4, s: 1.0, flat: true },
+    { look: 'v-crops', x: 34.0, y: 11.4, s: 1.0, flat: true },
+    { look: 'v-crops', x: 36.2, y: 12.2, s: 1.0, flat: true },
+    { look: 'hd_fence', x: 7.0, y: 21.6, s: 1.0, flat: true },
+    { look: 'hd_fence', x: 13.8, y: 22.2, s: 1.0, flat: true },
+    { look: 'hd_fence', x: 30.2, y: 8.6, s: 1.0, flat: true },
+    { look: 'hd_fence', x: 37.4, y: 9.4, s: 1.0, flat: true },
+    /* 마법진 — 평원 한가운데의 옛 마법사들의 표식 */
+    { look: 'v-magic-gold', x: 34, y: 22, s: 1.5, flat: true },
+    { look: 'v-magic-pillar', x: 31.6, y: 22, s: 0.95 },
+    { look: 'v-magic-pillar', x: 36.4, y: 22, s: 0.95, flip: true },
+    { glow: true, x: 34, y: 22, s: 1.3, color: 0xffd88a, alpha: 0.28 },
+    { glow: true, x: 18.0, y: 16.4, s: 0.6, color: 0xd8f0a0, alpha: 0.26 },
+    { glow: true, x: 28.6, y: 23.4, s: 0.55, color: 0xd8f0a0, alpha: 0.24 },
+    { look: 'v-fountain', x: 23, y: 19, s: 1.1, ay: 0.769 },
+    { look: 'hd_flowers', x: 20.4, y: 21.4, s: 0.85, flat: true },
+    { look: 'hd_flowers', x: 25.6, y: 21.4, s: 0.85, flat: true },
+    { look: 'hd_flowers', x: 20.4, y: 16.6, s: 0.85, flat: true },
+    { look: 'hd_flowers', x: 25.6, y: 16.6, s: 0.85, flat: true },
+    { look: 'hd_bush_flower', x: 15.0, y: 20.4, s: 0.9 },
+    { look: 'hd_bush_flower', x: 31.0, y: 17.4, s: 0.85, flip: true },
+    { look: 'hd_signpost', x: 19.4, y: 23.4, s: 1.1 },
+    { look: 'hd_lantern_a', x: 21.0, y: 15.4, s: 1.0, post: 30 },
+    { look: 'hd_lantern_a', x: 25.0, y: 22.6, s: 1.0, post: 30 },
+    { look: 'v-cart', x: 15.6, y: 26.4, s: 1.0 },
+    { look: 'v-hay', x: 17.4, y: 27.6, s: 1.0 },
+    { look: 'hd_rocks', x: 18, y: 30, s: 0.7 },
+    { look: 'hd_rocks', x: 5, y: 15, s: 0.65 }
+  ]
+};
+
+/* ──────────────────────────────────────────────────────────────────────
+ * 5. 태양의 사막 — 모래에 반쯤 묻힌 황금빛 신전과 오아시스
+ *    북: 예일린 항구 · 동: 마법의 평원 · 동남: 잊혀진 왕국
+ * ────────────────────────────────────────────────────────────────────── */
+const SPEC_SUN_DESERT = {
+  key: 'sun_desert', name: '태양의 사막', stage: 13, recommend: [18, 22],
+  w: 42, h: 36, seed: 20261214,
+  hub: { x: 21, y: 18 }, hubR: 3.4,
+  palette: {
+    grass: [214, 190, 138], grassL: [230, 206, 154], grassD: [196, 172, 122], tuft: [182, 158, 110], flower: [246, 210, 130],
+    path: [206, 178, 124], pathL: [222, 194, 140], pathD: [186, 158, 108],
+    waterM: [58, 146, 158], waterL: [76, 172, 178], waterHi: [146, 216, 208], foam: [206, 238, 226],
+    stoneA: [196, 168, 118], stoneB: [186, 158, 110], stoneD: [168, 140, 96], stoneL: [212, 186, 134],
+    stoneRim: [150, 122, 84], grout: [132, 106, 72],
+    sand: [224, 200, 148], sandD: [202, 176, 126],
+    rock: [178, 140, 96], rockL: [200, 162, 116], rockD: [152, 116, 78],
+    woods: [110, 84, 44], woodsL: [134, 104, 56], woodsD: [86, 64, 34]
+  },
+  ground: { grass: 'dirt', path: 'dirt', patWeight: 0.5, mul: [1.16, 1.02, 0.74], wash: [232, 200, 140, 0.26] },
+  veil: { color: 0xffcf7a, alpha: 0.12 },
+  treeTint: 0xd8b878, rockTint: 0xe8c898, propTint: 0xf6dca8,
+  mini: { 0: '#c8a868', 1: '#b89860', 2: '#a88a58', 3: '#3f8a92', 4: '#8a6438', 5: '#5c4422', 6: '#a07a4c', 7: '#c0a070' },
+  ponds: [{ x: 31, y: 8.5, r: 2.8 }, { x: 10, y: 27, r: 2.2 }],
+  rocks: [
+    { x: 36, y: 15, r: 2.0, v: 1 }, { x: 5, y: 12, r: 1.8, v: 1 },
+    { x: 15, y: 31, r: 1.6, v: 1 }, { x: 27, y: 30, r: 1.4 }, { x: 38, y: 27, r: 1.5, v: 1 }
+  ],
+  buildings: [
+    { x: 11, y: 15, w: 6, h: 4, kind: 'side', art: 'house_red' },
+    { x: 27, y: 21, w: 5, h: 4, kind: 'side', art: 'house_red' }
+  ],
+  starPaving: [{ x: 21, y: 18, r: 4.0 }],
+  gates: [
+    { to: 'yailin_port', side: 'N', at: 13 },
+    { to: 'magic_plains', side: 'E', at: 12 },
+    { to: 'forgotten_kingdom', side: 'E', at: 27 }
+  ],
+  trees: {
+    variants: [1, 2, 0],
+    clusters: [
+      [4, 5], [10, 4], [17, 5], [24, 4], [31, 4], [38, 6], [39, 13], [38, 22],
+      [36, 31], [29, 33], [21, 33], [13, 33], [6, 30], [4, 22], [5, 17],
+      [16, 10], [25, 12], [17, 25], [25, 26], [8, 20]
+    ],
+    clear: [[21, 18, 6.0], [13, 8, 2.8], [40, 12, 2.8], [40, 27, 2.8], [31, 8.5, 4.0], [10, 27, 3.4],
+      [14, 17, 4.4], [29, 23, 4.0], [34, 15, 3.4], [5, 12, 3.0], [15, 31, 2.8], [27, 30, 2.6]]
+  },
+  props: [
+    /* 신전 — 모래에 반쯤 잠긴 기둥과 아치, 무너진 담 */
+    { look: 'ruin_arch', x: 14, y: 16.4, s: 1.1 },
+    { look: 'ruin_column', x: 11.4, y: 18.4, s: 1.0 },
+    { look: 'ruin_column', x: 16.8, y: 18.4, s: 1.0, flip: true },
+    { look: 'ruin_wall_long', x: 10.6, y: 15.6, s: 0.72 },
+    { look: 'ruin_wall_block', x: 18.0, y: 17.0, s: 0.8, flip: true },
+    { look: 'v-statue', x: 29.6, y: 23.4, s: 1.0 },
+    { look: 'v-statue', x: 25.6, y: 25.0, s: 0.95, flip: true },
+    { look: 'ruin_block', x: 27.4, y: 20.4, s: 0.75 },
+    { look: 'ruin_stairs', x: 23.4, y: 22.4, s: 0.8, flip: true },
+    { look: 'v-magic-gold', x: 21, y: 18, s: 1.25, flat: true },
+    { glow: true, x: 21, y: 18, s: 1.2, color: 0xffc46a, alpha: 0.3 },
+    /* 오아시스 두 곳 */
+    { look: 'hd_bush_flower', x: 33.4, y: 9.0, s: 0.9 },
+    { look: 'hd_bush_flower', x: 29.0, y: 9.6, s: 0.85, flip: true },
+    { look: 'tree_fruit', x: 30.0, y: 6.6, s: 0.95 },
+    { look: 'hd_bush_flower', x: 11.4, y: 28.0, s: 0.85 },
+    { look: 'hd_bush_flower', x: 8.6, y: 26.0, s: 0.8, flip: true },
+    { look: 'hd_flowers', x: 24.6, y: 16.4, s: 0.75, flat: true },
+    { look: 'hd_flowers', x: 17.4, y: 20.6, s: 0.75, flat: true },
+    { look: 'hd_signpost', x: 18.6, y: 21.6, s: 1.1 },
+    { look: 'hd_lantern_a', x: 23.4, y: 15.6, s: 1.0, post: 28 },
+    { look: 'hd_rocks', x: 36, y: 15, s: 0.8 },
+    { look: 'hd_rocks', x: 5, y: 12, s: 0.75 },
+    { look: 'hd_rocks', x: 15, y: 31, s: 0.7 }
+  ]
+};
+
+/* ──────────────────────────────────────────────────────────────────────
+ * 6. 잊혀진 왕국 — 성벽이 무너진 고대 왕국의 폐허
+ *    북: 마법의 평원 · 서: 태양의 사막 · 동: 드워프의 성채 · 남: 화산섬
+ * ────────────────────────────────────────────────────────────────────── */
+const SPEC_FORGOTTEN_KINGDOM = {
+  key: 'forgotten_kingdom', name: '잊혀진 왕국', stage: 14, recommend: [22, 27],
+  w: 46, h: 38, seed: 20261215,
+  hub: { x: 23, y: 19 }, hubR: 4.2,
+  wallRing: { cx: 23, cy: 19, rx: 17.5, ry: 14.0, n: 120, w: 1.3 },
+  straightLanes: true,
+  palette: {
+    grass: [138, 132, 108], grassL: [152, 146, 122], grassD: [122, 116, 94], tuft: [110, 104, 84], flower: [206, 194, 150],
+    path: [158, 146, 118], pathL: [172, 160, 132], pathD: [138, 128, 102],
+    waterM: [54, 76, 92], waterL: [68, 92, 108], waterHi: [104, 128, 142], foam: [140, 160, 172],
+    stoneA: [150, 146, 132], stoneB: [140, 136, 122], stoneD: [124, 120, 108], stoneL: [166, 162, 148],
+    stoneRim: [108, 104, 92], grout: [92, 88, 78],
+    sand: [186, 172, 130], sandD: [166, 152, 112],
+    rock: [112, 108, 100], rockL: [132, 128, 118], rockD: [92, 88, 82],
+    woods: [48, 52, 44], woodsL: [62, 66, 56], woodsD: [36, 40, 34]
+  },
+  ground: { grass: 'grassD', path: 'stone', patWeight: 0.44, mul: [0.96, 0.94, 0.9], wash: [186, 178, 148, 0.3] },
+  veil: { color: 0xb8a878, alpha: 0.12 },
+  treeTint: 0x9a9a78, rockTint: 0xd0c8b0, propTint: 0xe4dcc0,
+  mini: { 0: '#8a8468', 1: '#9a8a68', 2: '#8a8474', 3: '#3c5468', 4: '#6a5a44', 5: '#3a4030', 6: '#6a6458', 7: '#a09a84' },
+  ponds: [{ x: 12, y: 9, r: 2.4 }, { x: 34, y: 30, r: 2.2 }],
+  rocks: [{ x: 39, y: 12, r: 1.6, v: 1 }, { x: 7, y: 29, r: 1.5, v: 1 }, { x: 27, y: 32, r: 1.3 }],
+  buildings: [
+    { x: 15, y: 22, w: 5, h: 4, kind: 'side', art: 'house_red' },
+    { x: 28, y: 13, w: 5, h: 4, kind: 'side', art: 'house_blue' }
+  ],
+  gates: [
+    { to: 'magic_plains', side: 'N', at: 16 },
+    { to: 'sun_desert', side: 'W', at: 23 },
+    { to: 'dwarf_citadel', side: 'E', at: 14 },
+    { to: 'volcano_island', side: 'S', at: 30 }
+  ],
+  trees: {
+    variants: [1, 0, 2],
+    clusters: [
+      [4, 6], [10, 5], [17, 4], [24, 4], [31, 5], [38, 7], [41, 13], [42, 26],
+      [40, 33], [33, 34], [25, 34], [17, 34], [10, 33], [5, 29], [4, 20],
+      [12, 14], [20, 12], [30, 20], [16, 26], [26, 26], [33, 24]
+    ],
+    clear: [[23, 19, 7.2], [16, 8, 2.8], [8, 23, 2.8], [38, 14, 2.8], [30, 30, 2.8],
+      [15, 22, 4.0], [28, 13, 4.0], [12, 9, 3.2], [34, 30, 3.2], [39, 12, 2.6], [7, 29, 2.6]]
+  },
+  props: [
+    /* 무너진 왕좌 홀 — 아치와 기둥, 부서진 담 */
+    { look: 'ruin_arch', x: 23, y: 15.4, s: 1.25 },
+    { look: 'ruin_column', x: 19.4, y: 17.4, s: 1.1 },
+    { look: 'ruin_column', x: 26.6, y: 17.4, s: 1.1, flip: true },
+    { look: 'ruin_column', x: 18.0, y: 21.4, s: 1.0 },
+    { look: 'ruin_column', x: 28.0, y: 21.4, s: 1.0, flip: true },
+    { look: 'ruin_pillar_broken', x: 21.0, y: 22.6, s: 0.9 },
+    { look: 'ruin_wall_long', x: 15.4, y: 18.6, s: 0.8 },
+    { look: 'ruin_wall_long', x: 30.6, y: 18.6, s: 0.8, flip: true },
+    { look: 'ruin_wall_block', x: 12.6, y: 16.0, s: 0.85 },
+    { look: 'ruin_wall_block', x: 33.4, y: 16.0, s: 0.85, flip: true },
+    { look: 'ruin_stairs', x: 23, y: 23.4, s: 0.95 },
+    { look: 'relic_stele', x: 23, y: 19.6, s: 1.0 },
+    { look: 'ruin_block', x: 18.6, y: 24.4, s: 0.8 },
+    { look: 'ruin_block', x: 27.4, y: 24.4, s: 0.7, flip: true },
+    { look: 'v-statue', x: 12.4, y: 26.0, s: 1.0 },
+    { look: 'v-statue', x: 34.0, y: 22.6, s: 1.0, flip: true },
+    { glow: true, x: 23, y: 19.4, s: 0.9, color: 0xd8c88a, alpha: 0.2 },
+    { look: 'hd_flowers', x: 19.0, y: 20.4, s: 0.7, flat: true },
+    { look: 'hd_flowers', x: 27.0, y: 20.4, s: 0.7, flat: true },
+    { look: 'hd_bush_flower', x: 32.4, y: 26.4, s: 0.85 },
+    { look: 'hd_signpost', x: 25.4, y: 24.6, s: 1.1 },
+    { look: 'hd_rocks', x: 39, y: 12, s: 0.7 },
+    { look: 'hd_rocks', x: 7, y: 29, s: 0.65 }
+  ]
+};
+
+/* ──────────────────────────────────────────────────────────────────────
+ * 7. 드워프의 성채 — 성벽과 망루로 둘러싼 석조 도시. 대장간과 광부
+ *    서: 제국 아카데미 · 남: 잊혀진 왕국 · 동: 마왕의 성채 · 북동: 용암의 산맥 · 남동: 화산섬
+ * ────────────────────────────────────────────────────────────────────── */
+const SPEC_DWARF_CITADEL = {
+  key: 'dwarf_citadel', name: '드워프의 성채', stage: 15, recommend: [24, 29], kind: 'safe',
+  w: 46, h: 38, seed: 20261216,
+  hub: { x: 23, y: 19 }, hubR: 5.0,
+  wallRing: { cx: 23, cy: 19, rx: 18.0, ry: 14.5, n: 130, w: 1.5 },
+  straightLanes: true,
+  palette: {
+    grass: [118, 114, 104], grassL: [134, 130, 118], grassD: [102, 98, 90], tuft: [92, 88, 80], flower: [186, 176, 148],
+    path: [150, 144, 132], pathL: [166, 160, 146], pathD: [130, 124, 114],
+    waterM: [58, 82, 96], waterL: [72, 98, 112], waterHi: [110, 136, 148], foam: [150, 172, 182],
+    stoneA: [148, 146, 140], stoneB: [136, 134, 128], stoneD: [118, 116, 112], stoneL: [164, 162, 154],
+    stoneRim: [100, 98, 94], grout: [86, 84, 80],
+    sand: [168, 158, 140], sandD: [148, 138, 120],
+    rock: [110, 108, 104], rockL: [132, 130, 124], rockD: [90, 88, 84],
+    woods: [52, 52, 48], woodsL: [66, 66, 60], woodsD: [38, 38, 36]
+  },
+  ground: { grass: 'stone', path: 'stone', patWeight: 0.5, mul: [0.92, 0.92, 0.94], wash: [180, 176, 168, 0.18] },
+  veil: { color: 0x8a7a68, alpha: 0.08 },
+  treeTint: 0x8a9288, rockTint: 0xc0bcb4, propTint: 0xd8d4cc,
+  mini: { 0: '#7a7a72', 1: '#8a8478', 2: '#847f78', 3: '#3c5468', 4: '#5a5048', 5: '#3a3a34', 6: '#6a6660', 7: '#9a968e' },
+  ponds: [{ x: 8, y: 8, r: 2.6 }, { x: 38, y: 32, r: 2.4 }],
+  rocks: [{ x: 40, y: 10, r: 1.8, v: 1 }, { x: 6, y: 30, r: 1.7, v: 1 }, { x: 14, y: 33, r: 1.5 }],
+  buildings: [
+    { x: 12, y: 25, w: 5, h: 4, kind: 'side', art: 'house_blue' },
+    { x: 31, y: 11, w: 5, h: 4, kind: 'side', art: 'house_red' }
+  ],
+  gates: [
+    { to: 'academy', side: 'W', at: 15 },
+    { to: 'forgotten_kingdom', side: 'S', at: 15 },
+    { to: 'demon_citadel', side: 'E', at: 13 },
+    { to: 'lava_mountains', side: 'E', at: 27 },
+    { to: 'volcano_island', side: 'S', at: 33 }
+  ],
+  trees: {
+    variants: [1, 1, 0],
+    clusters: [
+      [4, 5], [10, 4], [17, 4], [24, 4], [31, 4], [38, 5], [42, 12], [43, 24],
+      [41, 33], [34, 35], [26, 34], [18, 35], [10, 34], [5, 30], [4, 20],
+      [11, 13], [32, 13], [13, 25], [31, 26], [21, 10]
+    ],
+    clear: [[23, 19, 8.2], [8, 15, 2.8], [15, 30, 2.8], [38, 13, 2.8], [38, 27, 2.8], [33, 30, 2.8],
+      [17, 14, 4.2], [27, 23, 4.2], [8, 8, 3.2], [38, 32, 3.2], [40, 10, 2.8], [6, 30, 2.8]]
+  },
+  props: [
+    /* 성문 — 네 방향의 아치와 망루 */
+    { look: 'v-gate', x: 6.6, y: 14.6, s: 1.25 },
+    { look: 'v-gate', x: 39.4, y: 12.6, s: 1.25, flip: true },
+    { look: 'hd_watchtower', x: 15, y: 8.2, s: 1.3, h: 112 },
+    { look: 'hd_watchtower', x: 33, y: 8.2, s: 1.3, h: 112, flip: true },
+    { look: 'hd_watchtower', x: 12, y: 26.4, s: 1.2, h: 104, flip: true },
+    { look: 'hd_watchtower', x: 35, y: 25.4, s: 1.2, h: 104 },
+    /* 중심 광장 — 대장간 화로와 모루, 석조 분수 */
+    { look: 'v-fountain', x: 23, y: 19, s: 1.25, ay: 0.769 },
+    { look: 'v-brazier', x: 19.6, y: 17.0, s: 1.15 },
+    { look: 'v-brazier', x: 26.4, y: 17.0, s: 1.15 },
+    { look: 'hd_brazier', x: 19.6, y: 21.2, s: 1.1 },
+    { look: 'hd_brazier', x: 26.4, y: 21.2, s: 1.1 },
+    { glow: true, x: 19.6, y: 16.4, s: 0.9, color: 0xff9a4a, alpha: 0.34 },
+    { glow: true, x: 26.4, y: 20.6, s: 0.9, color: 0xff9a4a, alpha: 0.3 },
+    { look: 'v-crate', x: 30.4, y: 19.6, s: 1.0 },
+    { look: 'v-barrel', x: 31.6, y: 18.6, s: 0.95 },
+    { look: 'v-barrel', x: 15.4, y: 20.6, s: 0.95 },
+    { look: 'v-hay', x: 14.6, y: 18.8, s: 0.9 },
+    { look: 'hd_weapon_rack', x: 29.0, y: 21.0, s: 1.1 },
+    { look: 'hd_lantern_b', x: 20.6, y: 15.6, s: 1.0, post: 32 },
+    { look: 'hd_lantern_b', x: 25.4, y: 22.4, s: 1.0, post: 32 },
+    { look: 'hd_signpost', x: 21.0, y: 22.4, s: 1.1 },
+    { look: 'hd_rocks', x: 40, y: 10, s: 0.8 },
+    { look: 'hd_rocks', x: 6, y: 30, s: 0.75 },
+    { look: 'hd_rocks', x: 14, y: 33, s: 0.7 }
+  ]
+};
+
+/* ──────────────────────────────────────────────────────────────────────
+ * 8. 빙하의 섬 — 얼음과 수정으로 덮인 북쪽 섬. 얼어붙은 수정 신전
+ *    남: 제국 아카데미 (돌아오는 성문 하나)
+ * ────────────────────────────────────────────────────────────────────── */
+const SPEC_GLACIER_ISLAND = {
+  key: 'glacier_island', name: '빙하의 섬', stage: 16, recommend: [27, 33],
+  w: 38, h: 34, seed: 20261217,
+  hub: { x: 19, y: 17 }, hubR: 3.2,
+  palette: {
+    grass: [196, 212, 232], grassL: [214, 228, 244], grassD: [176, 194, 220], tuft: [160, 178, 206], flower: [226, 240, 252],
+    path: [176, 186, 204], pathL: [194, 202, 218], pathD: [158, 168, 186],
+    waterM: [112, 152, 196], waterL: [136, 176, 214], waterHi: [188, 220, 244], foam: [226, 242, 252],
+    stoneA: [176, 190, 212], stoneB: [166, 180, 202], stoneD: [148, 162, 186], stoneL: [194, 206, 226],
+    stoneRim: [124, 138, 164], grout: [108, 122, 148],
+    sand: [206, 218, 234], sandD: [186, 198, 218],
+    rock: [126, 140, 164], rockL: [150, 164, 188], rockD: [104, 118, 142],
+    woods: [56, 68, 90], woodsL: [72, 86, 110], woodsD: [42, 52, 72]
+  },
+  ground: { grass: 'stone', path: 'grassD', patWeight: 0.5, mul: [1.04, 1.1, 1.26], wash: [220, 236, 252, 0.52] },
+  veil: { color: 0x9ecdf2, alpha: 0.16 },
+  treeTint: 0x4a5a76, rockTint: 0xd6ecff, propTint: 0xdfeefc,
+  mini: { 0: '#c2d2e4', 1: '#b0bccc', 2: '#a2aec0', 3: '#7fa8d0', 4: '#5e6c80', 5: '#334254', 6: '#8e9cb0', 7: '#c8d6e6' },
+  ponds: [
+    { x: 1, y: 1, r: 5.0 }, { x: 37, y: 1, r: 5.0 }, { x: 1, y: 33, r: 5.0 }, { x: 37, y: 33, r: 5.0 },
+    { x: 19, y: 0.5, r: 3.2 }, { x: 0.5, y: 17, r: 3.2 }, { x: 37.5, y: 17, r: 3.2 }
+  ],
+  rocks: [{ x: 8, y: 8, r: 1.8, v: 2 }, { x: 30, y: 9, r: 1.6, v: 2 }, { x: 29, y: 27, r: 1.7, v: 2 }, { x: 8, y: 27, r: 1.5, v: 2 }],
+  starPaving: [{ x: 19, y: 17, r: 3.6 }],
+  gates: [{ to: 'academy', side: 'S', at: 19 }],
+  trees: {
+    variants: [1, 1, 2],
+    clusters: [
+      [5, 5], [11, 4], [17, 3], [24, 4], [31, 5], [34, 11], [34, 19], [33, 25],
+      [28, 30], [21, 31], [14, 30], [8, 31], [4, 24], [4, 14]
+    ],
+    clear: [[19, 17, 6.0], [19, 26, 2.8], [8, 8, 3.0], [30, 9, 3.0], [29, 27, 3.0], [8, 27, 3.0]]
+  },
+  props: [
+    { look: 'hd_hall_crystal', x: 19, y: 13.4, s: 0.0, h: 118 },
+    { look: 'hd_hall_crystal', x: 15.4, y: 17.6, s: 0.0, h: 76, flip: true },
+    { look: 'hd_hall_crystal', x: 22.6, y: 17.6, s: 0.0, h: 88 },
+    { look: 'hd_hall_crystal', x: 22.0, y: 21.4, s: 0.0, h: 64, flip: true },
+    { look: 'ruin_arch', x: 19, y: 15.0, s: 1.05 },
+    { look: 'ruin_column', x: 16.0, y: 21.0, s: 1.0 },
+    { look: 'ruin_column', x: 22.4, y: 21.0, s: 1.0, flip: true },
+    { glow: true, x: 19, y: 16.6, s: 1.3, color: 0x9fdcff, alpha: 0.34 },
+    { glow: true, x: 15.4, y: 16.4, s: 0.7, color: 0xb8ecff, alpha: 0.26 },
+    { glow: true, x: 22.6, y: 16.4, s: 0.7, color: 0xc8c0ff, alpha: 0.24 },
+    { look: 'v-magic-blue', x: 19, y: 17, s: 1.25, flat: true },
+    { look: 'hd_stone_pillar', x: 12.4, y: 12.0, s: 1.05 },
+    { look: 'hd_stone_pillar', x: 25.6, y: 22.4, s: 1.05, flip: true },
+    { look: 'hd_rocks', x: 27.0, y: 14.0, s: 0.55 },
+    { look: 'hd_flowers', x: 16.4, y: 19.6, s: 0.7, flat: true },
+    { look: 'hd_flowers', x: 21.6, y: 19.6, s: 0.7, flat: true },
+    { look: 'hd_signpost', x: 17.4, y: 25.4, s: 1.1 },
+    { look: 'hd_rocks', x: 8, y: 8, s: 0.8 },
+    { look: 'hd_rocks', x: 30, y: 9, s: 0.75 },
+    { look: 'hd_rocks', x: 29, y: 27, s: 0.75 },
+    { look: 'hd_rocks', x: 8, y: 27, s: 0.7 }
+  ]
+};
+
+/* ──────────────────────────────────────────────────────────────────────
+ * 9. 마왕의 성채 — 검붉은 첨탑과 용암 해자. 마왕군의 본거지
+ *    서: 드워프의 성채 · 남서: 용암의 산맥
+ * ────────────────────────────────────────────────────────────────────── */
+const SPEC_DEMON_CITADEL = {
+  key: 'demon_citadel', name: '마왕의 성채', stage: 19, recommend: [36, 44],
+  w: 44, h: 38, seed: 20261218,
+  hub: { x: 22, y: 19 }, hubR: 4.6,
+  wallRing: { cx: 22, cy: 19, rx: 15.5, ry: 13.0, n: 110, w: 1.6 },
+  straightLanes: true,
+  palette: {
+    grass: [78, 56, 62], grassL: [92, 66, 72], grassD: [62, 44, 50], tuft: [58, 40, 46], flower: [176, 96, 110],
+    path: [88, 68, 70], pathL: [102, 80, 82], pathD: [72, 54, 58],
+    waterM: [120, 28, 18], waterL: [192, 62, 26], waterHi: [255, 164, 58], foam: [255, 200, 108],
+    stoneA: [78, 64, 70], stoneB: [70, 56, 62], stoneD: [58, 46, 52], stoneL: [92, 76, 82],
+    stoneRim: [44, 34, 40], grout: [36, 28, 34],
+    sand: [92, 72, 62], sandD: [78, 60, 52],
+    rock: [72, 56, 64], rockL: [92, 72, 80], rockD: [52, 40, 48],
+    woods: [30, 20, 28], woodsL: [44, 30, 40], woodsD: [20, 12, 20]
+  },
+  ground: { grass: 'grassD', path: 'stone', patWeight: 0.42, mul: [0.8, 0.66, 0.72], wash: [86, 30, 44, 0.34] },
+  veil: { color: 0x5a1030, alpha: 0.3 },
+  treeTint: 0x33283a, rockTint: 0x7a5c6c, propTint: 0x8e5f70,
+  mini: { 0: '#4e3238', 1: '#5c4448', 2: '#4a3a44', 3: '#8c3624', 4: '#3a2a34', 5: '#20161c', 6: '#4a3a44', 7: '#6a4a52' },
+  ponds: [{ x: 8, y: 8, r: 2.4 }, { x: 36, y: 31, r: 2.2 }],
+  ponds: [{ x: 8, y: 8, r: 2.4 }, { x: 36, y: 31, r: 2.2 }, { x: 10, y: 29, r: 2.3 }, { x: 11.4, y: 28.2, r: 1.4 }, { x: 33, y: 29, r: 1.9 }],
+  rocks: [{ x: 38, y: 10, r: 1.6, v: 1 }, { x: 6, y: 32, r: 1.5, v: 1 }],
+  gates: [
+    { to: 'dwarf_citadel', side: 'W', at: 16 },
+    { to: 'lava_mountains', side: 'S', at: 14 }
+  ],
+  trees: {
+    variants: [1, 1, 0],
+    clusters: [
+      [4, 5], [10, 4], [17, 4], [24, 5], [31, 4], [38, 6], [41, 14], [41, 26],
+      [38, 33], [30, 35], [22, 34], [14, 35], [6, 34], [4, 22],
+      [12, 14], [31, 15], [13, 24], [30, 25]
+    ],
+    clear: [[22, 19, 7.6], [8, 16, 2.8], [14, 30, 2.8], [8, 8, 3.2], [36, 31, 3.2], [38, 10, 2.6], [6, 32, 2.6]]
+  },
+  props: [
+    /* 검붉은 첨탑들 */
+    { look: 'v-spire', x: 14, y: 12.4, s: 1.5, tint: 0x6a3040 },
+    { look: 'v-spire', x: 30, y: 12.4, s: 1.5, flip: true, tint: 0x6a3040 },
+    { look: 'v-spire', x: 13.0, y: 22.6, s: 1.3, flip: true, tint: 0x6a3040 },
+    { look: 'v-spire', x: 31.0, y: 22.6, s: 1.3, tint: 0x6a3040 },
+    { look: 'v-spire', x: 22.0, y: 11.0, s: 1.7, tint: 0x7a3448 },
+    { look: 'hd_stone_pillar', x: 18.0, y: 15.4, s: 1.2 },
+    { look: 'hd_stone_pillar', x: 26.0, y: 15.4, s: 1.2, flip: true },
+    { look: 'v-banner', x: 17.4, y: 20.4, s: 1.2 },
+    { look: 'v-banner', x: 26.6, y: 20.4, s: 1.2, flip: true },
+    { look: 'v-brazier', x: 18.6, y: 18.0, s: 1.2 },
+    { look: 'v-brazier', x: 25.4, y: 18.0, s: 1.2 },
+    { look: 'hd_brazier', x: 22.0, y: 22.6, s: 1.15 },
+    { glow: true, x: 18.6, y: 17.4, s: 1.0, color: 0xff5a3a, alpha: 0.36 },
+    { glow: true, x: 25.4, y: 17.4, s: 1.0, color: 0xff5a3a, alpha: 0.34 },
+    { glow: true, x: 22.0, y: 22.0, s: 0.9, color: 0xff7a4a, alpha: 0.3 },
+    { glow: true, x: 22.0, y: 11.6, s: 1.1, color: 0xc04aff, alpha: 0.26 },
+    { look: 'v-gatehouse', x: 6.4, y: 15.4, s: 1.1 },
+    { look: 'hd_rocks', x: 38, y: 10, s: 0.75 },
+    { look: 'hd_rocks', x: 6, y: 32, s: 0.7 }
+  ]
+};
+
+/* ──────────────────────────────────────────────────────────────────────
+ * 10. 용암의 산맥 — 검은 현무암 능선 사이로 흐르는 용암
+ *     서: 드워프의 성채 · 북: 마왕의 성채 · 남: 화산섬
+ * ────────────────────────────────────────────────────────────────────── */
+const SPEC_LAVA_MOUNTAINS = {
+  key: 'lava_mountains', name: '용암의 산맥', stage: 18, recommend: [30, 37],
+  w: 44, h: 38, seed: 20261219,
+  hub: { x: 22, y: 19 }, hubR: 3.4,
+  palette: {
+    grass: [68, 58, 56], grassL: [86, 72, 66], grassD: [54, 46, 46], tuft: [48, 40, 40], flower: [214, 120, 70],
+    path: [96, 82, 76], pathL: [112, 96, 88], pathD: [78, 66, 62],
+    waterM: [118, 26, 16], waterL: [196, 64, 24], waterHi: [255, 172, 64], foam: [255, 214, 122],
+    stoneA: [92, 82, 80], stoneB: [82, 72, 72], stoneD: [68, 60, 60], stoneL: [108, 96, 92],
+    stoneRim: [52, 46, 46], grout: [42, 37, 38],
+    sand: [104, 86, 76], sandD: [88, 72, 64],
+    rock: [72, 62, 62], rockL: [94, 80, 78], rockD: [52, 44, 44],
+    woods: [30, 24, 24], woodsL: [44, 34, 34], woodsD: [20, 15, 15]
+  },
+  ground: { grass: 'stone', path: 'dirt', patWeight: 0.42, mul: [0.82, 0.7, 0.68], wash: [92, 40, 30, 0.3] },
+  veil: { color: 0x7a2414, alpha: 0.24 },
+  treeTint: 0x3c342e, rockTint: 0x7e645a, propTint: 0x936f66,
+  mini: { 0: '#54463f', 1: '#5c4b44', 2: '#4a403c', 3: '#b03c18', 4: '#3a3030', 5: '#1c1616', 6: '#4a403c', 7: '#6a5a54' },
+  ponds: [
+    { x: 12, y: 27, r: 2.4 }, { x: 13.4, y: 26.2, r: 1.5 },
+    { x: 30, y: 11, r: 2.4 }, { x: 28.8, y: 12.0, r: 1.4 },
+    { x: 29, y: 26, r: 1.9 }, { x: 30.2, y: 27.0, r: 1.3 },
+    { x: 35, y: 24, r: 1.8 }, { x: 8, y: 33, r: 2.0 }, { x: 9.2, y: 32.0, r: 1.3 }
+  ],
+  rocks: [
+    { x: 6, y: 26, r: 4.2, sparse: 0.16 }, { x: 16, y: 4, r: 3.6, sparse: 0.16 },
+    { x: 38, y: 30, r: 4.0, sparse: 0.16 }, { x: 30, y: 35, r: 3.2, sparse: 0.16 }
+  ],
+  gates: [
+    { to: 'dwarf_citadel', side: 'W', at: 12 },
+    { to: 'demon_citadel', side: 'N', at: 22 },
+    { to: 'volcano_island', side: 'S', at: 22 }
+  ],
+  trees: {
+    variants: [1, 1],
+    clusters: [
+      [4, 5], [10, 4], [17, 4], [24, 4], [31, 5], [38, 6], [41, 15], [41, 26],
+      [37, 33], [28, 34], [19, 34], [11, 33], [5, 30], [4, 18],
+      [13, 17], [30, 16], [16, 24], [27, 25]
+    ],
+    clear: [[22, 19, 6.0], [8, 12, 2.8], [22, 8, 2.8], [22, 30, 2.8], [8, 9, 3.0], [30, 9, 3.0],
+      [6, 26, 4.4], [16, 4, 4.0], [38, 30, 4.2], [30, 35, 3.6]]
+  },
+  props: [
+    { look: 'hd_cliff', x: 6, y: 26, s: 1.3, h: 150, tint: 0x8e7268 },
+    { look: 'hd_cliff', x: 16, y: 4, s: 1.2, h: 140, flip: true, tint: 0x8e7268 },
+    { look: 'hd_cliff', x: 38, y: 30, s: 1.25, h: 146, flip: true, tint: 0x8e7268 },
+    { look: 'hd_rocks', x: 30, y: 35, s: 0.9 },
+    { look: 'hd_rocks', x: 12, y: 22, s: 0.8 },
+    { look: 'hd_rocks', x: 33, y: 22, s: 0.85, flip: true },
+    { look: 'hd_stone_pillar', x: 18.4, y: 16.6, s: 1.1 },
+    { look: 'hd_stone_pillar', x: 26.0, y: 22.4, s: 1.05, flip: true },
+    { look: 'ruin_column', x: 14.6, y: 25.4, s: 0.95 },
+    { look: 'v-brazier', x: 19.6, y: 17.4, s: 1.1 },
+    { look: 'v-brazier', x: 24.4, y: 21.0, s: 1.1 },
+    { glow: true, x: 19.6, y: 16.8, s: 0.9, color: 0xff8a3a, alpha: 0.34 },
+    { glow: true, x: 24.4, y: 20.4, s: 0.9, color: 0xff8a3a, alpha: 0.3 },
+    { glow: true, x: 9.6, y: 10.6, s: 1.2, color: 0xff6a20, alpha: 0.3 },
+    { glow: true, x: 30.0, y: 10.4, s: 1.1, color: 0xff6a20, alpha: 0.28 },
+    { glow: true, x: 21.0, y: 30.6, s: 1.0, color: 0xff8a3a, alpha: 0.26 },
+    { look: 'hd_lantern_a', x: 20.4, y: 21.4, s: 1.0, post: 30 },
+    { look: 'hd_signpost', x: 23.6, y: 17.0, s: 1.1 }
+  ]
+};
+
+/* ──────────────────────────────────────────────────────────────────────
+ * 11. 화산섬 — 검은 재와 용암이 흐르는 남쪽 화산섬
+ *     서: 잊혀진 왕국 · 북: 용암의 산맥 · 북동: 드워프의 성채
+ * ────────────────────────────────────────────────────────────────────── */
+const SPEC_VOLCANO_ISLAND = {
+  key: 'volcano_island', name: '화산섬', stage: 17, recommend: [33, 40],
+  w: 42, h: 36, seed: 20261220,
+  hub: { x: 21, y: 24 }, hubR: 3.4,
+  palette: {
+    grass: [74, 64, 62], grassL: [90, 78, 74], grassD: [58, 50, 50], tuft: [52, 44, 44], flower: [206, 112, 68],
+    path: [100, 84, 78], pathL: [116, 98, 90], pathD: [82, 68, 64],
+    waterM: [112, 24, 14], waterL: [190, 60, 22], waterHi: [255, 168, 60], foam: [255, 210, 118],
+    stoneA: [88, 80, 78], stoneB: [78, 70, 70], stoneD: [64, 58, 58], stoneL: [104, 94, 90],
+    stoneRim: [48, 44, 44], grout: [38, 35, 36],
+    sand: [110, 96, 86], sandD: [92, 80, 72],
+    rock: [68, 60, 60], rockL: [90, 78, 76], rockD: [48, 42, 42],
+    woods: [28, 22, 22], woodsL: [42, 32, 32], woodsD: [18, 14, 14]
+  },
+  ground: { grass: 'stone', path: 'dirt', patWeight: 0.4, mul: [0.86, 0.74, 0.7], wash: [88, 44, 34, 0.3] },
+  veil: { color: 0x6a1c10, alpha: 0.24 },
+  treeTint: 0x3a322e, rockTint: 0x7a6058, propTint: 0x8a645c,
+  mini: { 0: '#5a4c46', 1: '#5c4a42', 2: '#4a403c', 3: '#b4401a', 4: '#3a2e2c', 5: '#1e1818', 6: '#4a403c', 7: '#6a5a54' },
+  ponds: [
+    { x: 1, y: 1, r: 4.6 }, { x: 41, y: 1, r: 4.6 }, { x: 1, y: 35, r: 4.6 }, { x: 41, y: 35, r: 4.6 },
+    { x: 20, y: 11, r: 2.8 }, { x: 21.4, y: 12.2, r: 1.6 }, { x: 18.8, y: 12.4, r: 1.4 },
+    { x: 10, y: 19, r: 1.9 }, { x: 32, y: 27, r: 1.8 }
+  ],
+  rocks: [
+    { x: 20, y: 9, r: 4.8, sparse: 0.24 }, { x: 8, y: 13, r: 3.0, sparse: 0.18 },
+    { x: 34, y: 30, r: 3.0, sparse: 0.18 }, { x: 11, y: 29, r: 2.6, sparse: 0.18 }
+  ],
+  gates: [
+    { to: 'forgotten_kingdom', side: 'W', at: 15 },
+    { to: 'lava_mountains', side: 'N', at: 33 },
+    { to: 'dwarf_citadel', side: 'E', at: 14 }
+  ],
+  trees: {
+    variants: [1, 1],
+    clusters: [
+      [5, 5], [11, 4], [17, 4], [25, 4], [31, 5], [37, 6], [39, 24], [37, 32],
+      [30, 33], [15, 33], [8, 32], [4, 26], [4, 12]
+    ],
+    clear: [[21, 24, 6.0], [8, 15, 2.8], [33, 8, 2.8], [34, 14, 2.8], [20, 9, 5.6],
+      [8, 13, 4.0], [34, 30, 4.0], [11, 29, 3.4], [20, 11, 3.6]]
+  },
+  props: [
+    /* 화산 분화구 — 검은 바위 고리와 용암 호수 */
+    { look: 'hd_cliff', x: 15, y: 9, s: 1.2, h: 138, tint: 0x8a7068 },
+    { look: 'hd_cliff', x: 25, y: 9, s: 1.2, h: 138, flip: true, tint: 0x8a7068 },
+    { look: 'hd_rocks', x: 8, y: 13, s: 0.9 },
+    { look: 'hd_rocks', x: 34, y: 30, s: 0.85, flip: true },
+    { look: 'hd_rocks', x: 11, y: 29, s: 0.8, flip: true },
+    { glow: true, x: 20, y: 10.4, s: 1.6, color: 0xff7a2a, alpha: 0.4 },
+    { glow: true, x: 20, y: 16.0, s: 1.0, color: 0xff6a20, alpha: 0.3 },
+    { glow: true, x: 10, y: 19, s: 0.9, color: 0xff8a3a, alpha: 0.28 },
+    { glow: true, x: 32, y: 27, s: 0.9, color: 0xff8a3a, alpha: 0.26 },
+    { look: 'v-spire', x: 13.6, y: 18.0, s: 1.2, tint: 0x5a3a34 },
+    { look: 'v-spire', x: 28.4, y: 18.0, s: 1.2, flip: true, tint: 0x5a3a34 },
+    { look: 'hd_stone_pillar', x: 17.0, y: 22.4, s: 1.1 },
+    { look: 'hd_stone_pillar', x: 25.0, y: 22.4, s: 1.1, flip: true },
+    { look: 'v-brazier', x: 21, y: 24.4, s: 1.15 },
+    { glow: true, x: 21, y: 23.8, s: 0.9, color: 0xff9a4a, alpha: 0.32 },
+    { look: 'ruin_column', x: 16.4, y: 28.4, s: 0.95 },
+    { look: 'ruin_block', x: 25.6, y: 28.4, s: 0.8, flip: true },
+    { look: 'hd_signpost', x: 23.4, y: 24.6, s: 1.1 }
+  ]
+};
+
+/**
+ * 스펙 목록 → REGIONS 채우기.
+ * CONTINENT_SPEC_NAME을 먼저 채워 성문 이름표가 상대 지역 이름을 쓸 수 있게 합니다.
+ */
+(function buildContinentRegions() {
+  const specs = [
+    SPEC_MOON_FOREST, SPEC_LUMINA_ISLAND, SPEC_YAILIN_PORT, SPEC_MAGIC_PLAINS,
+    SPEC_SUN_DESERT, SPEC_FORGOTTEN_KINGDOM, SPEC_DWARF_CITADEL, SPEC_GLACIER_ISLAND,
+    SPEC_DEMON_CITADEL, SPEC_LAVA_MOUNTAINS, SPEC_VOLCANO_ISLAND
+  ];
+  for (const s of specs) CONTINENT_SPEC_NAME[s.key] = s.name;
+  CONTINENT_SPEC_NAME.academy = '제국 아카데미';
+
+  const built = {};
+  for (const s of specs) built[s.key] = buildContinentRegion(s);
+
+  /* 성벽을 두른 지역(잊혀진 왕국·드워프의 성채·마왕의 성채)은 성문 길이 성벽을 지나는 자리를 비웁니다. */
+  for (const s of specs) {
+    const r = built[s.key];
+    if (!s.wallRing) continue;
+    const ring = s.wallRing;
+    const gaps = r.world.wallGaps || (r.world.wallGaps = []);
+    const pts = [];
+    for (let i = 0; i <= ring.n; i++) {
+      const a = (i / ring.n) * Math.PI * 2;
+      pts.push([Math.round((ring.cx + Math.cos(a) * ring.rx) * 100) / 100,
+        Math.round((ring.cy + Math.sin(a) * ring.ry) * 100) / 100]);
+    }
+    r.world.walls = [{ pts, w: ring.w }];
+    for (const pt of r.portals) {
+      /* 성문 안쪽 자리에서 중심까지 곧은 길이 성벽과 만나는 곳 */
+      const inner = CONTINENT_GATE_INNER[s.key][pt.to];
+      const hub = s.hub;
+      let best = null;
+      let bestD = Infinity;
+      for (let i = 0; i <= 400; i++) {
+        const t = i / 400;
+        const x = inner.x + (hub.x - inner.x) * t;
+        const y = inner.y + (hub.y - inner.y) * t;
+        const q = Math.pow((x - ring.cx) / ring.rx, 2) + Math.pow((y - ring.cy) / ring.ry, 2);
+        const d = Math.abs(q - 1);
+        if (d < bestD) { bestD = d; best = { x, y }; }
+      }
+      if (best) gaps.push({ x: Math.round(best.x * 10) / 10, y: Math.round(best.y * 10) / 10, r: 2.6 });
+    }
+  }
+
+  /* 포탈 왕복 — 각 포탈의 도착지를 '상대 지역 성문 안쪽'으로 채웁니다. */
+  for (const key of Object.keys(built)) {
+    for (const pt of built[key].portals) {
+      const inner = pt.to === 'academy'
+        ? CONTINENT_ACADEMY_INNER[key]
+        : (CONTINENT_GATE_INNER[pt.to] || {})[key];
+      if (inner) pt.arrive = { x: inner.x, y: inner.y };
+      delete pt.auto;
+    }
+  }
+
+  Object.assign(REGIONS, built);
+})();
+/* <<CONTINENT-REGIONS-END>> */
 /* ------------------------------------------------------------------
  * Step 6 — 마을 NPC · 퀘스트
  *
@@ -1858,6 +2939,63 @@ const NPCS = {
   frozen_ruins: [
     { id: 'warlord', name: '마왕', look: 'warlord', kind: 'lore', x: 19.0, y: 13.4,
       idleLines: ['인간과 용이 맺은 맹약을 먼저 깬 것은 내가 아니다.'] }
+  ],
+
+  /* ══════════ 2026-12-01 — 제국의 대륙 신규 11개 지역의 사람들 ══════════
+   * 안전 거점(달의 숲·루미나 섬·예일린 항구·마법의 평원·드워프의 성채·태양의 사막)에
+   * 이야기를 건네는 사람을 두고, 마왕의 성채에는 마왕의 사자를 세웁니다(싸우지 않음).
+   * 사냥터(빙하의 섬·잊혀진 왕국·용암의 산맥·화산섬)는 사람 없이 짐승만 있습니다. */
+
+  /* ── 달의 숲 — 제단을 지키는 수호자 ── */
+  moon_forest: [
+    { id: 'moon_keeper', name: '달의 숲 수호자', look: 'npc_beast_wolf', kind: 'talk', x: 17.6, y: 18.4,
+      idleLines: ['이 숲은 달이 가장 밝은 밤에만 길을 열어 준다.', '제단의 별은 아카데미가 세워지기 전부터 여기 있었다.'] }
+  ],
+
+  /* ── 루미나 섬 — 마법사와 섬지기 ── */
+  lumina_island: [
+    { id: 'lumina_mage', name: '루미나의 마법사', look: 'npc_scholar', kind: 'talk', x: 16.6, y: 18.6,
+      idleLines: ['이 섬의 공기는 마력으로 가득하네. 검을 여기 두면 스스로 빛난다네.', '마법진 두 곳이 달의 숲과 예일린 항구로 이어져 있지.'] },
+    { id: 'lumina_warden', name: '섬지기', look: 'npc_priest', kind: 'talk', x: 21.4, y: 18.6,
+      idleLines: ['마법진을 밟을 때는 마음을 가다듬게. 길이 흔들리지 않도록.', '수정이 흐린 날은 섬 밖으로 나가지 말게.'] }
+  ],
+
+  /* ── 예일린 항구 — 부두 사람들 ── */
+  yailin_port: [
+    { id: 'port_master', name: '항구 관리인', look: 'npc_gatekeeper', kind: 'talk', x: 22.6, y: 22.6,
+      idleLines: ['배는 루미나 섬으로만 오간다네. 그 너머는 안개가 삼킨다지.', '부두에 짐을 내려 두게. 배가 오면 내가 실어 보내겠네.'] },
+    { id: 'ferryman', name: '뱃사공', look: 'npc_youngman', kind: 'talk', x: 18.6, y: 19.4,
+      idleLines: ['예일린에서 루미나까지는 반나절이면 닿지.', '바람이 좋은 날엔 마법사도 내 배를 탄다네.'] },
+    { id: 'port_merchant', name: '항구 상인', look: 'npc_merchant', kind: 'talk', x: 27.6, y: 22.6,
+      idleLines: ['먼 바다에서 온 물건들이야. 값은 흥정 나름이고.', '사막 쪽으로 가려면 남문으로 나가게. 모래바람을 조심하고.'] }
+  ],
+
+  /* ── 마법의 평원 — 풍차를 돌보는 농부 ── */
+  magic_plains: [
+    { id: 'plain_farmer', name: '평원 농부', look: 'npc_villager_woman', kind: 'talk', x: 20.4, y: 17.4,
+      idleLines: ['이 평원의 밀은 마력을 머금어서 밀가루가 푸르게 빛난다네.', '마법진 근처에는 짐승이 얼씬도 안 하지. 어쩌다 새끼용이 앉기도 하지만.'] }
+  ],
+
+  /* ── 태양의 사막 — 오아시스 상인 ── */
+  sun_desert: [
+    { id: 'desert_merchant', name: '오아시스 상인', look: 'npc_merchant', kind: 'talk', x: 22.6, y: 16.4,
+      idleLines: ['해가 지면 사막은 얼음처럼 차가워지네. 물을 넉넉히 챙기게.', '신전에 들어가지 말게. 모래가 아직도 미라를 토해 내고 있네.'] }
+  ],
+
+  /* ── 드워프의 성채 — 대장간과 성벽 ── */
+  dwarf_citadel: [
+    { id: 'dwarf_smith', name: '성채 대장장이', look: 'npc_blacksmith', kind: 'talk', x: 20.6, y: 20.6,
+      idleLines: ['우리 성채의 쇠는 용암을 견딘다네. 검도 여기서 벼리면 오래 간다.', '성벽 밖은 산양과 까마귀뿐이네. 너무 멀리 가지 말게.'] },
+    { id: 'dwarf_captain', name: '성채 수비대장', look: 'npc_knight', kind: 'talk', x: 25.4, y: 17.4,
+      idleLines: ['동쪽 성문 밖은 마왕의 땅이네. 혼자 나가지 말게.', '용암의 산맥은 불의 오러 교관도 조심하는 곳이지.'] },
+    { id: 'dwarf_miner', name: '광부', look: 'npc_beast_lion', kind: 'talk', x: 25.4, y: 21.4,
+      idleLines: ['성채 아래 굴에서는 검은 수정이 나온다네. 마법사들이 비싸게 사 가더군.', '동굴 깊이 내려가다 마수의 숨소리를 들은 게 마지막이다.'] }
+  ],
+
+  /* ── 마왕의 성채 — 사자(使者). 싸우지 않고 한마디만 남깁니다 ── */
+  demon_citadel: [
+    { id: 'demon_envoy', name: '마왕의 사자', look: 'envoy', kind: 'lore', x: 24.6, y: 21.6,
+      idleLines: ['검은 산맥을 넘어 여기까지 왔는가. 용기를 칭찬해 주지.', '마왕님은 아직 자네를 이름으로 부르지 않는다. 아직은, 라는 뜻이지.'] }
   ]
 };
 
@@ -2368,24 +3506,48 @@ const DEFAULT_REGION_KEY = 'village';
 const MAP_IDS = Object.keys(REGIONS);
 
 /* ------------------------------------------------------------------
- * Step 9 — 대륙 지도(지도 팝업)에 그릴 지역 자리와 동선
- *   x, y   대륙 지도 안에서의 자리 (0~1 · 왼쪽 위가 0,0)
- *   순서   1막 → 2막 이야기 동선 (CONTINENT_ROUTE)
- * 지도 팝업은 이 자리에 번호·이름을 찍고, 포털로 이어진 지역끼리 선을 긋습니다.
+ * 대륙 지도(지도 팝업)에 그릴 지역 자리와 동선
+ *   x, y   대륙 지도(제국의 대륙 그림 1672×941) 안에서의 자리 (0~1 · 왼쪽 위가 0,0)
+ *          영무 님이 보내 준 지도에 그려진 이름표 자리를 그대로 읽어 적었습니다.
+ *   순서   제국 아카데미에서 시작해 난이도 순으로 한 바퀴 도는 동선 (CONTINENT_ROUTE)
+ * 지도 팝업은 이 자리에 거점 표시를 찍고, 포털로 이어진 지역끼리 선을 긋습니다.
  * (좌표를 여기 한 곳에 두어 서버·클라이언트·테스트가 같은 지도를 봅니다)
+ *
+ * 2026-12-01 — 새 대륙 지도(「제국의 대륙 — 다시, 빛이 닿는 곳까지」)의 12개 거점으로 바꿨습니다.
+ * 1막·2막 지역(초보자의 마을 … 얼어붙은 고대 유적)은 제국 아카데미에서 이어지는 옛 길로 남아 있고,
+ * 이야기 동선(CONTINENT_ROUTE)에는 넣지 않습니다.
  * ------------------------------------------------------------------ */
-const CONTINENT_NODES = {
-  village: { x: 0.06, y: 0.60 },
-  plains: { x: 0.17, y: 0.36 },
-  academy: { x: 0.29, y: 0.60 },
-  forest: { x: 0.41, y: 0.36 },
-  swamp: { x: 0.53, y: 0.60 },
-  canyon: { x: 0.65, y: 0.36 },
-  frost_peak: { x: 0.77, y: 0.58 },
-  frozen_ruins: { x: 0.89, y: 0.34 }
+const CONTINENT_MAP = {
+  image: 'assets/continent/imperial-continent.jpg',
+  w: 1672,
+  h: 941,
+  title: '제국의 대륙',
+  subtitle: '다시, 빛이 닿는 곳까지'
 };
 
-const CONTINENT_ROUTE = ['village', 'plains', 'academy', 'forest', 'swamp', 'canyon', 'frost_peak', 'frozen_ruins'];
+/* 거점 선언 순서 = 동선(CONTINENT_ROUTE) 순서 — 지도에 찍히는 번호가 이 순서입니다. */
+const CONTINENT_NODES = {
+  glacier_island: { x: 0.667, y: 0.207 },
+  academy: { x: 0.506, y: 0.368 },
+  moon_forest: { x: 0.321, y: 0.227 },
+  lumina_island: { x: 0.158, y: 0.240 },
+  yailin_port: { x: 0.112, y: 0.451 },
+  magic_plains: { x: 0.308, y: 0.494 },
+  sun_desert: { x: 0.239, y: 0.744 },
+  forgotten_kingdom: { x: 0.538, y: 0.758 },
+  volcano_island: { x: 0.797, y: 0.808 },
+  lava_mountains: { x: 0.898, y: 0.541 },
+  demon_citadel: { x: 0.809, y: 0.371 },
+  dwarf_citadel: { x: 0.650, y: 0.505 }
+};
+
+/* 2026-12-01 — 대륙 한 바퀴 동선. 이웃한 두 거점은 실제로 성문으로 이어져 있습니다.
+ * (빙하의 섬 → 아카데미 → 달의 숲 → 루미나 섬 → 예일린 항구 → 마법의 평원 → 태양의 사막
+ *  → 잊혀진 왕국 → 화산섬 → 용암의 산맥 → 마왕의 성채 → 드워프의 성채) */
+const CONTINENT_ROUTE = [
+  'glacier_island', 'academy', 'moon_forest', 'lumina_island', 'yailin_port', 'magic_plains',
+  'sun_desert', 'forgotten_kingdom', 'volcano_island', 'lava_mountains', 'demon_citadel', 'dwarf_citadel'
+];
 
 /** 저장소가 좌표를 자를 때 쓰는 최대 크기 (지역 중 가장 큰 맵) */
 const WORLD_LIMIT = MAP_IDS.reduce((acc, k) => ({
@@ -2576,7 +3738,7 @@ function addExp(level, exp, gain) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    CONTINENT, REGIONS, DEFAULT_REGION_KEY, START_SCENE_KEY, BATTLE, ACCOUNT,
+    CONTINENT, CONTINENT_MAP, REGIONS, DEFAULT_REGION_KEY, START_SCENE_KEY, BATTLE, ACCOUNT,
     MAP_IDS, WORLD_LIMIT, portalsOf, regionInfo,
     CONTINENT_NODES, CONTINENT_ROUTE,
     ELEMENTS, ELEMENT_ORDER, ELEMENT_BEATS, SKILL, LEVEL,

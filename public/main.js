@@ -1391,13 +1391,46 @@
     drawMapCanvas(el.minimap, world, { me: true, clouds: true });
   }
 
-  /** ── Step 9 — 전체 대륙 지도(지도 팝업 위쪽) ──
-   * config.js의 CONTINENT_NODES 자리에 지역 번호를 찍고, 포털로 이어진 지역끼리 선을 긋습니다.
-   * 지금 지역은 금색으로 채워 표시합니다. (지역이 늘어도 설정만 고치면 따라옵니다) */
+  /* ── 2026-12-01 — 제국의 대륙 지도 ──
+   * 영무 님이 보내 준 대륙 지도 그림(CONTINENT_MAP.image)을 그대로 배경으로 깔고,
+   * config.js의 CONTINENT_NODES 자리에 거점 표시를 찍습니다. 거점을 누르면 그 지역의
+   * 크기·권장 레벨·이어진 성문이 아래 설명줄에 나옵니다.
+   * 그림을 아직 못 읽었으면(로딩 전·실패) 예전처럼 윤곽만 그려 둡니다. */
+  const CONTINENT_ART = (function () {
+    const img = new Image();
+    const art = { img, ok: false };
+    img.onload = () => { art.ok = true; try { drawContinentCanvas(); } catch (_) { /* 아직 화면이 없으면 무시 */ } };
+    img.onerror = () => { art.ok = false; };
+    img.src = (typeof CONTINENT_MAP !== 'undefined' && CONTINENT_MAP.image)
+      ? CONTINENT_MAP.image
+      : 'assets/continent/imperial-continent.jpg';
+    return art;
+  })();
+
+  /** 거점을 눌렀을 때 고른 지역 key (설명줄에 그 지역 이야기를 띄웁니다) */
+  let continentPicked = null;
+  /** 마지막으로 그린 지도 배치 — 누른 점 → 거점 찾기에 씁니다 */
+  let continentLayout = null;
+
   const CONTINENT_TINT = {
-    village: '#3f6a34', plains: '#6d7a3a', academy: '#5b5a4e', forest: '#264a2c',
-    swamp: '#2c4438', canyon: '#5c4a34', frost_peak: '#8fa6b8', frozen_ruins: '#6a7c92'
+    academy: '#5b5a4e', moon_forest: '#24422e', lumina_island: '#6a5ab0', glacier_island: '#8aa8c4',
+    demon_citadel: '#7a2a3a', yailin_port: '#3a6a8a', magic_plains: '#6d8a3a', dwarf_citadel: '#7a7468',
+    lava_mountains: '#a04a24', sun_desert: '#c8a45e', forgotten_kingdom: '#8a8060', volcano_island: '#8a3a22'
   };
+
+  /** 지역 하나의 지도 팝업 설명 (거점을 눌렀을 때) */
+  function continentNodeNote(key) {
+    const region = REGIONS[key];
+    if (!region) return '';
+    const rec = Array.isArray(region.recommend) ? ' · 권장 Lv.' + region.recommend[0] + '~' + region.recommend[1] : '';
+    const links = (region.portals || [])
+      .filter((pt) => CONTINENT_NODES[pt.to])
+      .map((pt) => (REGIONS[pt.to] ? REGIONS[pt.to].name : pt.to));
+    const npcs = (typeof npcsForMap === 'function') ? npcsForMap(key) : [];
+    return region.name + ' · ' + region.world.w + '×' + region.world.h + '타일' + rec +
+      (links.length ? ' · 이어진 곳: ' + links.join(', ') : '') +
+      (npcs.length ? ' · 사람 ' + npcs.length + '명' : '');
+  }
 
   function drawContinentCanvas() {
     const canvas = el.worldMapCanvas;
@@ -1412,35 +1445,52 @@
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     const g = canvas.getContext('2d');
     if (!g) return;
-    g.imageSmoothingEnabled = false;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#0a1612';
+    g.fillStyle = '#08111f';
     g.fillRect(0, 0, W, H);
 
-    // 대륙 결 — 대강의 땅빛 덩어리
-    g.fillStyle = 'rgba(52, 86, 58, 0.42)';
-    g.beginPath();
-    g.moveTo(W * 0.02, H * 0.52);
-    g.lineTo(W * 0.22, H * 0.2);
-    g.lineTo(W * 0.46, H * 0.26);
-    g.lineTo(W * 0.62, H * 0.16);
-    g.lineTo(W * 0.94, H * 0.24);
-    g.lineTo(W * 0.98, H * 0.66);
-    g.lineTo(W * 0.7, H * 0.86);
-    g.lineTo(W * 0.34, H * 0.88);
-    g.lineTo(W * 0.04, H * 0.74);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = 'rgba(120, 150, 110, 0.28)';
-    g.lineWidth = Math.max(1, dpr);
-    g.stroke();
+    /* 그림 배치 — 비율을 지켜 상자 안에 꼭 맞춥니다(letterbox). */
+    const art = CONTINENT_ART;
+    let bx = 0;
+    let by = 0;
+    let bw = W;
+    let bh = H;
+    if (art.ok) {
+      const k = Math.min(W / art.img.naturalWidth, H / art.img.naturalHeight);
+      bw = art.img.naturalWidth * k;
+      bh = art.img.naturalHeight * k;
+      bx = (W - bw) / 2;
+      by = (H - bh) / 2;
+      g.imageSmoothingEnabled = true;
+      g.drawImage(art.img, bx, by, bw, bh);
+      // 가장자리를 살짝 어둡게 — 픽셀 UI의 금빛 테두리와 이어지게
+      g.strokeStyle = 'rgba(201, 162, 74, 0.55)';
+      g.lineWidth = Math.max(1, dpr);
+      g.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+    } else {
+      // 그림이 없을 때의 옛 윤곽 (로딩 전 잠깐 보입니다)
+      g.fillStyle = 'rgba(52, 86, 58, 0.42)';
+      g.beginPath();
+      g.moveTo(W * 0.02, H * 0.52);
+      g.lineTo(W * 0.22, H * 0.2);
+      g.lineTo(W * 0.46, H * 0.26);
+      g.lineTo(W * 0.62, H * 0.16);
+      g.lineTo(W * 0.94, H * 0.24);
+      g.lineTo(W * 0.98, H * 0.66);
+      g.lineTo(W * 0.7, H * 0.86);
+      g.lineTo(W * 0.34, H * 0.88);
+      g.lineTo(W * 0.04, H * 0.74);
+      g.closePath();
+      g.fill();
+    }
 
     const node = (key) => {
       const n = CONTINENT_NODES[key] || { x: 0.5, y: 0.5 };
-      return { x: Math.round(n.x * W), y: Math.round(n.y * H) };
+      return { x: bx + n.x * bw, y: by + n.y * bh };
     };
+    continentLayout = { bx, by, bw, bh, W, H };
 
-    // 길 — 포털로 이어진 지역끼리 (한 번만)
+    // 길 — 포털로 이어진 거점끼리 (그림의 길 위에 옅은 금빛 점선)
     const drawn = new Set();
     for (const key of Object.keys(CONTINENT_NODES)) {
       const region = REGIONS[key];
@@ -1452,8 +1502,8 @@
         drawn.add(pair);
         const a = node(key);
         const b = node(pt.to);
-        g.strokeStyle = 'rgba(201, 162, 74, 0.55)';
-        g.lineWidth = Math.max(1.4, 1.6 * dpr);
+        g.strokeStyle = 'rgba(255, 226, 150, 0.42)';
+        g.lineWidth = Math.max(1.2, 1.4 * dpr);
         g.setLineDash([Math.max(2, 3 * dpr), Math.max(2, 3 * dpr)]);
         g.beginPath();
         g.moveTo(a.x, a.y);
@@ -1463,51 +1513,81 @@
       }
     }
 
-    const px = Math.max(9 * dpr, Math.round(W * 0.024));
+    /* 거점 표시 — 지도에 그려진 이름표를 가리지 않도록 '테두리 고리'만 얹습니다.
+     * 지금 지역은 금빛 고리 + '지금', 누른 거점은 흰 고리 + 이름표를 답니다. */
+    const ring = Math.max(7 * dpr, W * 0.0115);
     CONTINENT_ROUTE.forEach((key, i) => {
       if (!REGIONS[key] || !CONTINENT_NODES[key]) return;
       const p = node(key);
       const now = key === net.mapId;
-      const size = now ? px * 1.5 : px;
-      // 2026-11-27 — 지역 번호를 네모 안에 넣어 읽기 쉽게(밖으로 삐져나와 겹치던 문제)
-      g.fillStyle = now ? '#ffe6a0' : '#c9a24a';
-      g.fillRect(Math.round(p.x - size / 2), Math.round(p.y - size / 2), Math.round(size), Math.round(size));
-      g.strokeStyle = now ? '#fff8e0' : '#241a08';
-      g.lineWidth = Math.max(1, dpr);
-      g.strokeRect(Math.round(p.x - size / 2) + 0.5, Math.round(p.y - size / 2) + 0.5, Math.round(size) - 1, Math.round(size) - 1);
-      g.font = 'bold ' + Math.max(8 * dpr, Math.round(px * 0.82)) + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillStyle = now ? '#2a2109' : '#1b1405';
-      g.fillText(String(i + 1), p.x, p.y + Math.round(0.5 * dpr));
+      const picked = key === continentPicked;
+      g.lineWidth = Math.max(1.2, (now || picked ? 2.2 : 1.4) * dpr);
+      g.strokeStyle = now ? 'rgba(255, 236, 168, 0.95)' : (picked ? 'rgba(255, 255, 255, 0.9)' : 'rgba(226, 196, 112, 0.72)');
+      g.beginPath();
+      g.arc(p.x, p.y, now ? ring * 1.32 : ring, 0, Math.PI * 2);
+      g.stroke();
       if (now) {
-        g.strokeStyle = 'rgba(255, 230, 160, 0.9)';
+        g.strokeStyle = 'rgba(255, 236, 168, 0.45)';
         g.lineWidth = Math.max(1, dpr);
-        g.strokeRect(Math.round(p.x - size), Math.round(p.y - size), Math.round(size * 2), Math.round(size * 2));
+        g.beginPath();
+        g.arc(p.x, p.y, ring * 1.95, 0, Math.PI * 2);
+        g.stroke();
+      }
+      if (now || picked) {
+        const fs2 = Math.max(9, Math.round(9.5 * dpr));
+        g.font = 'bold ' + fs2 + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        const label = (now ? '지금 · ' : '') + (REGIONS[key] ? REGIONS[key].name : key);
+        const tw = g.measureText(label).width;
+        let lx = p.x;
+        let ly = p.y - ring * 2.6;
+        lx = Math.max(tw / 2 + 4 * dpr, Math.min(W - tw / 2 - 4 * dpr, lx));
+        ly = Math.max(fs2 + 2 * dpr, ly);
+        g.fillStyle = 'rgba(4, 10, 8, 0.86)';
+        g.fillRect(lx - tw / 2 - 4 * dpr, ly - fs2 * 0.72, tw + 8 * dpr, fs2 * 1.44);
+        g.strokeStyle = now ? 'rgba(255, 214, 120, 0.9)' : 'rgba(255, 255, 255, 0.55)';
+        g.lineWidth = Math.max(1, dpr);
+        g.strokeRect(lx - tw / 2 - 4 * dpr, ly - fs2 * 0.72, tw + 8 * dpr, fs2 * 1.44);
+        g.fillStyle = now ? '#ffe9a8' : '#f4f6f2';
+        g.fillText(label, lx, ly);
       }
     });
 
-    // 지금 지역 이름 — 대륙 지도 오른쪽 위에 (지역 표시와 겹치지 않게)
-    if (CONTINENT_NODES[net.mapId]) {
-      const region = REGIONS[net.mapId] || REGIONS[DEFAULT_MAP];
-      const fs = Math.max(9, Math.round(10 * dpr));
-      g.font = 'bold ' + fs + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
-      g.textAlign = 'right';
-      g.textBaseline = 'middle';
-      const tw = g.measureText(region.name).width;
-      const tx = W - tw - 6 * dpr;
-      const ty = Math.max(fs, Math.round(10 * dpr));
-      g.fillStyle = 'rgba(4, 8, 6, 0.82)';
-      g.fillRect(tx - 3 * dpr, ty - fs * 0.7, tw + 6 * dpr, fs * 1.4);
-      g.fillStyle = '#ffe9a8';
-      g.fillText(region.name, tx, ty);
-    }
-
-    g.textAlign = 'left';
-    g.fillStyle = 'rgba(147, 160, 143, 0.9)';
-    g.font = Math.max(8, Math.round(9 * dpr)) + 'px "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
-    g.fillText(CONTINENT.name + ' 대륙', Math.round(6 * dpr), Math.round(12 * dpr));
+    // 지도 위에 번호를 적지 않습니다 — 번호는 아래 동선 목록(1 빙하의 섬 → 2 제국 아카데미 …)에 있습니다.
   }
+
+  /** 대륙 지도 누르기 — 가장 가까운 거점을 고르고 설명줄을 바꿉니다. */
+  function bindContinentClick() {
+    const canvas = el.worldMapCanvas;
+    if (!canvas) return;
+    canvas.style.cursor = 'pointer';
+    canvas.addEventListener('click', (ev) => {
+      const lay = continentLayout;
+      if (!lay || !lay.bw) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = (ev.clientX - rect.left) * (lay.W / Math.max(1, rect.width));
+      const y = (ev.clientY - rect.top) * (lay.H / Math.max(1, rect.height));
+      let best = null;
+      let bestD = Infinity;
+      for (const key of Object.keys(CONTINENT_NODES)) {
+        const n = CONTINENT_NODES[key];
+        const nx = lay.bx + n.x * lay.bw;
+        const ny = lay.by + n.y * lay.bh;
+        const d = Math.hypot(x - nx, y - ny);
+        if (d < bestD) { bestD = d; best = key; }
+      }
+      if (!best || bestD > Math.max(20, lay.W * 0.055)) return;
+      continentPicked = continentPicked === best ? null : best;
+      drawContinentCanvas();
+      if (continentPicked) {
+        if (el.mapNote) el.mapNote.textContent = continentNodeNote(continentPicked);
+      } else {
+        renderMapModal();          // 고른 거점을 풀면 원래 설명줄로 돌아갑니다
+      }
+    });
+  }
+  bindContinentClick();
 
   /** 지도 팝업 — 대륙 지도 + 지금 지역 지도 + 세계 동선 */
   function renderMapModal() {
@@ -1544,7 +1624,10 @@
         }
         const s = document.createElement('span');
         s.className = 'route-step' + (step.key === net.mapId ? ' now' : '');
-        s.textContent = step.name;
+        /* 2026-12-01 — 대륙 동선은 지도 순서(번호)를 붙여 지도와 짝을 맞춥니다. */
+        const isNode = typeof CONTINENT_NODES !== 'undefined' && CONTINENT_NODES[step.key];
+        const num = (typeof CONTINENT_ROUTE !== 'undefined') ? CONTINENT_ROUTE.indexOf(step.key) : -1;
+        s.textContent = (isNode && num >= 0 ? (num + 1) + ' ' : '') + step.name;
         el.mapRoute.appendChild(s);
       });
     }
@@ -4270,11 +4353,30 @@
         return;
       }
       // Step 9 — 설원의 눈, 늪지의 보랏빛 안개, 협곡의 불티, 유적의 서리 반짝임
+      /* 2026-12-01 — 제국의 대륙 11개 지역의 공기 */
       const STYLE = {
         swamp: { n: 18, w: 30, h: 9, color: 0xb4a8e4, alpha: 0.11, speed: 0.055, drift: 'fog' },
         frost_peak: { n: 38, w: 2, h: 2, color: 0xeaf4ff, alpha: 0.8, speed: 0.22, drift: 'snow' },
         canyon: { n: 22, w: 2, h: 2, color: 0xff9a5a, alpha: 0.5, speed: 0.16, drift: 'ember' },
-        frozen_ruins: { n: 26, w: 2, h: 2, color: 0xd8ecff, alpha: 0.6, speed: 0.1, drift: 'snow' }
+        frozen_ruins: { n: 26, w: 2, h: 2, color: 0xd8ecff, alpha: 0.6, speed: 0.1, drift: 'snow' },
+        /* 달의 숲 — 달빛 아래 떠도는 반딧불 */
+        moon_forest: { n: 26, w: 2, h: 2, color: 0xc8f4d8, alpha: 0.7, speed: 0.09, drift: 'dust' },
+        /* 마법의 평원 — 풀잎 사이로 오르는 초록 마력 가루 */
+        magic_plains: { n: 20, w: 2, h: 2, color: 0xe4f8b0, alpha: 0.5, speed: 0.1, drift: 'ember' },
+        /* 루미나 섬 — 보랏빛 별가루가 천천히 떠오름 */
+        lumina_island: { n: 30, w: 2, h: 2, color: 0xd0b8ff, alpha: 0.66, speed: 0.08, drift: 'ember' },
+        /* 예일린 항구 — 부두로 밀려오는 물보라 */
+        yailin_port: { n: 16, w: 26, h: 4, color: 0xd8f0ff, alpha: 0.09, speed: 0.05, drift: 'fog' },
+        /* 태양의 사막 — 모래바람 */
+        sun_desert: { n: 16, w: 28, h: 3, color: 0xf4dcae, alpha: 0.12, speed: 0.1, drift: 'fog' },
+        /* 잊혀진 왕국 — 무너진 성벽 사이의 재 먼지 */
+        forgotten_kingdom: { n: 16, w: 24, h: 3, color: 0xdcd0b0, alpha: 0.09, speed: 0.06, drift: 'fog' },
+        /* 빙하의 섬 — 눈보라 */
+        glacier_island: { n: 40, w: 2, h: 2, color: 0xf4fbff, alpha: 0.85, speed: 0.24, drift: 'snow' },
+        /* 용암의 산맥·화산섬·마왕의 성채 — 바닥에서 피어오르는 불티 */
+        lava_mountains: { n: 30, w: 2, h: 2, color: 0xff9a4a, alpha: 0.6, speed: 0.2, drift: 'ember' },
+        volcano_island: { n: 34, w: 2, h: 2, color: 0xffb060, alpha: 0.62, speed: 0.24, drift: 'ember' },
+        demon_citadel: { n: 24, w: 2, h: 2, color: 0xff6a5a, alpha: 0.48, speed: 0.16, drift: 'ember' }
       }[key];
       if (!STYLE) return;
       this.ambient = [];
@@ -5379,7 +5481,12 @@
       }
       z = Math.round(z * 4) / 4;
       this.cameras.main.setZoom(z);
-      if (this.veil) this.veil.setSize(w, h);
+      /* 2026-12-01 — 공기막(veil)은 화면에 고정된 사각형이라 카메라 줌이 걸리면 함께 커집니다.
+       * 줌만큼 되돌려 늘려 두어야 어떤 배율에서도 화면을 꽉 덮습니다(축소해서 볼 때 위쪽만 덮이던 문제). */
+      if (this.veil) {
+        this.veil.setSize(w, h);
+        this.veil.setScale(1 / z);
+      }
     }
   };
   }
