@@ -997,6 +997,12 @@
 
   #portal-prompt.hidden { display: none; }
 
+  /* 2026-12-01 — 촌장의 부탁 전에는 '들어갈 수 없음'으로 잠깁니다 (피드백 15번) */
+  #portal-go[disabled] {
+    filter: grayscale(0.7) brightness(0.7);
+    cursor: default;
+  }
+
   .pp-card {
     pointer-events: auto;
     display: flex;
@@ -1198,21 +1204,141 @@
     z-index: 2;
   }
 
-  #battle-ring.show { visibility: visible; opacity: 1; }
+  #battle-ring.show,
+  #battle-ring.live { visibility: visible; opacity: 1; }
 
-  /* 캐릭터를 감싸는 옅은 링 가이드 (아래쪽 반은 하단 바에 가려 보이지 않게 잘라냅니다) */
-  #ring-guide {
+  /* 2026-12-01 — 영무 님 스케치: 캐릭터를 감싸는 노란 원형 게이지.
+     가운데가 비어 있는 고리라 캐릭터를 가리지 않고, 시계 방향으로 차오릅니다. */
+  #ring-gauge {
     position: absolute;
     left: 0;
     top: 0;
     width: 0;
     height: 0;
-    border: 1.5px dashed rgba(255, 226, 150, 0.46);
-    border-radius: 50%;
-    box-shadow: inset 0 0 26px rgba(255, 210, 120, 0.12);
     transform: translate(-50%, -50%);
-    clip-path: inset(-4px -4px 50% -4px);
     pointer-events: none;
+    --p: 0%;
+  }
+
+  #ring-gauge::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 232, 170, 0.24);
+    background: radial-gradient(closest-side, rgba(255, 226, 150, 0) 92%, rgba(255, 226, 150, 0.12) 100%);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  #ring-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from -90deg,
+      #ffe27a 0, #ffc23d var(--p), rgba(255, 255, 255, 0) var(--p), rgba(255, 255, 255, 0) 100%);
+    -webkit-mask: radial-gradient(farthest-side, rgba(0, 0, 0, 0) calc(100% - 11px), #000 calc(100% - 10px));
+    mask: radial-gradient(farthest-side, rgba(0, 0, 0, 0) calc(100% - 11px), #000 calc(100% - 10px));
+    filter: drop-shadow(0 0 5px rgba(255, 205, 90, 0.7));
+  }
+
+  /* 게이지가 다 차면 링이 밝게 빛나고 단추 넷이 뜹니다 */
+  #battle-ring.full #ring-gauge::before {
+    border-color: rgba(255, 219, 130, 0.9);
+    box-shadow: 0 0 20px rgba(255, 198, 66, 0.55), inset 0 0 22px rgba(255, 198, 66, 0.22);
+  }
+
+  #battle-ring.full #ring-fill {
+    filter: drop-shadow(0 0 8px rgba(255, 216, 96, 0.95));
+  }
+
+  /* 스킬 쿨다운 — 단추가 아니라 캐릭터(링) 옆에 붙는 작은 표시 (피드백 1번) */
+  #ring-cd {
+    position: absolute;
+    left: 50%;
+    bottom: -6%;
+    transform: translate(-50%, 100%);
+    display: none;
+    padding: 2px 7px;
+    font-size: 10.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    color: #fff2c8;
+    background: rgba(10, 8, 4, 0.82);
+    border: 1px solid rgba(255, 214, 114, 0.7);
+    border-radius: 999px;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+  }
+
+  #ring-cd.show { display: block; }
+
+  /* 스킬 · 아이템 고르기 — 캐릭터 근처에 뜨는 작은 목록 */
+  .battle-picker {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: min(320px, 76vw);
+    max-height: 46vh;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    color: #f6ecd2;
+    background: rgba(14, 11, 6, 0.95);
+    border: 2px solid rgba(212, 170, 78, 0.9);
+    border-radius: 10px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+    pointer-events: auto;
+    z-index: 8;
+    transform: translate(-50%, -100%);
+  }
+
+  .battle-picker[data-place="down"] { transform: translate(-50%, 0); }
+
+  .battle-picker.hidden { display: none; }
+
+  .battle-picker h4 {
+    margin: 0 0 2px;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #ffe9a8;
+    letter-spacing: 0.02em;
+  }
+
+  .bpick {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    padding: 7px 9px;
+    font-family: inherit;
+    text-align: left;
+    color: #f6ecd2;
+    background: linear-gradient(180deg, rgba(70, 57, 26, 0.85), rgba(34, 27, 12, 0.9));
+    border: 1px solid rgba(201, 162, 74, 0.5);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .bpick:active { filter: brightness(0.94); }
+  .bpick:disabled { opacity: 0.45; cursor: default; }
+
+  .bpick .bp-ico { font-size: 15px; width: 18px; text-align: center; }
+  .bpick .bp-name { flex: 1; font-size: 12.5px; font-weight: 800; }
+  .bpick .bp-note { font-size: 10px; color: #d6c9a4; }
+  .bpick[data-cd="on"] .bp-name { color: #b9a77c; }
+
+  .bpick-cancel {
+    align-self: flex-end;
+    margin-top: 2px;
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 11px;
+    color: #efe4c6;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 6px;
+    cursor: pointer;
   }
 
   #battle-cmds {
@@ -1237,9 +1363,9 @@
     gap: 1px;
     border-radius: 50%;
     font-family: inherit;
-    color: #1b1405;
-    background: linear-gradient(180deg, #e6cd86, #b8912f);
-    border: 1.5px solid rgba(248, 232, 182, 0.9);
+    color: #241a06;
+    background: linear-gradient(180deg, #d8b04a, #9a6c19);
+    border: 1.5px solid rgba(255, 234, 170, 0.95);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
     transform: translate(-50%, -50%);
     scale: 0.88;
@@ -1284,45 +1410,19 @@
     letter-spacing: -0.02em;
   }
 
-  .bcmd[data-kind="magic"] {
-    background: linear-gradient(180deg, #c3cdf2, #7285c4);
-    border-color: rgba(214, 224, 255, 0.9);
-    color: #10162b;
+  /* 2026-12-01 — 스케치대로 네 단추 모두 짙은 황갈색. 스킬 단추만 오러 색 테두리를 두릅니다. */
+  .bcmd[data-kind="skill"] {
+    box-shadow: 0 0 0 2.5px var(--el, #c9a24a), 0 6px 16px rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
   }
 
-  /* Step 3 — 오러 검기 버튼은 오러 색을 입습니다 */
-  .bcmd[data-kind="magic"][data-element="fire"] {
-    background: linear-gradient(180deg, #ffc08a, #cf4a22);
-    border-color: rgba(255, 214, 176, 0.95);
-    color: #2b0d04;
+  .bcmd[data-kind="skill"][data-cd="on"] {
+    filter: saturate(0.6) brightness(0.86);
   }
 
-  .bcmd[data-kind="magic"][data-element="water"] {
-    background: linear-gradient(180deg, #bdeeff, #2f86c9);
-    border-color: rgba(211, 244, 255, 0.95);
-    color: #06243a;
-  }
-
-  .bcmd[data-kind="magic"][data-element="earth"] {
-    background: linear-gradient(180deg, #f0dcb0, #96703f);
-    border-color: rgba(242, 224, 182, 0.95);
-    color: #2a1d0b;
-  }
-
-  .bcmd[data-kind="magic"][data-element="wind"] {
-    background: linear-gradient(180deg, #d8ffe9, #3f9a72);
-    border-color: rgba(224, 255, 241, 0.95);
-    color: #08281b;
-  }
-
-  .bcmd[data-kind="magic"][data-cd="on"] {
-    filter: saturate(0.55) brightness(0.82);
-  }
-
-  .bcmd[data-kind="magic"][data-cd="on"] .bcmd-note {
+  .bcmd[data-kind="skill"][data-cd="on"] .bcmd-note {
     opacity: 1;
     font-weight: 800;
-    color: #401010;
   }
 
   .bcmd[data-kind="flee"] {
@@ -1420,8 +1520,9 @@
     to { opacity: 1; transform: none; }
   }
 
-  /* 전직 화면 */
-  #job-panel {
+  /* 전직 화면 · 상점 (같은 카드 틀을 씁니다) */
+  #job-panel,
+  #shop-panel {
     position: fixed;
     inset: 0;
     z-index: 30;
@@ -1435,7 +1536,8 @@
     overflow-y: auto;
   }
 
-  #job-panel.hidden { display: none; }
+  #job-panel.hidden,
+  #shop-panel.hidden { display: none; }
 
   .jp-card {
     width: min(520px, 100%);
@@ -1591,6 +1693,116 @@
     background: #ffe9a8;
     border-color: #fff8dc;
   }
+
+  /* 2026-12-01 — 기술 창: 장착 15칸 · 배운 스킬 목록 */
+  .skill-slots {
+    display: grid;
+    grid-template-columns: repeat(15, 1fr);
+    gap: 3px;
+    margin: 4px 0 10px;
+  }
+
+  .skill-slot {
+    aspect-ratio: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: #f6ecd2;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(201, 162, 74, 0.22);
+    border-radius: 4px;
+  }
+
+  .skill-slot.filled {
+    background: linear-gradient(180deg, rgba(120, 92, 34, 0.8), rgba(52, 38, 14, 0.9));
+    border-color: rgba(255, 220, 140, 0.6);
+  }
+
+  .skill-learned { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+
+  .skill-line {
+    display: grid;
+    grid-template-columns: 26px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(201, 162, 74, 0.22);
+    border-radius: 8px;
+  }
+
+  .skill-line.on { border-color: rgba(255, 216, 120, 0.55); background: rgba(255, 216, 120, 0.08); }
+  .skill-line .sk-ico { font-size: 15px; text-align: center; color: #ffe08a; }
+  .skill-line .sk-name { font-size: 12.5px; font-weight: 800; color: #f7eed6; }
+  .skill-line .sk-note { font-size: 10.5px; color: #cfc3a2; }
+
+  .skill-line .sk-btn {
+    padding: 5px 10px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    color: #241a06;
+    background: linear-gradient(180deg, #e6cd86, #b8912f);
+    border: 1px solid rgba(255, 236, 182, 0.9);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .skill-line .sk-btn.off { color: #e8dfc4; background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.22); }
+  .skill-line .sk-btn:disabled { opacity: 0.5; cursor: default; }
+
+  .jp-el.is-locked { opacity: 0.42; filter: grayscale(0.5); cursor: default; }
+
+  /* 2026-12-01 — 상점 (피드백 5번) */
+  .shop-card { max-width: 460px; }
+
+  .shop-gold {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 2px 0 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+    color: #f0e2b8;
+    background: rgba(255, 226, 150, 0.08);
+    border: 1px solid rgba(201, 162, 74, 0.4);
+    border-radius: 8px;
+  }
+
+  .shop-gold b { font-size: 14px; color: #ffe08a; }
+
+  .shop-list { display: flex; flex-direction: column; gap: 7px; }
+
+  .shop-row {
+    display: grid;
+    grid-template-columns: 28px 1fr auto auto;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: linear-gradient(180deg, rgba(44, 35, 18, 0.9), rgba(22, 18, 10, 0.92));
+    border: 1px solid rgba(201, 162, 74, 0.35);
+    border-radius: 9px;
+  }
+
+  .shop-row .s-ico { font-size: 17px; text-align: center; }
+  .shop-row .s-name { font-size: 12.5px; font-weight: 800; color: #f7eed6; }
+  .shop-row .s-note { font-size: 10.5px; color: #cfc3a2; }
+  .shop-row .s-price { font-size: 12px; font-weight: 800; color: #ffe08a; white-space: nowrap; }
+
+  .shop-row button {
+    padding: 6px 11px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #241a06;
+    background: linear-gradient(180deg, #e6cd86, #b8912f);
+    border: 1px solid rgba(255, 236, 182, 0.9);
+    border-radius: 7px;
+    cursor: pointer;
+  }
+
+  .shop-row button:disabled { opacity: 0.45; cursor: default; }
 
   .jp-status {
     min-height: 16px;
@@ -1782,6 +1994,21 @@
   .cs-name { font-size: 14px; font-weight: 800; color: #fbf5e2; }
 
   .cs-meta { font-size: 11px; line-height: 1.45; color: var(--ink-dim); text-align: center; }
+
+  /* 2026-12-01 — 피드백 7번: 캐릭터 카드에 클래스와 오러를 함께 보여 줍니다 */
+  .cs-aura {
+    display: inline-block;
+    margin-top: 1px;
+    padding: 1px 7px;
+    font-size: 10px;
+    font-weight: 800;
+    color: #f6ecd2;
+    background: rgba(6, 11, 9, 0.7);
+    border: 1px solid var(--el, rgba(255, 255, 255, 0.18));
+    border-radius: 999px;
+  }
+
+  .cs-aura.none { color: #c9c1aa; }
 
   .cs-gender {
     position: absolute;
@@ -4052,10 +4279,15 @@
     </div>
     <div id="battle-msg">몬스터 무리가 다가옵니다…</div>
   </div>
-  <!-- 캐릭터 기준 원형(링) 커맨드: 게이지가 가득 차면 캐릭터 주변에 나타납니다 -->
+  <!-- 캐릭터 기준 원형(링) — 2026-12-01 영무 님 스케치
+       · 캐릭터를 감싸는 노란 원형 게이지가 실시간으로 찹니다
+       · 가득 차면 둘레에 짙은 노란(황갈색) 단추 넷: 스킬(위) · 기본공격(왼쪽) · 아이템(오른쪽 위) · 도망(오른쪽 아래)
+       · 스킬/아이템 단추는 장착 스킬 15칸·소지품 목록을 펼칩니다 -->
   <div id="battle-ring" aria-hidden="true">
-    <div id="ring-guide"></div>
+    <div id="ring-gauge"><i id="ring-fill"></i><span id="ring-cd"></span></div>
     <div id="battle-cmds"></div>
+    <div id="skill-picker" class="battle-picker hidden" role="dialog" aria-label="스킬 고르기"></div>
+    <div id="item-picker" class="battle-picker hidden" role="dialog" aria-label="아이템 고르기"></div>
   </div>
 </div>
 
@@ -4068,9 +4300,26 @@
       </div>
       <button id="job-close" type="button" aria-label="닫기">✕</button>
     </div>
-    <p class="jp-sub">상형문자 하나를 눌러 오러를 고른다. 언제든 다시 찾아와 바꿀 수 있고, 고른 오러는 전투의 <b>마법</b> 자리에 검기로 깃든다.</p>
+    <p class="jp-sub">상형문자 하나를 눌러 오러를 고른다. <b>한 번 정한 오러는 바꿀 수 없다.</b> 고른 오러는 검기가 되어 전투의 <b>스킬</b> 단추에 깃든다.</p>
     <div class="jp-grid" id="job-grid"></div>
     <p class="jp-status" id="job-status"></p>
+  </div>
+</div>
+
+<!-- 2026-12-01 — 상점 (피드백 5번): 마을·거점 상점 NPC에게 말을 걸면 열립니다 -->
+<div id="shop-panel" class="hidden" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+  <div class="jp-card shop-card">
+    <div class="jp-head">
+      <div>
+        <p class="jp-kicker">상점 · 회복 아이템</p>
+        <h2 id="shop-title">무엇을 사겠나?</h2>
+      </div>
+      <button id="shop-close" type="button" aria-label="닫기">✕</button>
+    </div>
+    <p class="jp-sub">골드는 몬스터를 이기면 쌓입니다. 산 물약은 전투의 <b>아이템</b> 단추에서 씁니다.</p>
+    <div class="shop-gold"><span>소지 골드</span><b id="shop-gold">0 G</b></div>
+    <div class="shop-list" id="shop-list"></div>
+    <p class="jp-status" id="shop-status"></p>
   </div>
 </div>
 
@@ -4094,6 +4343,7 @@
     <div class="nd-foot">
       <span class="nd-actions" id="nd-actions">
         <button class="nd-btn" id="nd-job" type="button" hidden>오러 고르기</button>
+        <button class="nd-btn" id="nd-shop" type="button" hidden>🛒 상점 열기</button>
         <button class="nd-btn primary" id="nd-next" type="button">계속하기</button>
       </span>
       <span class="nd-page" id="nd-page"></span>

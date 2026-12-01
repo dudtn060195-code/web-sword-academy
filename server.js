@@ -25,9 +25,12 @@ const {
   MAP_IDS, WORLD_LIMIT, portalsOf, regionInfo,
   levelStats, maxExpFor, addExp,
   QUESTS, npcOf,
-  STORY, relicOf
+  STORY, relicOf,
+  /* 2026-12-01 — 스킬 15칸 · 아이템 · 상점 · 아카데미 입학 문 (피드백 1·5·6·7·9·15번) */
+  SKILLS, SKILL_SLOTS, ITEMS, ITEM_SLOTS, START_GOLD, START_INVENTORY, GOLD_PER_EXP,
+  SHOP_STOCK, knownSkills, equippedSkills, basicSkillId, portalBlockReason
 } = require('./public/config.js');
-const { MONSTER_CLOUDS, cloudsForMap, cloudPosAt } = require('./public/clouds.js');
+const { MONSTER_CLOUDS, cloudsForMap, cloudPosAt, monsterLevelOf } = require('./public/clouds.js');
 /* Step 10 — 저장된 좌표가 지형에 막혀 있으면(지도를 다시 그린 뒤 등) 안전한 자리로 옮깁니다. */
 const { buildWorld, isWalkable } = require('./public/world.js');
 const battle = require('./lib/battle-engine.js');
@@ -41,6 +44,39 @@ const PORT = process.env.PORT || 3000;
 const MAX_PLAYERS = 60;
 const MAX_CHAT = 80;
 const MAX_CHARACTERS_PER_ACCOUNT = ACCOUNT.maxCharacters;   // config.js 단일 출처 (기본 3)
+/* 2026-12-01 — 전직은 아카데미 안에서만 (피드백 6번).
+ * 본관·교관실·도서관·상점까지 아카데미로 봅니다. */
+const ACADEMY_MAPS = ['academy', 'academy_hall', 'academy_library', 'academy_shop',
+  'academy_room_fire', 'academy_room_earth', 'academy_room_wind', 'academy_room_water'];
+
+/** 상점 목록 — NPC가 파는 물건 id 배열 */
+function shopStockOf(npc) {
+  const list = (npc && Array.isArray(npc.shop)) ? npc.shop : (SHOP_STOCK[npc && npc.mapId] || SHOP_STOCK.village);
+  return list.filter((id) => !!ITEMS[id]);
+}
+
+/** 장착 스킬 목록 정리 — 지금 레벨로 배운 것만 (최대 15칸) */
+function equippedOf(p) {
+  return equippedSkills(p.element, p.level, p.skills);
+}
+
+/** 새로 배운 스킬을 장착 목록 뒤에 채웁니다 (자리가 있으면) */
+function autoEquipNew(p) {
+  const known = knownSkills(p.element, p.level).map((x) => x.id);
+  const have = new Set(p.skills || []);
+  for (const id of known) {
+    if (have.size >= SKILL_SLOTS) break;
+    if (have.has(id)) continue;
+    have.add(id);
+    p.skills.push(id);
+  }
+}
+
+/** 전투에 넘기는 장착 스킬 목록 */
+function battleSkillsOf(p) {
+  return equippedOf(p);
+}
+
 const MAX_STEP = 2;            // 한 번의 이동 메시지로 허용하는 최대 타일 거리
 const MOVE_PER_SEC = 45;
 const CHAT_PER_10SEC = 6;
@@ -183,6 +219,9 @@ function publicCharacter(ch) {
     maxHp: ch.maxHp,
     quests: questEngine.normalize(ch.quests),
     story: storyEngine.snapshot(ch.story),
+    gold: ch.gold || 0,
+    inventory: ch.inventory || {},
+    skills: Array.isArray(ch.skills) ? ch.skills.slice() : [],
     stats: ch.stats,
     createdAt: ch.createdAt,
     updatedAt: ch.updatedAt,
@@ -460,6 +499,9 @@ app.post('/api/characters', attachAuth, (req, res) => {
       exp: 0,
       hp: BATTLE.playerHp,
       maxHp: BATTLE.playerHp,
+      gold: START_GOLD,
+      inventory: Object.assign({}, START_INVENTORY),
+      skills: [],
       stats: { battles: 0, wins: 0, flees: 0, falls: 0 }
     });
     store.flush();
@@ -592,6 +634,9 @@ function saveCharacter(p, flush) {
     stats: p.stats,
     quests: p.quests,                 // Step 6 — 퀘스트 장부도 캐릭터에 함께 저장
     story: p.story,                   // Step 7 — 스토리 장면 장부(완료한 장면·진행도)
+    gold: p.gold,                     // 2026-12-01 — 상점·아이템 (피드백 5번)
+    inventory: p.inventory,
+    skills: p.skills,
     lastSeenAt: Date.now()
   });
   if (flush) store.flush();
@@ -715,6 +760,9 @@ function selfPayload(p) {
     exp: p.exp,
     maxExp: maxExpFor(p.level),
     element: p.element || null,
+    gold: p.gold || 0,
+    inventory: Object.assign({}, p.inventory || {}),
+    skills: Array.isArray(p.skills) ? p.skills.slice() : [],
     stats: p.stats
   };
 }
@@ -843,15 +891,19 @@ function welcomePayload(p) {
  * 마을 구름은 Lv.1 사냥감, 바람의 평원 구름은 더 세고 경험치도 더 많습니다.
  */
 function startBattle(socket, p, cloud, now) {
+  const lv = monsterLevelOf(cloud);
   p.battle = battle.createBattle({
     cloudId: cloud.id,
     monsterName: cloud.name,
+    monsterLevel: lv,
     monsterElement: cloud.element,
     variant: cloud.variant || 0,
+    noRetaliate: !!cloud.noRetaliate,      // 허수아비 (피드백 10번)
     element: p.element,
     level: p.level,
     hp: p.hp,
     maxHp: p.maxHp,
+    equipped: equippedOf(p),
     monsterHp: cloud.hp,
     monsterDamage: cloud.damage,
     exp: cloud.exp,
@@ -863,6 +915,8 @@ function startBattle(socket, p, cloud, now) {
   socket.emit('battle:started', {
     cloudId: cloud.id,
     monsterName: cloud.name,
+    monsterLevel: lv,
+    noRetaliate: !!cloud.noRetaliate,
     monsterElement: cloud.element,
     look: cloud.look || null,          // Step 7 — 훈련장 허수아비 그림 / Step 9 — 2막 몬스터 그림
     tint: cloud.tint == null ? null : cloud.tint,   // Step 9 — 늪기운·서리빛
@@ -874,7 +928,10 @@ function startBattle(socket, p, cloud, now) {
       name: p.nickname, gender: p.gender, hp: p.hp, maxHp: p.maxHp,
       element: p.element, level: p.level, exp: p.exp, maxExp: maxExpFor(p.level)
     },
-    skill: skill ? { name: skill.name, icon: skill.icon, damage: skill.damage, note: skill.note } : null,
+    skill: skill ? { id: basicSkillId(p.element), name: skill.name, icon: skill.icon, damage: skill.damage, note: skill.note } : null,
+    skills: battle.equippedList(p.battle),
+    inventory: Object.assign({}, p.inventory || {}),
+    gold: p.gold || 0,
     serverNow: now,
     state: battle.snapshot(p.battle)
   });
@@ -890,6 +947,7 @@ function finishBattle(socket, p, result, now) {
   p.cool[b.cloudId] = now + BATTLE.reenterCooldownMs;
 
   let expGain = 0;
+  let goldGain = 0;
   let levelUp = null;
 
   if (result === 'fallen') {
@@ -912,6 +970,11 @@ function finishBattle(socket, p, result, now) {
     const grant = grantExp(p, b.exp || 0);
     expGain = grant.gain;
     levelUp = grant.levelUp;
+    /* 2026-12-01 — 이긴 만큼 골드도 쌓입니다 (상점·포션, 피드백 5번). */
+    goldGain = Math.max(1, Math.round((b.exp || 0) * GOLD_PER_EXP));
+    p.gold = Math.min(999999999, (p.gold || 0) + goldGain);
+    /* 레벨이 올라 새 스킬을 배웠으면 장착 칸이 남는 만큼 채워 둡니다. */
+    if (grant.levelUp) autoEquipNew(p);
   }
 
   /* Step 4 — 전적을 세고 바로 저장합니다. */
@@ -949,6 +1012,10 @@ function finishBattle(socket, p, result, now) {
     exp: p.exp,
     maxExp: maxExpFor(p.level),
     expGain,
+    goldGain,
+    gold: p.gold || 0,
+    inventory: Object.assign({}, p.inventory || {}),
+    skills: equippedOf(p),
     levelUp,
     stats: p.stats,
     questProgress,
@@ -1108,6 +1175,10 @@ io.on('connection', (socket) => {
       stats: updated.stats,
       quests: questEngine.normalize(updated.quests),   // Step 6 — 저장된 퀘스트 장부
       story: storyEngine.normalize(updated.story),     // Step 7 — 저장된 스토리 장면 장부
+      /* 2026-12-01 — 골드·소지품·장착 스킬 (피드백 1·5번) */
+      gold: Math.max(0, Number(updated.gold) || 0),
+      inventory: Object.assign({}, updated.inventory || {}),
+      skills: Array.isArray(updated.skills) ? updated.skills.slice(0, SKILL_SLOTS) : [],
       restored,
       inBattle: false,
       battle: null,
@@ -1116,6 +1187,13 @@ io.on('connection', (socket) => {
       lastRegenAt: now,
       lastHpSent: now
     };
+    /* 2026-12-01 — 상점·아이템이 생기기 전 캐릭터에게는 시작 소지품을 한 번 챙겨 줍니다. */
+    if (!player.gold && !Object.keys(player.inventory).length) {
+      player.gold = START_GOLD;
+      player.inventory = Object.assign({}, START_INVENTORY);
+    }
+    if (!player.skills.length && player.element) autoEquipNew(player);
+
     /* Step 10 — 지도를 다시 그리면서 저장된 자리가 막혔을 수 있습니다.
      * 그 자리에 그대로 세우면 플레이어가 벽 안에서 움직이지 못하므로, 그 지역의 스폰 자리로 옮깁니다. */
     if (!walkableAt(player.mapId, player.x, player.y)) {
@@ -1227,11 +1305,32 @@ io.on('connection', (socket) => {
       socket.emit('job:error', { reason: 'in-battle' });
       return;
     }
+    /* 2026-12-01 — 피드백 6번: 아카데미에 가야만 전직할 수 있습니다. */
+    if (!ACADEMY_MAPS.includes(p.mapId)) {
+      socket.emit('job:error', {
+        reason: 'not-at-academy',
+        message: '전직은 제국 아카데미에서만 할 수 있다. 아카데미의 오러 교관을 찾아가자.'
+      });
+      return;
+    }
+    /* 2026-12-01 — 피드백 7번: 한 번 전직하면 다른 오러로 바꿀 수 없습니다. */
+    if (p.element) {
+      socket.emit('job:error', {
+        reason: 'already-job',
+        element: p.element,
+        message: '이미 ' + ELEMENTS[p.element].aura + '가 검에 깃들었다. 한 번 정한 오러는 바꿀 수 없다.'
+      });
+      return;
+    }
 
     const before = p.element;
     p.element = key;
     const def = ELEMENTS[key];
     const skill = def.skill;
+
+    /* 배운 스킬을 장착 목록에 채웁니다 (기본 검기 + 공통 검술). */
+    p.skills = [];
+    autoEquipNew(p);
 
     saveCharacter(p, true);                // Step 4 — 전직 결과를 바로 저장 (안내보다 먼저)
 
@@ -1239,7 +1338,9 @@ io.on('connection', (socket) => {
       element: key,
       name: def.name,
       aura: def.aura,
-      skill: { name: skill.name, icon: skill.icon, damage: skill.damage, note: skill.note },
+      className: def.className,
+      skill: { id: basicSkillId(key), name: skill.name, icon: skill.icon, damage: skill.damage, note: skill.note },
+      skills: equippedOf(p),
       changed: before !== key,
       firstTime: before === null,
       at: Date.now()
@@ -1585,32 +1686,266 @@ io.on('connection', (socket) => {
       socket.emit('map:error', { reason: 'cooldown', to, until: p.mapCool });
       return;
     }
+    /* 2026-12-01 — 피드백 15번: 촌장의 첫 이야기를 받기 전에는 아카데미 성문을 지날 수 없습니다. */
+    const block = portalBlockReason(p.mapId, to, p.story);
+    if (block) {
+      socket.emit('map:error', { reason: 'story-gate', to, message: block });
+      return;
+    }
 
     p.mapCool = now + BATTLE.mapEnterCooldownMs;
     enterMap(p, to, link.arrive, now);
   });
 
-  /* ── 전투 커맨드 (때리기 / 마법 / 도망가기) ── */
+  /* ══════════════ 2026-12-01 — 스킬 장착(15칸) · 상점 · 아이템 (피드백 1·5번) ══════════════ */
+
+  /** 장착 목록을 이 사람에게만 보냅니다. */
+  function emitSkills(p) {
+    const socket = io.sockets.sockets.get(p.id);
+    if (!socket) return;
+    socket.emit('skills', {
+      element: p.element || null,
+      skills: equippedOf(p),
+      known: knownSkills(p.element, p.level).map((x) => x.id),
+      slots: SKILL_SLOTS,
+      serverNow: Date.now()
+    });
+  }
+
+  function knownSkillOf(p, skillId) {
+    const def = SKILLS[skillId];
+    if (!def) return null;
+    if (def.element && def.element !== p.element) return null;   // 다른 오러의 검기는 못 씁니다
+    if (def.unlockLevel > p.level) return null;
+    return def;
+  }
+
+  socket.on('skill:equip', (data) => {
+    const p = socket.data.player;
+    if (!p) return;
+    const id = data && typeof data.skillId === 'string' ? data.skillId : '';
+    const def = knownSkillOf(p, id);
+    if (!def) {
+      socket.emit('skill:error', { reason: 'not-known', skillId: id });
+      return;
+    }
+    p.skills = Array.isArray(p.skills) ? p.skills : [];
+    if (p.skills.includes(id)) {
+      socket.emit('skill:error', { reason: 'already-equipped', skillId: id });
+      return;
+    }
+    if (equippedOf(p).length >= SKILL_SLOTS) {
+      socket.emit('skill:error', { reason: 'slots-full', slots: SKILL_SLOTS, skillId: id });
+      return;
+    }
+    p.skills.push(id);
+    saveCharacter(p, true);
+    emitSkills(p);
+    console.log(`[skill] ${p.nickname} — 장착 ${def.name} (${equippedOf(p).length}/${SKILL_SLOTS})`);
+  });
+
+  socket.on('skill:unequip', (data) => {
+    const p = socket.data.player;
+    if (!p) return;
+    const id = data && typeof data.skillId === 'string' ? data.skillId : '';
+    if (!SKILLS[id]) {
+      socket.emit('skill:error', { reason: 'unknown-skill', skillId: id });
+      return;
+    }
+    p.skills = (Array.isArray(p.skills) ? p.skills : []).filter((x) => x !== id);
+    saveCharacter(p, true);
+    emitSkills(p);
+    console.log(`[skill] ${p.nickname} — 해제 ${SKILLS[id].name} (${equippedOf(p).length}/${SKILL_SLOTS})`);
+  });
+
+  /* ── 상점 — 가까이 있는 상점 NPC에게 말을 걸면 열립니다 ── */
+  socket.on('shop:open', (data) => {
+    const p = socket.data.player;
+    if (!p) return;
+    if (p.inBattle) {
+      socket.emit('shop:error', { reason: 'in-battle' });
+      return;
+    }
+    const npcId = data && typeof data.npcId === 'string' ? data.npcId : '';
+    const npc = npcOf(p.mapId, npcId);
+    if (!npc || npc.kind !== 'shop') {
+      socket.emit('shop:error', { reason: 'no-shop', npcId });
+      return;
+    }
+    if (Math.hypot(p.x - npc.x, p.y - npc.y) > BATTLE.npcTalkRange + 0.8) {
+      socket.emit('shop:error', { reason: 'too-far', npcId });
+      return;
+    }
+    const stock = shopStockOf(Object.assign({ mapId: p.mapId }, npc)).map((id) => {
+      const it = ITEMS[id];
+      return {
+        id, name: it.name, icon: it.icon, price: it.price, heal: it.heal, note: it.note,
+        count: Math.floor(Number(p.inventory && p.inventory[id]) || 0)
+      };
+    });
+    socket.emit('shop:opened', {
+      npcId,
+      name: npc.name,
+      items: stock,
+      gold: p.gold || 0,
+      inventory: Object.assign({}, p.inventory || {}),
+      serverNow: Date.now()
+    });
+  });
+
+  socket.on('shop:buy', (data) => {
+    const p = socket.data.player;
+    if (!p) return;
+    if (p.inBattle) {
+      socket.emit('shop:error', { reason: 'in-battle' });
+      return;
+    }
+    const npcId = data && typeof data.npcId === 'string' ? data.npcId : '';
+    const itemId = data && typeof data.itemId === 'string' ? data.itemId : '';
+    const want = Math.floor(Number(data && data.count) || 1);
+    const count = Math.max(1, Math.min(10, want));
+
+    const npc = npcOf(p.mapId, npcId);
+    if (!npc || npc.kind !== 'shop') {
+      socket.emit('shop:error', { reason: 'no-shop', npcId });
+      return;
+    }
+    if (Math.hypot(p.x - npc.x, p.y - npc.y) > BATTLE.npcTalkRange + 0.8) {
+      socket.emit('shop:error', { reason: 'too-far', npcId });
+      return;
+    }
+    const stock = shopStockOf(Object.assign({ mapId: p.mapId }, npc));
+    if (!stock.includes(itemId) || !ITEMS[itemId]) {
+      socket.emit('shop:error', { reason: 'not-selling', itemId });
+      return;
+    }
+    const item = ITEMS[itemId];
+    const cost = item.price * count;
+    if ((p.gold || 0) < cost) {
+      socket.emit('shop:error', { reason: 'no-gold', itemId, cost, gold: p.gold || 0 });
+      return;
+    }
+    const kinds = Object.keys(p.inventory || {}).filter((k) => (p.inventory[k] || 0) > 0);
+    if (!kinds.includes(itemId) && kinds.length >= ITEM_SLOTS) {
+      socket.emit('shop:error', { reason: 'inventory-full', itemId });
+      return;
+    }
+    p.gold = Math.max(0, (p.gold || 0) - cost);
+    p.inventory = p.inventory || {};
+    p.inventory[itemId] = Math.min(999, Math.floor(Number(p.inventory[itemId]) || 0) + count);
+    saveCharacter(p, true);
+    socket.emit('shop:bought', {
+      itemId,
+      name: item.name,
+      count,
+      cost,
+      gold: p.gold,
+      inventory: Object.assign({}, p.inventory),
+      serverNow: Date.now()
+    });
+    console.log(`[shop] ${p.nickname} — ${item.name} ${count}개 (${cost}G) · 남은 골드 ${p.gold}G`);
+  });
+
+  /* ── 아이템 사용 (필드에서) — 전투 중에는 battle:action 의 item 으로 ── */
+  socket.on('item:use', (data) => {
+    const p = socket.data.player;
+    if (!p) return;
+    if (p.inBattle) {
+      socket.emit('item:error', { reason: 'in-battle' });
+      return;
+    }
+    const itemId = data && typeof data.itemId === 'string' ? data.itemId : '';
+    const item = ITEMS[itemId];
+    if (!item) {
+      socket.emit('item:error', { reason: 'unknown-item', itemId });
+      return;
+    }
+    const have = Math.floor(Number(p.inventory && p.inventory[itemId]) || 0);
+    if (have <= 0) {
+      socket.emit('item:error', { reason: 'no-item', itemId });
+      return;
+    }
+    if (p.hp >= p.maxHp - 0.5) {
+      socket.emit('item:error', { reason: 'full-hp', itemId });
+      return;
+    }
+    const before = p.hp;
+    p.hp = Math.min(p.maxHp, p.hp + (item.heal || 0));
+    const left = have - 1;
+    if (left > 0) p.inventory[itemId] = left;
+    else delete p.inventory[itemId];
+    saveCharacter(p, true);
+    socket.emit('item:used', {
+      itemId, name: item.name, heal: Math.round(p.hp - before), hp: p.hp, maxHp: p.maxHp,
+      inventory: Object.assign({}, p.inventory), gold: p.gold || 0, serverNow: Date.now()
+    });
+    socket.emit('hp', { hp: p.hp, maxHp: p.maxHp });
+    console.log(`[item] ${p.nickname} — ${item.name} 사용 · HP ${Math.round(before)} → ${Math.round(p.hp)}`);
+  });
+
+  /* ── 전투 커맨드 (때리기 / 기본 검기 / 스킬 / 아이템 / 도망가기) ── */
   socket.on('battle:action', (data) => {
     const p = socket.data.player;
     if (!p || !p.battle) return;
     if (!allowAction(socket)) return;
 
     const action = data && data.action;
-    if (action !== 'attack' && action !== 'magic' && action !== 'flee') {
+    const allowed = ['attack', 'magic', 'skill', 'item', 'flee'];
+    if (!allowed.includes(action)) {
       socket.emit('battle:error', { reason: 'bad-action' });
       return;
     }
 
     const now = Date.now();
-    const res = battle.act(p.battle, action, now);
+    const extra = {};
+    let usedItemId = '';
+
+    /* 2026-12-01 — `스킬` 단추: 장착한 스킬 하나를 골라 씁니다 (피드백 1번). */
+    if (action === 'skill') {
+      const skillId = data && typeof data.skillId === 'string' ? data.skillId : '';
+      if (!SKILLS[skillId]) {
+        socket.emit('battle:error', { reason: 'unknown-skill', skillId });
+        return;
+      }
+      extra.skillId = skillId;
+    }
+
+    /* 2026-12-01 — `아이템` 단추: 소지한 회복 아이템을 씁니다. */
+    if (action === 'item') {
+      const itemId = data && typeof data.itemId === 'string' ? data.itemId : '';
+      const item = ITEMS[itemId];
+      const have = Math.floor(Number(p.inventory && p.inventory[itemId]) || 0);
+      if (!item) {
+        socket.emit('battle:error', { reason: 'unknown-item', itemId });
+        return;
+      }
+      if (have <= 0) {
+        socket.emit('battle:error', { reason: 'no-item', itemId });
+        return;
+      }
+      usedItemId = itemId;
+      extra.item = item;
+    }
+
+    const res = battle.act(p.battle, action, now, extra);
     if (res.error) {
       if (res.error === 'skill-cooldown') {
-        socket.emit('battle:error', { reason: 'skill-cooldown', cd: res.cd });
+        socket.emit('battle:error', { reason: 'skill-cooldown', cd: res.cd, skillId: res.skillId });
+      } else if (res.error === 'not-equipped') {
+        socket.emit('battle:error', { reason: 'not-equipped', skillId: res.skillId });
       } else {
-        socket.emit('battle:error', { reason: res.error });
+        socket.emit('battle:error', { reason: res.error, skillId: res.skillId });
       }
       return;
+    }
+
+    /* 아이템을 실제로 썼으면 소지품에서 하나 줄이고 바로 저장합니다. */
+    if (usedItemId) {
+      const left = Math.max(0, Math.floor(Number(p.inventory[usedItemId]) || 0) - 1);
+      if (left > 0) p.inventory[usedItemId] = left;
+      else delete p.inventory[usedItemId];
+      saveCharacter(p, true);
+      socket.emit('inventory', { inventory: Object.assign({}, p.inventory), gold: p.gold || 0 });
     }
 
     for (const ev of res.events) {
@@ -1630,6 +1965,13 @@ io.on('connection', (socket) => {
       if (data && Number.isFinite(data.gauge)) p.battle.playerGauge = clamp(data.gauge, 0, 1);
       if (data && Number.isFinite(data.monsterHp)) {
         p.battle.monsterHp = clamp(Math.round(data.monsterHp), 1, p.battle.monsterMaxHp);
+      }
+      /* 2026-12-01 — 마을 몬스터가 1~2대 컷으로 약해져(피드백 9번) 여러 턴이 이어지는
+       * 흐름(쿨다운·화상 틱)을 검증할 수 없습니다. 검증용으로 최대 HP를 늘려 잡습니다. */
+      if (data && Number.isFinite(data.monsterMaxHp)) {
+        const max = clamp(Math.round(data.monsterMaxHp), 1, 99999);
+        p.battle.monsterMaxHp = max;
+        p.battle.monsterHp = max;
       }
       socket.emit('battle:state', battle.snapshot(p.battle));
     });

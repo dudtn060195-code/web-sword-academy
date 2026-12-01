@@ -1181,7 +1181,8 @@ const REGIONS = {
         { look: 'fx-glow', glow: true, x: 3.2, y: 6.8, s: 0.85, alpha: 0.16, color: 0xffc46a }
       ]
     },
-    spawn: [[11.4, 8.4], [10.2, 9.2], [12.2, 8.0], [9.6, 10.0]],
+    /* 2026-12-01 — 가구·석판 위로 떨어지던 스폰 두 곳을 빈 바닥으로 옮겼습니다 (map_check 통과) */
+    spawn: [[11.4, 8.4], [8.4, 9.6], [13.2, 10.2], [9.6, 10.0]],
     safe: { x: 11.4, y: 8.4 },
     portals: [
       { id: 'room-earth-exit', to: 'academy_hall', label: '제국 아카데미 본관', ask: '본관 홀로 나가시겠습니까?', action: '나가기', x: 11.6, y: 10.3, r: 0.9, arrive: { x: 32.75, y: 24.75 } }
@@ -3109,6 +3110,10 @@ const NPCS = {
     { id: 'guard', name: '성문 경비병', look: 'npc_gatekeeper', kind: 'story', x: 29.6, y: 16.2,
       story: ['s3'],
       idleLines: ['성문 밖은 요즘 시끄럽다. 혼자 나갈 땐 검을 놓지 말게.', '평원 동쪽 성문으로 나가면 제국 아카데미가 나온다네.'] },
+    /* 2026-12-01 — 피드백 5번: 시장길 곁의 잡화상 (포션·빵 판매) */
+    { id: 'shopkeeper', name: '잡화상', look: 'npc_merchant', kind: 'shop', x: 36.8, y: 29.6,
+      shop: ['bread', 'potion-s', 'potion-m'],
+      idleLines: ['어서 오게. 작은 회복 물약부터 빵까지 있네.', '평원에 나가기 전에 물약 하나쯤 챙겨 두게.'] },
     { id: 'villager_woman', name: '마을 아낙', look: 'npc_villager_woman', kind: 'talk', x: 34.6, y: 28.8,
       idleLines: ['빵 굽는 냄새가 광장까지 퍼지네요. 오늘은 축제니까요.', '여관에도 들러 보세요. 주인분이 마을 이야기를 잘 하신답니다.'] },
     { id: 'youngman', name: '마을 청년', look: 'npc_youngman', kind: 'talk', x: 42.2, y: 22.4,
@@ -3133,6 +3138,10 @@ const NPCS = {
       idleLines: ['상점가 물건은 값이 세다. 그래도 구경은 재밌지.', '바람의 교관님과 겨뤄 보면 팔이 저릴 걸세.'] },
     { id: 'beast_rabbit', name: '토끼 수인', look: 'npc_beast_rabbit', kind: 'talk', x: 45.4, y: 31.8,
       idleLines: ['도서관에서는 조용히 해야 해. 나는 책 빌리러 가는 길이야.', '네 가지 오러 중에 뭐가 좋을까? 나는 아직 못 정했어.'] },
+    /* 2026-12-01 — 피드백 5번: 상점가의 약초상 */
+    { id: 'academy_merchant', name: '상점가 약초상', look: 'npc_merchant', kind: 'shop', x: 36.0, y: 43.0,
+      shop: ['bread', 'potion-s', 'potion-m', 'potion-l'],
+      idleLines: ['아카데미 학생은 값을 조금 깎아 주겠네.', '회복 물약은 미리 사 두게. 평원에서는 못 사니까.'] },
     { id: 'blacksmith', name: '대장장이', look: 'npc_blacksmith', kind: 'quest', x: 33.2, y: 44.0,
       quests: ['q-iron-scraps'],
       idleLines: ['검을 맡기게. 아니면 그냥 구경만 해도 좋네.', '불은 정직해. 쇠도 정직하고.'] }
@@ -3151,23 +3160,47 @@ const NPCS = {
   /* ── 4대 오러 교관실 — 각 방의 주인 한 분씩 ── */
   academy_room_fire: [
     { id: 'garon', name: '불의 오러 교관 가론', look: 'npc_garon', portrait: 'assets/tileset-hd/npcs/portrait_garon.png',
-      kind: 'instructor', x: 8.8, y: 4.4, story: ['s8'],
-      idleLines: ['불은 성급하지만 정직하네. 검도 그렇게 휘두르게.', '오늘 훈련을 받고 싶다면 말을 걸게.'] }
+      kind: 'instructor', x: 8.8, y: 4.4, element: 'fire', story: ['s8'],
+      /* 2026-12-01 — 피드백 8번: 호쾌한 열혈 반말 */
+      voice: {
+        greet: ['불의 오러 교관, 가론이다. 왔으면 말부터 해라!', '검 들고 왔나? 좋아, 오러를 정하러 왔으면 지금 정해!'],
+        mine: ['네 검엔 불이 붙어 있군. 한 번 붙은 불은 쉽게 안 꺼진다!', '잘 써라. 불은 성급하지만 정직하니까.'],
+        other: ['왔나. 이미 깃든 오러는 못 바꾼다. 그걸로 끝까지 가 봐!', '검은 한 번 고른 길을 배신하지 않는다.']
+      },
+      idleLines: ['불은 성급하지만 정직해! 검도 그렇게 휘둘러라.', '오늘 훈련을 받고 싶으면 말을 걸어라!'] }
   ],
   academy_room_earth: [
     { id: 'seraphina', name: '대지의 오러 교관 세라피나', look: 'npc_seraphina', portrait: 'assets/tileset-hd/npcs/portrait_seraphina.png',
-      kind: 'instructor', x: 7.6, y: 4.4,
-      idleLines: ['땅은 서두르는 자를 기다려 주지 않네.', '대지는 지키는 힘이네. 검을 세우는 것도 지키는 일이지.'] }
+      kind: 'instructor', x: 7.6, y: 4.4, element: 'earth',
+      /* 2026-12-01 — 피드백 8번: 단호하고 품위 있는 기사 말투 */
+      voice: {
+        greet: ['대지의 오러 교관, 세라피나이오.', '검을 들었으면 먼저 마음부터 세우시오. 땅은 서두르는 자를 기다리지 않소이다.'],
+        mine: ['그대의 검에는 대지의 무게가 깃들었소. 흔들리지 않는 자세, 그것이 기사이오.', '서두르지 마시오. 지키는 힘은 천천히 자라오.'],
+        other: ['이미 검에 오러가 깃들었소. 한 번 정한 길은 바꾸지 않소이다.', '그대의 오러를 끝까지 지켜 보시오. 그것이 기사의 도리이오.']
+      },
+      idleLines: ['땅은 서두르는 자를 기다려 주지 않소이다.', '대지는 지키는 힘이오. 검을 세우는 것도 지키는 일이지.'] }
   ],
   academy_room_wind: [
     { id: 'jin', name: '바람의 오러 교관 진', look: 'npc_jin', portrait: 'assets/tileset-hd/npcs/portrait_jin.png',
-      kind: 'instructor', x: 8.2, y: 4.6, story: ['s9'],
-      idleLines: ['숲은 조용하네. 폐허 쪽은 이끼가 미끄러우니 조심하게.', '바람은 발을 가볍게 하지. 도망칠 때도, 나아갈 때도.'] }
+      kind: 'instructor', x: 8.2, y: 4.6, element: 'wind', story: ['s9'],
+      /* 2026-12-01 — 피드백 8번: 가볍고 유쾌한, 바람처럼 자유로운 말투 */
+      voice: {
+        greet: ['어이, 바람 타고 왔어? 나는 바람의 오러 교관, 진이야.', '딱딱하게 굴지 마. 검은 즐겁게 휘둘러야 느는 거야.'],
+        mine: ['오, 네 발이 가볍네. 바람이 붙었구나? 그렇다면 잘 달려 봐.', '바람은 붙잡으려 하면 도망가. 그냥 같이 가면 돼.'],
+        other: ['왔네. 이미 다른 바람이 불었구나. 그 바람 타고 쭉 가 봐!', '검은 하나, 길은 하나. 후회 없이 가면 돼.']
+      },
+      idleLines: ['숲은 조용하지. 폐허 쪽은 이끼가 미끄러우니까 조심하고.', '바람은 발을 가볍게 해. 도망칠 때도, 나아갈 때도.'] }
   ],
   academy_room_water: [
     { id: 'leon', name: '물의 오러 교관 레온', look: 'npc_leon', portrait: 'assets/tileset-hd/npcs/portrait_leon.png',
-      kind: 'instructor', x: 7.8, y: 4.4,
-      idleLines: ['물은 서두르지 않네. 검도 그래야 하지.', '오러를 고르겠다면 말하게. 여기서 정할 수 있네.'] }
+      kind: 'instructor', x: 7.8, y: 4.4, element: 'water',
+      /* 2026-12-01 — 피드백 8번: 차분하고 냉철한 존댓말 */
+      voice: {
+        greet: ['물의 오러 교관, 레온입니다.', '차분히 오셨군요. 좋습니다. 물은 서두르지 않으니까요.'],
+        mine: ['검에 물이 흐르고 있군요. 냉정하게, 그러나 흐트러짐 없이 쓰십시오.', '물은 막아도 돌아옵니다. 그처럼 검을 쓰십시오.'],
+        other: ['이미 검에 오러가 깃들었습니다. 한 번 깃든 힘은 바꾸지 않습니다.', '당신의 오러를 끝까지 밀고 나가십시오. 그것이 검사의 길입니다.']
+      },
+      idleLines: ['물은 서두르지 않습니다. 검도 그래야 하지요.', '오러를 아직 정하지 않으셨다면, 여기서 정하셔도 됩니다.'] }
   ],
 
   /* ── 비밀의 숲 — 바람의 교관 진은 이제 자기 방에 있고, 숲은 야외 실습장입니다 ── */
@@ -3183,8 +3216,9 @@ const NPCS = {
       idleLines: ['어서 오게. 오늘은 축제라 방이 거의 찼다네.', '제국 아카데미까지는 하루는 걸릴 걸세. 여기서 자고 가게.'] }
   ],
   academy_shop: [
-    { id: 'merchant', name: '상점 주인', look: 'npc_merchant', kind: 'talk', x: 7.4, y: 8.4,
-      idleLines: ['아카데미 상점일세. 학생증이 나오면 검집과 붕대를 받아 가게.', '오늘은 물건이 들어오는 날이라 안이 어수선하네.'] }
+    { id: 'merchant', name: '상점 주인', look: 'npc_merchant', kind: 'shop', x: 7.4, y: 8.4,
+      shop: ['bread', 'potion-s', 'potion-m', 'potion-l'],
+      idleLines: ['아카데미 상점일세. 회복 물약과 말린 빵은 늘 있지.', '오늘은 물건이 들어오는 날이라 안이 어수선하네.'] }
   ],
   academy_library: [
     { id: 'scholar', name: '학자 · 사서', look: 'npc_scholar', kind: 'talk', x: 12.4, y: 6.4,
@@ -3196,10 +3230,9 @@ const NPCS = {
     { id: 'envoy', name: '마왕의 부하', look: 'envoy', kind: 'lore', x: 35.0, y: 24.0,
       idleLines: ['너희 왕이 먼저 물었다.'] }
   ],
-  frozen_ruins: [
-    { id: 'warlord', name: '마왕', look: 'warlord', kind: 'lore', x: 19.0, y: 13.4,
-      idleLines: ['인간과 용이 맺은 맹약을 먼저 깬 것은 내가 아니다.'] }
-  ],
+  /* 2026-12-01 — 피드백 12번: 빙하 지역(서리 봉우리·얼어붙은 유적·빙하의 섬)의
+   * 마왕과 마왕의 부하는 지웠습니다. 마왕의 성채의 「마왕의 사자」만 남깁니다. */
+  frozen_ruins: [],
 
   /* ══════════ 2026-12-01 — 제국의 대륙 신규 11개 지역의 사람들 ══════════
    * 안전 거점(달의 숲·루미나 섬·예일린 항구·마법의 평원·드워프의 성채·태양의 사막)에
@@ -3226,8 +3259,10 @@ const NPCS = {
       idleLines: ['배는 루미나 섬으로만 오간다네. 그 너머는 안개가 삼킨다지.', '부두에 짐을 내려 두게. 배가 오면 내가 실어 보내겠네.'] },
     { id: 'ferryman', name: '뱃사공', look: 'npc_youngman', kind: 'talk', x: 18.6, y: 19.4,
       idleLines: ['예일린에서 루미나까지는 반나절이면 닿지.', '바람이 좋은 날엔 마법사도 내 배를 탄다네.'] },
-    { id: 'port_merchant', name: '항구 상인', look: 'npc_merchant', kind: 'talk', x: 27.6, y: 22.6,
-      idleLines: ['먼 바다에서 온 물건들이야. 값은 흥정 나름이고.', '사막 쪽으로 가려면 남문으로 나가게. 모래바람을 조심하고.'] }
+    /* 2026-12-01 — 피드백 5번: 부두 창고의 상점 */
+    { id: 'port_merchant', name: '항구 상인', look: 'npc_merchant', kind: 'shop', x: 27.6, y: 22.6,
+      shop: ['potion-s', 'potion-m', 'potion-l'],
+      idleLines: ['먼 바다에서 온 물건들이야. 회복 물약은 여기서 제일 싸지.', '사막 쪽으로 가려면 남문으로 나가게. 모래바람을 조심하고.'] }
   ],
 
   /* ── 마법의 평원 — 풍차를 돌보는 농부 ── */
@@ -3249,7 +3284,11 @@ const NPCS = {
     { id: 'dwarf_captain', name: '성채 수비대장', look: 'npc_knight', kind: 'talk', x: 25.4, y: 17.4,
       idleLines: ['동쪽 성문 밖은 마왕의 땅이네. 혼자 나가지 말게.', '용암의 산맥은 불의 오러 교관도 조심하는 곳이지.'] },
     { id: 'dwarf_miner', name: '광부', look: 'npc_beast_lion', kind: 'talk', x: 25.4, y: 21.4,
-      idleLines: ['성채 아래 굴에서는 검은 수정이 나온다네. 마법사들이 비싸게 사 가더군.', '동굴 깊이 내려가다 마수의 숨소리를 들은 게 마지막이다.'] }
+      idleLines: ['성채 아래 굴에서는 검은 수정이 나온다네. 마법사들이 비싸게 사 가더군.', '동굴 깊이 내려가다 마수의 숨소리를 들은 게 마지막이다.'] },
+    /* 2026-12-01 — 피드백 5번: 성채 안의 상인 (안전 거점 상점) */
+    { id: 'dwarf_trader', name: '성채 상인', look: 'npc_merchant', kind: 'shop', x: 26.5, y: 20.0,
+      shop: ['potion-m', 'potion-l'],
+      idleLines: ['성채에 들어온 지 오래군. 여기서는 물약밖에 팔 것이 없네.', '용암의 산맥으로 가려면 큰 물약을 챙기게.'] }
   ],
 
   /* ── 마왕의 성채 — 사자(使者). 싸우지 않고 한마디만 남깁니다 ── */
@@ -3892,30 +3931,164 @@ const SKILL = {
 
 const ELEMENTS = {
   fire: {
-    key: 'fire', name: '불', aura: '불 오러',
+    key: 'fire', name: '불', aura: '불 오러', className: '불의 검사',
     skill: { name: '화염 검기', icon: '火', damage: [14, 18], note: '화상 2턴', effect: 'burn' },
     effectText: '화상 2턴 · 턴마다 3 피해',
     color: '#ff7a3d', mid: '#d1502a', light: '#ffd28a', dark: '#5a1d0c', badge: '#c2421f'
   },
   water: {
-    key: 'water', name: '물', aura: '물 오러',
+    key: 'water', name: '물', aura: '물 오러', className: '물의 검사',
     skill: { name: '빙결 검기', icon: '水', damage: [11, 14], note: '둔화 2턴', effect: 'slow' },
     effectText: '둔화 2턴 · 적 게이지 45% 느려짐',
     color: '#5fc8f0', mid: '#2f86c9', light: '#d3f4ff', dark: '#123c5a', badge: '#2f86c9'
   },
   earth: {
-    key: 'earth', name: '대지', aura: '대지 오러',
+    key: 'earth', name: '대지', aura: '대지 오러', className: '대지의 검사',
     skill: { name: '대지 검기', icon: '土', damage: [12, 16], note: '방어 2턴', effect: 'guard' },
     effectText: '방어 태세 2턴 · 받는 피해 40% 감소',
     color: '#c9a26a', mid: '#96703f', light: '#f2e0b6', dark: '#40301a', badge: '#8f6a37'
   },
   wind: {
-    key: 'wind', name: '바람', aura: '바람 오러',
+    key: 'wind', name: '바람', aura: '바람 오러', className: '바람의 검사',
     skill: { name: '질풍 검기', icon: '風', damage: [10, 14], note: '신속', effect: 'haste' },
     effectText: '신속 · 내 게이지 40% 즉시 충전',
     color: '#8fe3b0', mid: '#3f9a72', light: '#e0fff1', dark: '#14402f', badge: '#2f8a63'
   }
 };
+
+/* ------------------------------------------------------------------
+ * 2026-12-01 — 스킬 15슬롯 · 스킬 목록 · 아이템 · 상점 · 아카데미 입학 문
+ *
+ * 영무 님 피드백(2026-12-01) 1번·5번·6번·7번·15번을 위한 값입니다.
+ *   · 배운 스킬은 15칸(SKILL_SLOTS)까지만 장착하고, 전투의 `스킬` 단추에서
+ *     장착한 스킬을 골라 씁니다. 장착/해제는 기술 창(S)에서 합니다.
+ *   · 오러마다 4단계 검기(기본 → 강타 → 쌍격 → 비검)가 레벨에 따라 열리고,
+ *     오러와 상관없이 배우는 공통 검술 3가지가 있습니다.
+ *   · 상점 NPC는 골드로 회복 아이템을 팝니다. 골드는 몬스터를 이기면 쌓입니다.
+ * ------------------------------------------------------------------ */
+
+const SKILL_SLOTS = 15;              // 장착할 수 있는 스킬 수 (영무 님 스케치)
+
+/* 오러별 검기 이름 앞에 붙는 말 */
+const SKILL_PREFIX = { fire: '화염', water: '빙결', earth: '대지', wind: '질풍' };
+
+/* 검기 4단계 — 배우는 레벨과 피해 배수 · 쿨다운(내 턴) */
+const SKILL_TIERS = [
+  { key: 'basic', label: '검기', unlockLevel: 1, mult: 1.0, cd: 2, hits: 1 },
+  { key: 'heavy', label: '강타', unlockLevel: 4, mult: 1.6, cd: 3, hits: 1 },
+  { key: 'twin', label: '쌍격', unlockLevel: 8, mult: 0.62, cd: 3, hits: 2 },
+  { key: 'finale', label: '비검', unlockLevel: 12, mult: 2.4, cd: 4, hits: 1 }
+];
+
+/* 오러와 상관없이 배우는 공통 검술 — 방어 · 신속 · 회복 */
+const COMMON_SKILLS = [
+  { id: 'common-guard', name: '철벽 자세', icon: '盾', unlockLevel: 2, damage: [2, 4], cd: 3,
+    effect: 'guard', note: '방어 2턴', effectText: '방어 태세 2턴 · 받는 피해 40% 감소' },
+  { id: 'common-focus', name: '집중', icon: '集', unlockLevel: 3, damage: [3, 5], cd: 3,
+    effect: 'haste', note: '신속', effectText: '신속 · 내 게이지 40% 즉시 충전' },
+  { id: 'common-heal', name: '응급 치료', icon: '治', unlockLevel: 6, damage: [0, 0], cd: 4,
+    effect: 'heal', healPct: 0.3, note: 'HP 30% 회복', effectText: '최대 HP의 30%를 회복' }
+];
+
+/** 스킬 하나를 찾는 표 — 서버·브라우저가 같은 값을 봅니다. */
+const SKILLS = {};
+for (const key of ELEMENT_ORDER) {
+  const el = ELEMENTS[key];
+  for (const tier of SKILL_TIERS) {
+    const id = key + '-' + tier.key;
+    SKILLS[id] = {
+      id,
+      element: key,
+      tier: tier.key,
+      unlockLevel: tier.unlockLevel,
+      name: tier.key === 'basic' ? el.skill.name : SKILL_PREFIX[key] + ' ' + tier.label,
+      icon: el.skill.icon,
+      damage: [
+        Math.max(1, Math.round(el.skill.damage[0] * tier.mult)),
+        Math.max(1, Math.round(el.skill.damage[1] * tier.mult))
+      ],
+      hits: tier.hits,
+      cd: tier.cd,
+      effect: el.skill.effect,
+      note: el.skill.note,
+      effectText: el.effectText
+    };
+  }
+}
+for (const s of COMMON_SKILLS) {
+  SKILLS[s.id] = Object.assign({ element: null, tier: 'common', hits: 1 }, s);
+}
+
+/** 오러 하나의 기본 검기 id (전투의 `마법` 단추 = 이 스킬) */
+function basicSkillId(element) {
+  return element && ELEMENTS[element] ? element + '-basic' : null;
+}
+
+/** 이 오러로 배울 수 있는 스킬 전부 (오러 없으면 공통 검술만) */
+function skillsFor(element) {
+  const out = COMMON_SKILLS.map((s) => SKILLS[s.id]);
+  if (element && ELEMENTS[element]) {
+    for (const tier of SKILL_TIERS) out.push(SKILLS[element + '-' + tier.key]);
+  }
+  return out.sort((a, b) => a.unlockLevel - b.unlockLevel || a.name.localeCompare(b.name, 'ko'));
+}
+
+/** 레벨까지 배운 스킬 — 지금 쓸 수 있는 것 */
+function knownSkills(element, level) {
+  const lv = clampLevel(level);
+  return skillsFor(element).filter((s) => s.unlockLevel <= lv);
+}
+
+/** 장착 목록에서 실제로 지금 쓸 수 있는 스킬만 (서버 판정과 같은 규칙) */
+function equippedSkills(element, level, equipped) {
+  const known = new Set(knownSkills(element, level).map((s) => s.id));
+  const list = [];
+  for (const id of (Array.isArray(equipped) ? equipped : [])) {
+    if (!known.has(id) || list.includes(id)) continue;
+    list.push(id);
+    if (list.length >= SKILL_SLOTS) break;
+  }
+  return list;
+}
+
+/* ── 아이템 · 상점 ──
+ * 회복 아이템만 둡니다(포션 · 빵). 가격은 골드, heal은 회복량입니다. */
+const ITEMS = {
+  'potion-s': { id: 'potion-s', name: '작은 회복 물약', icon: '🧪', price: 40, heal: 30, note: 'HP 30 회복' },
+  'potion-m': { id: 'potion-m', name: '회복 물약', icon: '⚗', price: 100, heal: 70, note: 'HP 70 회복' },
+  'potion-l': { id: 'potion-l', name: '큰 회복 물약', icon: '🍶', price: 220, heal: 150, note: 'HP 150 회복' },
+  'bread': { id: 'bread', name: '말린 빵', icon: '🍞', price: 12, heal: 12, note: 'HP 12 회복' }
+};
+const ITEM_SLOTS = 24;                     // 아이템 창의 칸 수
+const START_GOLD = 200;                   // 새 캐릭터가 들고 시작하는 골드
+const START_INVENTORY = { 'potion-s': 2, 'bread': 1 };
+const GOLD_PER_EXP = 0.6;                 // 이긴 몬스터의 경험치 → 골드
+
+/** 상점마다 파는 물건 (NPC 정의의 shop 배열이 우선) */
+const SHOP_STOCK = {
+  village: ['bread', 'potion-s', 'potion-m'],
+  academy: ['bread', 'potion-s', 'potion-m', 'potion-l'],
+  yailin_port: ['potion-s', 'potion-m', 'potion-l'],
+  dwarf_citadel: ['potion-m', 'potion-l']
+};
+
+/* ── 아카데미 입학 문 (피드백 15번) ──
+ * 초보자의 마을 촌장의 첫 이야기(s1 「축제날의 습격」)를 시작하지 않은 캐릭터는
+ * 바람의 평원 → 제국 아카데미 성문을 지날 수 없습니다. */
+const ACADEMY_GATE = { from: 'plains', to: 'academy', needStory: 's1' };
+
+/**
+ * 이 성문을 지나갈 수 없는 까닭 (없으면 ''). 서버 map:enter와 브라우저가 함께 봅니다.
+ * story = { active:{}, done:{} }
+ */
+function portalBlockReason(fromMap, toMap, story) {
+  if (fromMap !== ACADEMY_GATE.from || toMap !== ACADEMY_GATE.to) return '';
+  const st = story && typeof story === 'object' ? story : {};
+  const need = ACADEMY_GATE.needStory;
+  const started = !!(st.active && st.active[need]) || !!(st.done && st.done[need]);
+  if (started) return '';
+  return '성문지기: 촌장님의 부탁을 받기 전에는 아카데미로 들일 수 없다네. 마을 촌장님께 먼저 말을 걸어 보게.';
+}
 
 /** 공격 오러 → 수비 오러 상성 배율 */
 function elementMultiplier(attacker, defender) {
@@ -4002,6 +4175,10 @@ if (typeof module !== 'undefined' && module.exports) {
     MAP_IDS, WORLD_LIMIT, portalsOf, regionInfo,
     CONTINENT_NODES, CONTINENT_ROUTE,
     ELEMENTS, ELEMENT_ORDER, ELEMENT_BEATS, SKILL, LEVEL,
+    SKILL_SLOTS, SKILLS, COMMON_SKILLS, SKILL_TIERS, basicSkillId, skillsFromCatalog: skillsFor,
+    skillsFor, knownSkills, equippedSkills,
+    ITEMS, ITEM_SLOTS, START_GOLD, START_INVENTORY, GOLD_PER_EXP, SHOP_STOCK,
+    ACADEMY_GATE, portalBlockReason,
     NPCS, QUESTS, QUEST_ORDER, npcsForMap, npcOf, questMarksFor,
     NPC_SPAWN, RELIC_SPAWN, setNpcSpawn, setRelicSpawn, npcSpawnEnabled, relicSpawnEnabled,
     STORY, STORY_ORDER, storySceneOf, storyScenesForMap, RELICS, relicsForMap, relicOf,

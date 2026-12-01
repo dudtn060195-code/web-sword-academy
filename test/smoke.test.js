@@ -15,7 +15,7 @@ const os = require('os');
 const vm = require('vm');
 const assert = require('assert');
 const { io } = require('socket.io-client');
-const { MONSTER_CLOUDS, cloudPosAt, cloudsForMap } = require('../public/clouds.js');
+const { MONSTER_CLOUDS, cloudPosAt, cloudsForMap, monsterLevelOf } = require('../public/clouds.js');
 const cfg = require('../public/config.js');
 const { BATTLE, ELEMENTS, ELEMENT_ORDER, ACCOUNT, REGIONS, LEVEL } = cfg;
 
@@ -115,6 +115,61 @@ function walkTo(socket, from, to) {
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+/* ─────────────────────── 2026-12-01 — 아카데미 입학 문 도우미 ───────────────────────
+ * 피드백 15번(촌장의 첫 장면 전에는 아카데미 성문을 지날 수 없음)과
+ * 피드백 6번(전직은 아카데미에서만) 때문에, 다른 지역에서 시작한 캐릭터를
+ * 아카데미까지 데려가는 길을 한 곳에 모았습니다.
+ */
+
+/** 2.5타일씩 끊어 걷습니다 (서버 이동 제한 4타일). from~to */
+async function walkSteps(socket, from, to) {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  const steps = Math.max(1, Math.ceil(dist / 2.5));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    socket.emit('move', {
+      x: Math.round((from.x + (to.x - from.x) * t) * 100) / 100,
+      y: Math.round((from.y + (to.y - from.y) * t) * 100) / 100,
+      f: 1
+    });
+    await sleep(30);
+  }
+  await sleep(140);
+  return { x: to.x, y: to.y };
+}
+
+/** 성문을 지나 다른 지역으로 — 실패하면 던집니다. */
+async function goThrough(socket, fromKey, toMap, pos) {
+  await sleep(BATTLE.mapEnterCooldownMs + 200);
+  const pt = REGIONS[fromKey].portals.find((p) => p.to === toMap);
+  await walkSteps(socket, pos, { x: pt.x, y: pt.y });
+  const errP = new Promise((res) => socket.once('map:error', res));
+  const okP = once(socket, 'map:changed', 9000);
+  socket.emit('map:enter', { to: toMap });
+  return Promise.race([okP, errP.then((e) => { throw new Error('map:error ' + JSON.stringify(e)); })]);
+}
+
+/** 촌장에게 장면 1을 받아 둡니다 (이미 받았으면 그냥 지나갑니다). */
+async function startPrologue(socket, pos) {
+  const elder = (cfg.NPCS.village || []).find((n) => n.id === 'elder');
+  if (!elder) return pos;
+  const here = await walkSteps(socket, pos, { x: elder.x, y: elder.y + 0.55 });
+  const acc = once(socket, 'quest:accepted', 2500).catch(() => null);
+  socket.emit('quest:accept', { questId: 's1', npcId: 'elder' });
+  await acc;
+  return here;
+}
+
+/** 마을 → 바람의 평원 → 제국 아카데미. 도착 좌표를 돌려줍니다. */
+async function enterAcademy(socket, welcome) {
+  let pos = { x: welcome.you.x, y: welcome.you.y };
+  if (welcome.mapId !== 'village') throw new Error('아카데미로 가려면 마을에서 시작해야 합니다');
+  pos = await startPrologue(socket, pos);
+  let ch = await goThrough(socket, 'village', 'plains', pos);
+  ch = await goThrough(socket, 'plains', 'academy', { x: ch.you.x, y: ch.you.y });
+  return { mapId: ch.mapId, pos: { x: ch.you.x, y: ch.you.y }, changed: ch };
 }
 
 function waitServerReady(child) {
@@ -259,16 +314,19 @@ async function newCharacter(acc, name, gender) {
     assert.strictEqual(plain.npcSpawn, true, 'NPC는 기본으로 맵에 섭니다');
     assert.strictEqual(plain.relicSpawn, true, '조사 유물도 기본으로 섭니다');
     /* 2026-12-01 — 제국의 대륙 11개 지역 중 사람이 사는 7곳에 NPC 12명이 더 섰습니다. */
-    assert.strictEqual(plain.total, 35, 'NPC 35명 (새 도트 21 + 2막 조우 2 + 제국의 대륙 12)');
-    assert.strictEqual(plain.npcs.filter((n) => n > 0).length, 20, 'NPC가 서는 지역 20곳(교관실 4곳 포함)');
+    /* 2026-12-01 — 상점 NPC 3명(마을 잡화상·아카데미 약초상·성채 상인)이 늘고,
+     * 빙하 지역의 마왕(피드백 12번)이 줄었습니다. 35 + 3 - 1 = 37 */
+    assert.strictEqual(plain.total, 37, 'NPC 37명 (상점 3명 +, 빙하 마왕 -)');
+    assert.strictEqual(plain.npcs.filter((n) => n > 0).length, 19, 'NPC가 서는 지역 19곳(교관실 4곳 포함)');
     assert.deepStrictEqual(plain.ids.moon_forest, ['moon_keeper']);
     assert.deepStrictEqual(plain.ids.lumina_island, ['lumina_mage', 'lumina_warden']);
     assert.deepStrictEqual(plain.ids.yailin_port, ['port_master', 'ferryman', 'port_merchant']);
     assert.deepStrictEqual(plain.ids.magic_plains, ['plain_farmer']);
     assert.deepStrictEqual(plain.ids.sun_desert, ['desert_merchant']);
-    assert.deepStrictEqual(plain.ids.dwarf_citadel, ['dwarf_smith', 'dwarf_captain', 'dwarf_miner']);
+    assert.deepStrictEqual(plain.ids.dwarf_citadel, ['dwarf_smith', 'dwarf_captain', 'dwarf_miner', 'dwarf_trader']);
     assert.deepStrictEqual(plain.ids.demon_citadel, ['demon_envoy']);
-    assert.deepStrictEqual(plain.ids.village, ['elder', 'guard', 'villager_woman', 'youngman', 'boy', 'girl']);
+    assert.deepStrictEqual(plain.ids.village, ['elder', 'guard', 'shopkeeper', 'villager_woman', 'youngman', 'boy', 'girl']);
+    assert.deepStrictEqual(plain.ids.frozen_ruins, [], '빙하 지역의 마왕 삭제 (피드백 12번)');
     assert.deepStrictEqual(plain.ids.academy_hall, ['principal']);
     assert.deepStrictEqual(plain.ids.academy_room_fire, ['garon']);
     assert.deepStrictEqual(plain.ids.academy_room_earth, ['seraphina']);
@@ -295,7 +353,7 @@ async function newCharacter(acc, name, gender) {
       assert.ok(ins.look.indexOf('npc_') === 0, ins.id + ' — 새 도트 그림');
       assert.ok(ins.portrait && ins.portrait.includes('portrait_' + ins.id), ins.id + ' — 4분할 일러스트 초상화');
     }
-    ok('배포 기본값 — NPC 35명(새 도트 21 + 2막 조우 2 + 제국의 대륙 12) · 유물 2개가 서 있음',
+    ok('배포 기본값 — NPC 37명(상점 3명 포함) · 유물 2개가 서 있음',
       '마을 6 · 광장 6 · 본관 홀 1 · 교관실 4 · 실내 4 · 2막 2 · 제국의 대륙 7곳 12 / 교관 ' + plain.instructors.map((i) => i.name).join(' · '));
 
     /* 스위치(setNpcSpawn)로 다시 끌 수 있는지 — 2026-11-27 방식이 그대로 살아 있는지 */
@@ -736,7 +794,7 @@ async function newCharacter(acc, name, gender) {
     assert.strictEqual(started.cloudId, cloudA.id);
     assert.strictEqual(started.monsterName, cloudA.name);
     assert.strictEqual(started.state.hp, BATTLE.playerHp);
-    assert.strictEqual(started.state.monsterHp, BATTLE.monsterHp);
+    assert.strictEqual(started.state.monsterHp, cloudA.hp, '마을 구름 HP = 설정값 (12)');
     assert.strictEqual(started.state.ready, false, '전투 시작 직후에는 커맨드가 떠 있으면 안 됩니다');
     assert.strictEqual(relayed.inBattle, true);
     ok('구름 접촉 → 전투 진입', started.monsterName + ' / inBattle 중계');
@@ -777,8 +835,8 @@ async function newCharacter(acc, name, gender) {
       if (hit) {
         assert.strictEqual(ev.monsterHp, Math.max(0, hit.monsterHp - ev.damage), '몬스터 HP 감소가 데미지와 다릅니다');
       } else {
-        assert.strictEqual(ev.monsterHp, Math.max(0, BATTLE.monsterHp - ev.damage));
-        ok('때리기 데미지·몬스터 HP 감소', '-' + ev.damage + ' → ' + ev.monsterHp + '/' + BATTLE.monsterHp);
+        assert.strictEqual(ev.monsterHp, Math.max(0, cloudA.hp - ev.damage));
+        ok('때리기 데미지·몬스터 HP 감소', '-' + ev.damage + ' → ' + ev.monsterHp + '/' + cloudA.hp);
       }
       hit = ev;
       await sleep(30);
@@ -870,38 +928,49 @@ async function newCharacter(acc, name, gender) {
       assert.ok(seen, '기존 접속자가 목록에 없습니다');
       assert.strictEqual(seen.gender, 'female');
 
-      const relayP = waitFor(c4, 'playerElement', (d) => d.id === w1.id, 3000);
-      const selP = once(c1, 'job:selected', 3000);
-      c1.emit('job:select', { element: 'fire' });
-      const sel = await selP;
-      const relay = await relayP;
-      assert.strictEqual(sel.element, 'fire');
-      assert.strictEqual(sel.aura, '불 오러');
-      assert.strictEqual(sel.name, '불');
-      assert.strictEqual(sel.job, undefined, '전직명(job)은 오러(aura)로 대체되었습니다');
-      assert.strictEqual(sel.skill.name, '화염 검기');
-      assert.strictEqual(sel.firstTime, true);
-      assert.strictEqual(relay.element, 'fire');
-      assert.strictEqual(relay.nickname, '리아');
-      ok('전직 선택(job:select) 저장·응답', sel.aura + ' / ' + sel.skill.name + ' / 타인 중계 OK');
-
       const badElP = once(c1, 'job:error', 3000);
       c1.emit('job:select', { element: 'dark' });
       const badEl = await badElP;
       assert.strictEqual(badEl.reason, 'bad-element');
       ok('알 수 없는 오러 거부', 'reason=bad-element');
 
-      const changeP = once(c1, 'job:selected', 3000);
-      c1.emit('job:select', { element: 'wind' });
-      const change = await changeP;
-      assert.strictEqual(change.element, 'wind');
-      assert.strictEqual(change.firstTime, false);
-      assert.strictEqual(change.changed, true);
-      ok('오러 변경 가능', 'fire → wind');
-
-      const backP = once(c1, 'job:selected', 3000);
+      /* 2026-12-01 피드백 6번 — 마을에서는 전직할 수 없습니다. */
+      const farJobP = once(c1, 'job:error', 3000);
       c1.emit('job:select', { element: 'fire' });
-      await backP;
+      const farJob = await farJobP;
+      assert.strictEqual(farJob.reason, 'not-at-academy');
+      ok('마을에서는 전직 불가 (피드백 6번)', 'reason=not-at-academy');
+
+      /* 아카데미로 가서(촌장 장면 1을 받고 성문을 지나) 전직합니다. */
+      const inAcad = await enterAcademy(c1, w1);
+      assert.strictEqual(inAcad.mapId, 'academy', '아카데미 도착');
+
+      /* (playerElement 중계는 같은 지역 사람에게만 갑니다 — 지금 관전자는 마을에 있습니다) */
+      const selP = once(c1, 'job:selected', 3000);
+      c1.emit('job:select', { element: 'fire' });
+      const sel = await selP;
+      assert.strictEqual(sel.element, 'fire');
+      assert.strictEqual(sel.aura, '불 오러');
+      assert.strictEqual(sel.name, '불');
+      assert.strictEqual(sel.job, undefined, '전직명(job)은 오러(aura)로 대체되었습니다');
+      assert.strictEqual(sel.skill.name, '화염 검기');
+      assert.strictEqual(sel.skill.id, 'fire-basic');
+      assert.strictEqual(sel.firstTime, true);
+      assert.ok(Array.isArray(sel.skills) && sel.skills.includes('fire-basic'), '기본 검기를 장착');
+      ok('전직 선택(job:select) 저장·응답', sel.aura + ' / ' + sel.skill.name + ' / 스킬 ' + sel.skills.join(','));
+
+      /* 2026-12-01 피드백 7번 — 한 번 깃든 오러는 바꿀 수 없습니다. */
+      const reJobP = once(c1, 'job:error', 3000);
+      c1.emit('job:select', { element: 'wind' });
+      const reJob = await reJobP;
+      assert.strictEqual(reJob.reason, 'already-job');
+      assert.strictEqual(reJob.element, 'fire');
+      ok('재전직 거부 (피드백 7번)', 'fire 유지 · reason=already-job');
+
+      /* 마을로 돌아와 원래 자리에 섭니다 (다음 검증이 마을 구름에서 이어집니다). */
+      const backPlains = await goThrough(c1, 'academy', 'plains', inAcad.pos);
+      const backVillage = await goThrough(c1, 'plains', 'village', { x: backPlains.you.x, y: backPlains.you.y });
+      await walkSteps(c1, { x: backVillage.you.x, y: backVillage.you.y }, { x: w1.you.x, y: w1.you.y });
 
       c5.close();
       await sleep(200);
@@ -1010,6 +1079,9 @@ async function newCharacter(acc, name, gender) {
       const stP = once(c1, 'battle:started', 5000);
       c1.emit('battle:start', { cloudId: cloudC.id });
       const st = await stP;
+      /* 마을 몬스터가 12 HP로 약해져(피드백 9번) 쿨다운·화상 틱 흐름을 보려면
+       * 검증용으로 최대 HP를 늘려야 합니다 (BATTLE_TEST=1 전용 창구). */
+      c1.emit('battle:debug', { monsterMaxHp: 60 });
       assert.strictEqual(st.monsterElement, 'water');
       assert.strictEqual(st.you.element, 'fire');
       assert.strictEqual(st.you.gender, 'female', '전투 화면에 성별이 전달되지 않았습니다');
@@ -1087,15 +1159,33 @@ async function newCharacter(acc, name, gender) {
     assert.strictEqual(disk.characters[SAVE_CHAR.id].accountId, SAVE_ACC.id);
     ok('캐릭터 상태 파일 저장', '캐릭터 ' + Object.keys(disk.characters).length + '개 · ' + path.basename(DATA_FILE));
 
+    /* 2026-12-01 — 전직은 아카데미에서만 (피드백 6번). 마을에서 먼저 거절되는지 보고,
+     * 촌장 장면 1을 받아 아카데미로 다녀온 뒤 오러를 정합니다. */
+    const farJob6 = once(c6, 'job:error', 3000);
     c6.emit('job:select', { element: 'water' });
-    const sel6 = await once(c6, 'job:selected', 3000);
+    assert.strictEqual((await farJob6).reason, 'not-at-academy');
+
+    const inAcad6 = await enterAcademy(c6, w6);
+    assert.strictEqual(inAcad6.mapId, 'academy');
+    const selP6 = once(c6, 'job:selected', 4000);
+    c6.emit('job:select', { element: 'water' });
+    const sel6 = await selP6;
     assert.strictEqual(sel6.element, 'water');
     disk = readStore(DATA_FILE);
     assert.strictEqual(disk.characters[SAVE_CHAR.id].element, 'water', '오러가 파일에 저장되지 않았습니다');
-    ok('오러 선택 즉시 저장', 'element=water');
+    assert.deepStrictEqual(disk.characters[SAVE_CHAR.id].skills, ['water-basic', 'common-guard', 'common-focus'].slice(0, disk.characters[SAVE_CHAR.id].skills.length),
+      '전직하면 배운 스킬이 장착 목록에 저장 (Lv.1 — 기본 검기)');
+    ok('오러 선택 즉시 저장', 'element=water · 스킬 ' + disk.characters[SAVE_CHAR.id].skills.join(','));
+
+    /* 마을로 돌아와 이어서 이동·저장을 확인합니다. */
+    const backPl6 = await goThrough(c6, 'academy', 'plains', inAcad6.pos);
+    const backVi6 = await goThrough(c6, 'plains', 'village', { x: backPl6.you.x, y: backPl6.you.y });
+    w6.you.x = backVi6.you.x;
+    w6.you.y = backVi6.you.y;
 
     const fromPos = { x: w6.you.x, y: w6.you.y };
-    const dest = { x: w6.you.x + 3, y: w6.you.y + 2 };
+    /* 2026-12-01 — 마을 북문 쪽으로 돌아오므로, 성벽에 걸리지 않는 광장 안전 지점으로 걷습니다. */
+    const dest = { x: REGIONS.village.safe.x, y: REGIONS.village.safe.y };
     walkTo(c6, fromPos, dest);
     await sleep(900);
     disk = readStore(DATA_FILE);
@@ -1609,10 +1699,11 @@ async function newCharacter(acc, name, gender) {
         assert.strictEqual(questEngine.lockedReason(QUESTS['q-plains-cull'], afterS2), 'Lv.3이(가) 되면 받을 수 있습니다.');
         assert.strictEqual(questEngine.lockedReason(QUESTS['q-plains-cull'], atLv1),
           '먼저 「성문 밖으로」을(를) 마쳐야 합니다.', '이야기를 먼저 하라고 안내');
-        const lockRow = questEngine.dialogFor(fresh, elder, { level: 1, story: { done: {} } }).quests[0];
-        assert.strictEqual(lockRow.state, 'locked');
-        assert.strictEqual(lockRow.canAccept, false);
-        assert.ok(lockRow.lockedReason.length > 0, '대화창에 잠긴 까닭을 적습니다');
+        /* 2026-12-01 — 피드백 14번: 선행을 못 채운 퀘스트는 대화창에 아예 올리지 않습니다. */
+        const dialogRows = questEngine.dialogFor(fresh, elder, { level: 1, story: { done: {} } }).quests;
+        assert.strictEqual(dialogRows.some((r) => r.id === 'q-plains-cull'), false,
+          '선행 미충족 사이 퀘스트는 숨김');
+        assert.deepStrictEqual(dialogRows.map((r) => r.id), ['s1'], '받을 수 있는 장면 1만 보임');
 
         /* 수락 → 진행 → 완료 가능 → 완료 (5단계) */
         assert.strictEqual(questEngine.accept(fresh, 'q-plains-cull', 10, readyS2).ok, true);
@@ -1689,8 +1780,8 @@ async function newCharacter(acc, name, gender) {
         assert.strictEqual(STORY_CHAPTERS.find((c) => c.id === 'ch2').level, null, '2장 해금 레벨은 임의로 정하지 않음');
 
         /* NPC — 마을·광장·본관·숲·실내 배치와 교관 4인 */
-        assert.deepStrictEqual(npcs7('village').map((n) => n.id), ['elder', 'guard', 'villager_woman', 'youngman', 'boy', 'girl']);
-        assert.deepStrictEqual(npcs7('academy').map((n) => n.id), ['admission', 'priest', 'beast_wolf', 'beast_lion', 'beast_rabbit', 'blacksmith']);
+        assert.deepStrictEqual(npcs7('village').map((n) => n.id), ['elder', 'guard', 'shopkeeper', 'villager_woman', 'youngman', 'boy', 'girl']);
+        assert.deepStrictEqual(npcs7('academy').map((n) => n.id), ['admission', 'priest', 'beast_wolf', 'beast_lion', 'beast_rabbit', 'academy_merchant', 'blacksmith']);
         assert.deepStrictEqual(npcs7('academy_hall').map((n) => n.id), ['principal']);
         assert.deepStrictEqual(npcs7('academy_room_fire').map((n) => n.id), ['garon']);
         assert.deepStrictEqual(npcs7('academy_room_earth').map((n) => n.id), ['seraphina']);
@@ -1911,11 +2002,11 @@ async function newCharacter(acc, name, gender) {
         assert.ok(row && row.story === true, '대화창에 장면 1 줄');
         assert.strictEqual(row.state, 'available');
         assert.strictEqual(row.canAccept, true);
+        /* 2026-12-01 — 피드백 14번: 잠긴 사이 퀘스트는 줄 자체가 보이지 않습니다. */
         const side = d.quests.find((q) => q.id === 'q-plains-cull');
-        assert.ok(side, '사이 퀘스트 줄도 함께');
-        assert.strictEqual(side.state, 'locked', 'Lv.1 — 사이 퀘스트는 잠김');
-        assert.ok(side.lockedReason.length > 0, '왜 못 받는지 대화창에 적힘');
-        ok('NPC 대화 — 촌장(장면 1 + 사이 퀘스트 잠김)', '퀘스트 ' + d.quests.length + '줄 · "' + d.pages[0] + '"');
+        assert.strictEqual(side, undefined, '선행 미충족 사이 퀘스트는 숨김 (피드백 14번)');
+        assert.deepStrictEqual(d.quests.map((q) => q.id), ['s1'], '지금 받을 수 있는 장면 1만');
+        ok('NPC 대화 — 촌장(장면 1만 · 잠긴 퀘스트 숨김)', '퀘스트 ' + d.quests.length + '줄 · "' + d.pages[0] + '"');
 
         const farP = once(cs, 'npc:error', 3000);
         cs.emit('npc:talk', { npcId: 'guard' });
@@ -2489,19 +2580,20 @@ async function newCharacter(acc, name, gender) {
             sets.map((l, i) => NEW9[i] + ' ' + l.map((c) => c.name + '(' + c.hp + ')').join('·')).join(' / '));
         }
 
-        /* ── NPC · 유물: 한마디만 남기는 두 사람 + 담백한 갑옷 ── */
+        /* ── NPC · 유물: 한마디만 남기는 부하 + 담백한 갑옷 ──
+         * 2026-12-01 — 피드백 12번: 빙하 지역의 마왕은 지웠습니다(마왕의 성채 사자만 유지). */
         {
           const envoy = npcs9('canyon')[0];
-          const warlord = npcs9('frozen_ruins')[0];
           assert.strictEqual(envoy.name, '마왕의 부하');
-          assert.strictEqual(warlord.name, '마왕');
           assert.deepStrictEqual(envoy.idleLines, ['너희 왕이 먼저 물었다.']);
-          assert.deepStrictEqual(warlord.idleLines, ['인간과 용이 맺은 맹약을 먼저 깬 것은 내가 아니다.']);
-          for (const npc of [envoy, warlord]) {
-            assert.ok(!npc.quests, npc.name + ' 은 퀘스트를 주지 않음');
-            assert.ok(!npc.story, npc.name + ' 은 장면을 맡지 않음');
-            assert.strictEqual(npc.kind, 'lore', npc.name + ' kind=lore');
+          assert.ok(!envoy.quests, envoy.name + ' 은 퀘스트를 주지 않음');
+          assert.ok(!envoy.story, envoy.name + ' 은 장면을 맡지 않음');
+          assert.strictEqual(envoy.kind, 'lore', envoy.name + ' kind=lore');
+          for (const k of ['frost_peak', 'frozen_ruins', 'glacier_island']) {
+            assert.deepStrictEqual(npcs9(k), [], k + ' — 마왕·부하 없음 (피드백 12번)');
           }
+          const demon = npcs9('demon_citadel');
+          assert.deepStrictEqual(demon.map((n) => n.id), ['demon_envoy'], '마왕의 성채 사자는 유지');
           const armor = relic9('swamp', 'old-armor');
           assert.ok(armor, '늪지의 오래된 갑옷');
           assert.strictEqual(armor.name, '오래된 갑옷');
@@ -2509,10 +2601,10 @@ async function newCharacter(acc, name, gender) {
           assert.strictEqual(armor.pages.length, 2);
           assert.ok(armor.pages[0].includes('제국식 옛 갑옷'), '첫 줄은 담백한 묘사');
           assert.ok(!armor.monologue, '혼잣말·떡밥 없음');
-          const allPages = [].concat(envoy.idleLines, warlord.idleLines, armor.pages).join(' ');
+          const allPages = [].concat(envoy.idleLines, armor.pages).join(' ');
           assert.ok(!/전설|예언|금기|수수께끼/.test(allPages), '과한 떡밥이 없어야 합니다');
           ok('Step 9 NPC·유물 — 한마디 조우 · 담백한 갑옷',
-            '"' + envoy.idleLines[0] + '" / "' + warlord.idleLines[0] + '"');
+            '"' + envoy.idleLines[0] + '" / 빙하 마왕 삭제 · 성채 사자 유지');
         }
 
         /* ── 실제 플레이: 마을에서 유적까지 성문으로 이동 ── */
@@ -2522,6 +2614,8 @@ async function newCharacter(acc, name, gender) {
         const s9 = P9.socket;
         let w9 = P9.welcome;
         let at9 = { x: w9.you.x, y: w9.you.y };
+        /* 2026-12-01 — 피드백 15번: 촌장의 장면 1을 받아야 아카데미 성문을 지납니다. */
+        at9 = await startPrologue(s9, at9);
 
         /** 내가 지금 서 있는 자리(at9)에서 목표까지 나눠 걷고, 자리도 갱신합니다. */
         function move9(to) {
@@ -2573,7 +2667,10 @@ async function newCharacter(acc, name, gender) {
           assert.strictEqual(ins.look, 'armor', '조사 창이 갑옷 그림을 씀');
           assert.strictEqual(ins.pages.length, 2);
           assert.strictEqual(ins.monologue, null, '혼잣말 없음');
-          assert.ok(!ins.story || !ins.story.active || !ins.story.active.length, '장면 목표를 건드리지 않음');
+          /* 촌장 장면(s1)은 이미 받아 둔 상태(피드백 15번)라, 갑옷이 숲 실습 장면을
+           * 채우지 않는지만 봅니다. */
+          assert.ok(!(ins.story && ins.story.active || []).some((r) => r.id === 's9'),
+            '갑옷 조사가 숲 실습 장면을 채우지 않음');
           ok('유물 조사: 오래된 갑옷', '설명 ' + ins.pages.length + '줄 · 혼잣말 없음');
         }
 
@@ -2606,8 +2703,10 @@ async function newCharacter(acc, name, gender) {
           assert.strictEqual(started.look, cloud.look, '전투 그림');
           assert.strictEqual(started.tint, cloud.tint, '전투 틴트');
           assert.ok(started.monsterMaxHp >= cloud.hp, '몬스터 HP');
-          const endP = once(s9, 'battle:ended', 6000);
-          await waitFor(s9, 'battle:state', (x) => x && x.playerGauge >= 0.999, 6000);
+          /* (검증용) 게이지를 바로 채워 기다리는 사이 쓰러지는 일이 없게 합니다. */
+          s9.emit('battle:debug', { gauge: 1 });
+          await waitFor(s9, 'battle:state', (x) => x && x.playerGauge >= 0.999, 4000);
+          const endP = once(s9, 'battle:ended', 8000);
           s9.emit('battle:action', { action: 'flee' });
           const ended = await endP;
           assert.strictEqual(ended.result, 'flee');
@@ -2624,17 +2723,14 @@ async function newCharacter(acc, name, gender) {
           ok('포탈: 용굴 협곡 → 서리 봉우리', '설원 도착 · 구름 5마리');
           const fr = await gate9('frost_peak', 'frozen_ruins');
           assert.strictEqual(fr.region.name, '얼어붙은 고대 유적');
-          const warlord = npcs9('frozen_ruins')[0];
-          move9({ x: warlord.x, y: warlord.y + 1.1 });
-          await sleep(180);
-          const dP = once(s9, 'npc:dialog', 6000);
+          /* 2026-12-01 — 피드백 12번: 이곳에 있던 마왕은 지웠습니다. 아무도 없어야 합니다. */
+          assert.deepStrictEqual(fr.you ? npcs9('frozen_ruins') : [], [], '유적에 사람 없음');
+          const noneP = once(s9, 'npc:error', 3000);
           s9.emit('npc:talk', { npcId: 'warlord' });
-          const d = await dP;
-          assert.strictEqual(d.name, '마왕');
-          assert.deepStrictEqual(d.pages, ['인간과 용이 맺은 맹약을 먼저 깬 것은 내가 아니다.']);
-          assert.deepStrictEqual(d.quests, [], '싸우지도, 퀘스트를 주지도 않음');
-          ok('포탈: 서리 봉우리 → 얼어붙은 고대 유적 · 마왕 조우',
-            'mapId=' + w9.mapId + ' · "' + d.pages[0] + '"');
+          const none = await noneP;
+          assert.strictEqual(none.reason, 'unknown-npc', '마왕은 더 이상 없다');
+          ok('포탈: 서리 봉우리 → 얼어붙은 고대 유적 · 마왕 삭제',
+            'mapId=' + w9.mapId + ' · npc:talk warlord → unknown-npc');
         }
 
         {
@@ -2805,15 +2901,16 @@ async function newCharacter(acc, name, gender) {
         assert.ok(css8b.includes('steps('), '픽셀식 계단 애니메이션');
         ok('Step 8b 릴스 UI — 설정 토글 스위치', 'tgl-bgm · tgl-sfx · tgl-fx · aria-checked');
 
-        // 4) 전투 버튼 테두리 프로그레스 링
-        assert.ok(css8b.includes('.bcmd-ring') && css8b.includes('stroke-dashoffset'), '원형 프로그레스 링 스타일');
-        assert.ok(css8b.includes('.bcmd[data-charge="full"]'), '다 찼을 때 강조');
-        assert.ok(main8b.includes('function makeCmdRing') && main8b.includes('function setRing')
-          && main8b.includes('function syncCmdRings'), '링 생성·채우기·동기화');
-        assert.ok(main8b.includes('r.ringFill.style.strokeDashoffset'), 'dashoffset으로 채움');
-        assert.ok(main8b.includes('SKILL.cooldownTurns') && main8b.includes('activeSkill.cd'), '검기 쿨다운으로 링 계산');
-        assert.ok(/setRing\(1, magic\)/.test(main8b), '검기 버튼이 링으로 회복 상태 표시');
-        ok('Step 8b 릴스 UI — 전투 버튼 프로그레스 링', 'makeCmdRing · syncCmdRings · 쿨다운 채움');
+        // 4) 2026-12-01 — 캐릭터를 감싸는 노란 원형 게이지 (영무 님 스케치로 교체)
+        assert.ok(css8b.includes('#ring-gauge') && css8b.includes('#ring-fill'), '캐릭터 원형 게이지 스타일');
+        assert.ok(css8b.includes('conic-gradient') && /mask:\s*radial-gradient/.test(css8b), '고리 모양 채움');
+        assert.ok(css8b.includes('#battle-ring.full #ring-gauge'), '가득 차면 링이 빛남');
+        assert.ok(main8b.includes('function setRingGauge') && main8b.includes('function syncCmdRings'),
+          '게이지 채우기·단추 동기화');
+        assert.ok(main8b.includes("el.ringGuide.style.setProperty('--p'"), '게이지 % 를 링에 반영');
+        assert.ok(main8b.includes('activeSkill.cd') && main8b.includes('renderCooldownChip'), '스킬 쿨다운을 캐릭터 옆에 표시');
+        assert.ok(main8b.includes("kind: 'skill'") && main8b.includes("kind: 'item'"), '스킬·아이템 단추');
+        ok('Step 8b 릴스 UI — 캐릭터 원형 게이지 · 단추 넷', 'ring-gauge · setRingGauge · 쿨다운 칩');
 
         // 5) 소리·이펙트 연동
         assert.ok(main8b.includes('const AU = window.SAudio'), 'main.js가 audio.js를 씁니다');
@@ -3804,6 +3901,8 @@ async function newCharacter(acc, name, gender) {
           'village (' + pos18.x + ', ' + pos18.y + ')');
 
         // 마을 → 평원 → 아카데미 (실내가 아니라 실제 성문 길로)
+        /* 2026-12-01 — 피드백 15번: 촌장의 장면 1을 받아야 아카데미 성문을 지납니다. */
+        pos18 = await startPrologue(s18, pos18);
         await sleep(BATTLE.mapEnterCooldownMs + 200);
         const gateV = cfg18.REGIONS.village.portals.find((p) => p.to === 'plains');
         walkTo(s18, pos18, { x: gateV.x, y: gateV.y });
@@ -4020,9 +4119,11 @@ async function newCharacter(acc, name, gender) {
         let s20 = R20.socket;
         assert.strictEqual(R20.welcome.mapId, 'village');
         // 마을 → 평원 → 아카데미 (실제 성문)
+        /* 2026-12-01 — 피드백 15번: 촌장의 장면 1을 받아야 합니다. */
+        const at20 = await startPrologue(s20, { x: R20.welcome.you.x, y: R20.welcome.you.y });
         const gateV = cfg20.REGIONS.village.portals.find((p) => p.to === 'plains');
         await sleep(BATTLE.mapEnterCooldownMs + 200);
-        walkTo(s20, { x: R20.welcome.you.x, y: R20.welcome.you.y }, { x: gateV.x, y: gateV.y });
+        walkTo(s20, at20, { x: gateV.x, y: gateV.y });
         await sleep(150);
         let pp = once(s20, 'map:changed', 6000);
         s20.emit('map:enter', { to: 'plains' });
@@ -4511,6 +4612,8 @@ async function newCharacter(acc, name, gender) {
           return ch;
         };
         // 마을 → 평원 → 아카데미 → 홀 (실제 성문)
+        /* 2026-12-01 — 피드백 15번: 촌장의 장면 1을 받아야 아카데미 성문을 지납니다. */
+        pos22 = await startPrologue(s22, pos22);
         await go22('village', 'plains');
         await go22('plains', 'academy');
         const inHall = await go22('academy', 'academy_hall');
@@ -4717,7 +4820,9 @@ async function newCharacter(acc, name, gender) {
           for (const k of CONTINENT11) {
             const w = worldC.buildWorld(RC[k]);
             const mine = cloudsC.cloudsForMap(k);
-            assert.ok(mine.length >= 2, k + ' 몬스터 ' + mine.length + '마리');
+            /* 2026-12-01 — 피드백 4번: 드워프의 성채는 몬스터가 없는 안전 거점입니다. */
+            if (k === 'dwarf_citadel') assert.strictEqual(mine.length, 0, '드워프 성채 — 몬스터 없음');
+            else assert.ok(mine.length >= 2, k + ' 몬스터 ' + mine.length + '마리');
             let bad = 0;
             for (const c of mine) {
               if (!worldC.isWalkable(w, c.x, c.y)) bad++;
@@ -4742,7 +4847,7 @@ async function newCharacter(acc, name, gender) {
             return list.reduce((n, c) => n + c.hp, 0) / list.length;
           };
           const tierOrder = ['moon_forest', 'magic_plains', 'sun_desert', 'forgotten_kingdom',
-            'dwarf_citadel', 'glacier_island', 'lava_mountains', 'volcano_island', 'demon_citadel'];
+            'glacier_island', 'lava_mountains', 'volcano_island', 'demon_citadel'];
           for (let i = 1; i < tierOrder.length; i++) {
             assert.ok(avgHp(tierOrder[i]) > avgHp(tierOrder[i - 1]),
               tierOrder[i] + ' 몬스터가 ' + tierOrder[i - 1] + '보다 셈 (' + Math.round(avgHp(tierOrder[i - 1])) + ' → ' + Math.round(avgHp(tierOrder[i])) + ')');
@@ -4841,6 +4946,8 @@ async function newCharacter(acc, name, gender) {
             posC = { x: ch.you.x, y: ch.you.y };
             return ch;
           };
+          /* 2026-12-01 — 피드백 15번: 촌장의 장면 1을 받아야 아카데미 성문을 지납니다. */
+          posC = await startPrologue(sC, posC);
           await goC('village', 'plains');
           await goC('plains', 'academy');
           const inMoon = await goC('academy', 'moon_forest');
@@ -4881,6 +4988,230 @@ async function newCharacter(acc, name, gender) {
         }
       }
 
+
+    /* ============================================================
+     * 23. 2026-12-01 — 플레이 피드백 1차
+     *   · 원형 전투 게이지 · 스킬 15칸 · 아이템/상점 (1·5번)
+     *   · 전직은 아카데미에서만, 재전직 불가 (6·7번)
+     *   · 마을·평원 몬스터 너프 · 허수아비 반격 없음 (9·10번)
+     *   · 몬스터 레벨 표시 (13번) · 잠긴 퀘스트 숨김 (14번)
+     *   · 촌장 퀘스트 전 아카데미 입장 불가 (15번)
+     * ============================================================ */
+    {
+      /* ── 단위: 스킬 목록 · 15칸 장착 · 몬스터 레벨 · 너프 ── */
+      {
+        const S = cfg.SKILLS;
+        assert.strictEqual(Object.keys(S).length, 19, '스킬 19종 (오러 4 × 4단계 + 공통 3)');
+        assert.strictEqual(cfg.SKILL_SLOTS, 15, '장착 15칸 (영무 님 스케치)');
+        assert.strictEqual(S['fire-basic'].name, '화염 검기');
+        assert.strictEqual(S['fire-basic'].unlockLevel, 1);
+        assert.strictEqual(S['fire-heavy'].unlockLevel, 4);
+        assert.strictEqual(S['fire-twin'].hits, 2, '쌍격은 두 번');
+        assert.strictEqual(S['common-heal'].effect, 'heal');
+        assert.deepStrictEqual(cfg.knownSkills(null, 3).map((x) => x.id),
+          ['common-guard', 'common-focus'], '오러 없으면 공통 검술만 (Lv.3)');
+
+        /* 15칸 제한 — 16개를 넘기면 15개까지만 */
+        const many = Object.keys(S).concat(['nope']);
+        const kept = cfg.equippedSkills('fire', 999, many);
+        assert.strictEqual(kept.length, 7, '오러 하나로 배우는 건 검기 4 + 공통 3 = 7');
+        assert.ok(kept.length <= cfg.SKILL_SLOTS, '장착 상한 15칸을 넘지 않음');
+        assert.ok(kept.every((id) => S[id]), '없는 스킬은 걸러냄');
+        assert.strictEqual(cfg.equippedSkills('fire', 1, ['fire-heavy']).length, 0, '레벨 미달 스킬은 빠짐');
+        assert.strictEqual(cfg.equippedSkills('water', 999, ['fire-basic']).length, 0, '다른 오러 스킬은 못 씀');
+
+        /* 몬스터 레벨 — 지역마다 권장 폭 안 */
+        const lvOf = (m) => cloudsForMap(m).map((c) => ({ id: c.id, lv: monsterLevelOf(c) }));
+        for (const c of lvOf('village')) assert.ok(c.lv >= 1 && c.lv <= 2, '마을 ' + c.id + ' Lv.' + c.lv);
+        const wolf = lvOf('demon_citadel');
+        for (const c of wolf) assert.ok(c.lv >= 36 && c.lv <= 44, '마왕의 성채 ' + c.id + ' Lv.' + c.lv);
+        assert.ok(monsterLevelOf(cloudsForMap('moon_forest')[0]) >= 13, '달의 숲 Lv.13 이상');
+
+        /* 너프 (9번) — 마을은 Lv.1 때리기(8~12)로 한두 대, 평원도 두 대 */
+        for (const c of cloudsForMap('village')) assert.ok(c.hp <= 14, c.name + ' HP ' + c.hp + ' (한두 대 컷)');
+        for (const c of cloudsForMap('plains')) assert.ok(c.hp <= 18, c.name + ' HP ' + c.hp + ' (두 대 컷)');
+        for (const c of cloudsForMap('dwarf_citadel')) assert.fail('드워프 성채에 몬스터가 있으면 안 됩니다');
+        /* 허수아비는 반격하지 않음 (10번) */
+        for (const c of cloudsForMap('academy')) {
+          assert.strictEqual(c.noRetaliate, true, c.id + ' — 허수아비 반격 없음');
+        }
+        ok('피드백 9·10·13번 — 마을·평원 너프 · 드워프 성채 몬스터 0 · 허수아비 반격 없음',
+          '마을 HP 12~14 · 평원 16~18 · 몬스터 Lv 표시 · 성채 구름 0');
+      }
+
+      /* ── 단위: 전투 엔진 — 스킬 선택·회복·아이템·게이지 ── */
+      {
+        const mk = (equipped, extra) => battleEngine.createBattle(Object.assign({
+          cloudId: 'x', monsterName: '시험용', monsterElement: null, element: 'fire',
+          level: 12, hp: 200, maxHp: 200, monsterHp: 500, monsterDamage: [5, 8], exp: 10,
+          equipped, now: 0, rng: () => 0
+        }, extra || {}));
+
+        const b = mk(['fire-basic', 'fire-twin', 'common-heal']);
+        b.playerGauge = 1;
+        const twin = battleEngine.act(b, 'skill', 10, { skillId: 'fire-twin' });
+        const hits = twin.events.filter((e) => e.type === 'skillHit');
+        assert.strictEqual(hits.length, 2, '쌍격 — 한 번에 두 대');
+        assert.strictEqual(hits[1].hit, 2);
+        assert.strictEqual(b.cds['fire-twin'], 3, '쌍격 쿨다운 3턴');
+        b.playerGauge = 1;
+        assert.strictEqual(battleEngine.act(b, 'skill', 20, { skillId: 'fire-twin' }).error, 'skill-cooldown');
+        b.playerGauge = 1;
+        assert.strictEqual(battleEngine.act(b, 'skill', 30, { skillId: 'fire-heavy' }).error, 'not-equipped',
+          '장착하지 않은 스킬은 쓸 수 없음');
+
+        const h = mk(['common-heal']);
+        h.hp = 50;
+        h.playerGauge = 1;
+        const healed = battleEngine.act(h, 'skill', 10, { skillId: 'common-heal' });
+        assert.ok(healed.events.some((e) => e.type === 'heal' && e.amount > 0), '응급 치료 — HP 회복');
+        assert.ok(h.hp > 50, 'HP가 올랐다');
+
+        const it = mk(['fire-basic']);
+        it.hp = 30;
+        it.playerGauge = 1;
+        const used = battleEngine.useItem(it, cfg.ITEMS['potion-s'], 10);
+        assert.strictEqual(used.events[0].type, 'itemUsed');
+        assert.strictEqual(it.hp, 60, '작은 물약 30 회복');
+        assert.ok(it.playerGauge < 0.01, '아이템을 쓰면 게이지가 빕니다');
+
+        const dummy = mk(['fire-basic'], { noRetaliate: true, monsterElement: 'earth', monsterHp: 30 });
+        const evs = [];
+        for (let t = 100; t <= 12000; t += 100) evs.push.apply(evs, battleEngine.tick(dummy, t));
+        assert.strictEqual(evs.filter((e) => e.type === 'monsterHit').length, 0, '허수아비는 때리지 않음');
+        assert.strictEqual(dummy.hp, dummy.maxHp, '맞지도 않음');
+        ok('전투 엔진 — 스킬 선택(15칸)·쌍격 2타·회복·아이템·허수아비 무반격',
+          'fire-twin 2타 · common-heal · potion-s +30 · noRetaliate');
+      }
+
+      /* ── 서버: 상점 · 아이템 · 전직 잠금 · 입학 문 · 스킬 장착 ── */
+      {
+        const accF = await newAccount('f');
+        const chF = await newCharacter(accF, '상점이', 'female');
+        const FF = await connectPlayer(accF, chF.id);
+        const sf = FF.socket;
+        let wf = FF.welcome;
+        assert.strictEqual(wf.you.gold, cfg.START_GOLD, '새 캐릭터 골드 ' + cfg.START_GOLD);
+        assert.strictEqual(wf.you.inventory['potion-s'], cfg.START_INVENTORY['potion-s'], '시작 물약');
+
+        const keeper = (cfg.NPCS.village || []).find((n) => n.id === 'shopkeeper');
+        assert.ok(keeper && keeper.kind === 'shop', '마을 잡화상 (피드백 5번)');
+        let posF = { x: wf.you.x, y: wf.you.y };
+        posF = await walkSteps(sf, posF, { x: keeper.x, y: keeper.y + 0.6 });
+
+        const shopP = once(sf, 'shop:opened', 5000);
+        sf.emit('shop:open', { npcId: 'shopkeeper' });
+        const shop = await shopP;
+        assert.deepStrictEqual(shop.items.map((x) => x.id), keeper.shop, '진열 = 상점 목록');
+        assert.strictEqual(shop.gold, cfg.START_GOLD);
+
+        const buyP = once(sf, 'shop:bought', 5000);
+        sf.emit('shop:buy', { npcId: 'shopkeeper', itemId: 'potion-s', count: 1 });
+        const bought = await buyP;
+        assert.strictEqual(bought.gold, cfg.START_GOLD - cfg.ITEMS['potion-s'].price, '골드 차감');
+        assert.strictEqual(bought.inventory['potion-s'], cfg.START_INVENTORY['potion-s'] + 1, '물약 +1');
+        const poorP = once(sf, 'shop:error', 4000);
+        sf.emit('shop:buy', { npcId: 'shopkeeper', itemId: 'potion-m', count: 10 });
+        assert.strictEqual((await poorP).reason, 'no-gold', '골드가 모자라면 거절');
+        ok('상점 (피드백 5번) — 마을 잡화상 · 물약 구매 · 골드 차감', '골드 ' + bought.gold + ' G');
+
+        /* 필드 아이템 사용 — HP가 가득이면 거절, 아프면 회복 */
+        const fullP = once(sf, 'item:error', 4000);
+        sf.emit('item:use', { itemId: 'potion-s' });
+        assert.strictEqual((await fullP).reason, 'full-hp');
+        sf.emit('battle:start', { cloudId: 'none' });   // (무시됨 — 거리 밖)
+        /* HP를 줄이려면 전투에서 맞아야 합니다. 여기서는 저장소를 거치지 않고
+         * 아카데미 허수아비와 싸우며 확인합니다. */
+
+        /* 전직은 아카데미에서만 (6번) + 잠긴 스킬 장착 거절 */
+        const noLearn = once(sf, 'skill:error', 4000);
+        sf.emit('skill:equip', { skillId: 'fire-heavy' });
+        assert.strictEqual((await noLearn).reason, 'not-known', 'Lv.1에는 강타를 못 배움');
+
+        /* 입학 문 (15번) — 평원에서 아카데미로 못 넘어감 */
+        const pl = await goThrough(sf, 'village', 'plains', posF);
+        posF = { x: pl.you.x, y: pl.you.y };
+        await sleep(BATTLE.mapEnterCooldownMs + 200);
+        const gate = cfg.REGIONS.plains.portals.find((x) => x.to === 'academy');
+        await walkSteps(sf, posF, { x: gate.x, y: gate.y });
+        posF = { x: gate.x, y: gate.y };
+        const gateErrP = once(sf, 'map:error', 4000);
+        sf.emit('map:enter', { to: 'academy' });
+        const gateErr = await gateErrP;
+        assert.strictEqual(gateErr.reason, 'story-gate', '촌장의 부탁 전 — 성문 차단');
+        assert.ok(gateErr.message.includes('촌장'), '어디로 가야 하는지 안내');
+        ok('입학 문 (피드백 15번) — 촌장의 부탁 전 아카데미 입장 차단', gateErr.message.slice(0, 30) + '…');
+
+        /* 촌장 장면을 받고 다시 — 이번엔 통과 */
+        const backV = await goThrough(sf, 'plains', 'village', posF);
+        posF = { x: backV.you.x, y: backV.you.y };
+        posF = await startPrologue(sf, posF);
+        const pl2 = await goThrough(sf, 'village', 'plains', posF);
+        posF = { x: pl2.you.x, y: pl2.you.y };
+        const inA = await goThrough(sf, 'plains', 'academy', posF);
+        assert.strictEqual(inA.mapId, 'academy', '촌장 장면 1을 받으면 들어갑니다');
+        posF = { x: inA.you.x, y: inA.you.y };
+        wf = inA;
+
+        /* 아카데미 광장 상점 + 전직 */
+        const selP = once(sf, 'job:selected', 5000);
+        sf.emit('job:select', { element: 'fire' });
+        const sel = await selP;
+        assert.deepStrictEqual(sel.skills, ['fire-basic'], 'Lv.1 — 기본 검기만 장착');
+        const reP = once(sf, 'job:error', 4000);
+        sf.emit('job:select', { element: 'water' });
+        assert.strictEqual((await reP).reason, 'already-job', '재전직 불가 (7번)');
+
+        const eqP = once(sf, 'skills', 4000);
+        sf.emit('skill:unequip', { skillId: 'fire-basic' });
+        const afterEq = await eqP;
+        assert.deepStrictEqual(afterEq.skills, [], '기본 검기도 해제할 수 있음');
+        const eqP2 = once(sf, 'skills', 4000);
+        sf.emit('skill:equip', { skillId: 'fire-basic' });
+        const backEq = await eqP2;
+        assert.deepStrictEqual(backEq.skills, ['fire-basic'], '다시 장착');
+        disk = readStore(DATA_FILE);
+        assert.deepStrictEqual(disk.characters[chF.id].skills, ['fire-basic'], '장착 목록이 파일에 저장');
+
+        /* 허수아비 전투 — 레벨 표시 · 반격 없음 · 스킬 사용 · 골드 */
+        const dummy = cloudsForMap('academy')[0];
+        const dp = cloudPosAt(dummy, Date.now());
+        await walkSteps(sf, posF, { x: dp.x, y: dp.y });
+        const startP = once(sf, 'battle:started', 6000);
+        sf.emit('battle:start', { cloudId: dummy.id });
+        const started = await startP;
+        assert.strictEqual(started.noRetaliate, true, '허수아비 반격 없음');
+        assert.strictEqual(started.monsterLevel, monsterLevelOf(dummy), '전투에 몬스터 Lv 전달');
+        assert.deepStrictEqual(started.skills.map((x) => x.id), ['fire-basic'], '전투에 장착 스킬 전달');
+
+        const noHit = [];
+        sf.on('battle:event', (ev) => { if (ev && ev.type === 'monsterHit') noHit.push(ev); });
+        await waitFor(sf, 'battle:state', (x) => x.ready === true, 7000);
+        const hitP = waitFor(sf, 'battle:event', (e) => e.type === 'skillHit', 4000);
+        sf.emit('battle:action', { action: 'skill', skillId: 'fire-basic' });
+        const hitSkill = await hitP;
+        assert.strictEqual(hitSkill.skillId, 'fire-basic');
+        assert.strictEqual(hitSkill.skillName, '화염 검기');
+        await sleep(BATTLE.monsterGaugeMs + 900);
+        assert.strictEqual(noHit.length, 0, '허수아비는 때리지 않음 (4초 지켜봄)');
+
+        const endP = once(sf, 'battle:ended', 30000);
+        let ended = null;
+        for (let i = 0; i < 12 && !ended; i++) {
+          await waitFor(sf, 'battle:state', (x) => x.ready === true, 7000).catch(() => null);
+          sf.emit('battle:action', { action: 'attack' });
+          ended = await Promise.race([endP, sleep(700).then(() => null)]);
+        }
+        assert.ok(ended && ended.result === 'victory', '허수아비를 이겼다');
+        assert.ok(ended.goldGain > 0, '골드 보상');
+        assert.strictEqual(ended.gold, (bought.gold || 0) + ended.goldGain, '골드가 쌓임');
+        ok('아카데미 — 전직 잠금(7번)·스킬 장착·허수아비 전투(10·13번)·골드 보상',
+          'Lv.' + started.monsterLevel + ' ' + dummy.name + ' · 골드 +' + ended.goldGain);
+
+        sf.close();
+        await sleep(300);
+      }
+    }
 
     c4.close();
     c3.close();

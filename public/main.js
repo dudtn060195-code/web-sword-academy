@@ -208,8 +208,12 @@
     banner: document.getElementById('battle-banner'),
     msg: document.getElementById('battle-msg'),
     ring: document.getElementById('battle-ring'),
-    ringGuide: document.getElementById('ring-guide'),
+    ringGuide: document.getElementById('ring-gauge'),
+    ringFill: document.getElementById('ring-fill'),
+    ringCd: document.getElementById('ring-cd'),
     cmds: document.getElementById('battle-cmds'),
+    skillPicker: document.getElementById('skill-picker'),
+    itemPicker: document.getElementById('item-picker'),
     meName: document.getElementById('bp-me-name'),
     meEl: document.getElementById('bp-me-el'),
     meHp: document.getElementById('bp-me-hp'),
@@ -241,7 +245,14 @@
     ndPage: document.getElementById('nd-page'),
     ndNext: document.getElementById('nd-next'),
     ndJob: document.getElementById('nd-job'),
+    ndShop: document.getElementById('nd-shop'),
     ndClose: document.getElementById('nd-close'),
+    shopPanel: document.getElementById('shop-panel'),
+    shopTitle: document.getElementById('shop-title'),
+    shopGold: document.getElementById('shop-gold'),
+    shopList: document.getElementById('shop-list'),
+    shopStatus: document.getElementById('shop-status'),
+    shopClose: document.getElementById('shop-close'),
     toastWrap: document.getElementById('toast-wrap'),
 
     /* Step 7 — 스토리 장면 HUD · 혼잣말 · 유물(벽화) 조사 */
@@ -656,7 +667,10 @@
     const meta = document.createElement('span');
     meta.className = 'cs-meta';
     const rec = recordText(ch.stats);
-    meta.textContent = 'Lv.' + (ch.level || 1) + ' · ' + auraText(ch.element) + ' · ' + (rec || '전적 없음');
+    const def = ch.element && ELEMENTS[ch.element] ? ELEMENTS[ch.element] : null;
+    /* 2026-12-01 — 피드백 7번: 캐릭터 카드에 클래스와 오러를 함께 보여 줍니다. */
+    const cls = def ? (def.className || '검사') : '수련생 (미전직)';
+    meta.textContent = 'Lv.' + (ch.level || 1) + ' · ' + cls + (rec ? ' · ' + rec : '');
 
     const del = document.createElement('button');
     del.type = 'button';
@@ -668,11 +682,17 @@
       deleteCharacter(ch.id, del);
     });
 
+    const aura = document.createElement('span');
+    aura.className = 'cs-aura' + (def ? '' : ' none');
+    aura.textContent = def ? def.aura : '미전직';
+    if (def) aura.style.setProperty('--el', def.color);
+
     card.appendChild(badge);
     card.appendChild(del);
     card.appendChild(img);
     card.appendChild(name);
     card.appendChild(meta);
+    card.appendChild(aura);
 
     card.addEventListener('click', () => joinCharacter(ch.id));
     card.addEventListener('keydown', (e) => {
@@ -940,67 +960,29 @@
    * 각도가 자동으로 다시 나뉘어 자리를 잡습니다.
    * ──────────────────────────────────────────────────────────── */
 
+  /* ── 2026-12-01 — 영무 님 스케치의 원형 전투 UI ──
+   * 캐릭터를 감싸는 노란 원형 게이지가 차오르고, 다 차면 둘레에 단추 넷이 뜹니다.
+   *    스킬   위        장착한 스킬(최대 15칸) 중 하나를 골라 씀
+   *    기본공격 왼쪽    8~12 피해 (레벨 보너스)
+   *    아이템  오른쪽 위  소지한 회복 아이템
+   *    도망    오른쪽 아래
+   * 각도는 '위(0°)에서 시계 방향 +'입니다. */
   const COMMANDS = [
-    { kind: 'attack', label: '때리기', note: '8~12 피해', icon: '⚔' },
-    { kind: 'magic', label: '마법', note: '검기 없음', icon: '✦' },
-    { kind: 'flee', label: '도망가기', note: '100%', icon: '↩' }
+    { kind: 'skill', label: '스킬', note: '장착 스킬', icon: '✦', angle: 0 },
+    { kind: 'attack', label: '기본공격', note: '8~12 피해', icon: '⚔', angle: -90 },
+    { kind: 'item', label: '아이템', note: '회복', icon: '🧪', angle: 46 },
+    { kind: 'flee', label: '도망', note: '빠져나가기', icon: '↩', angle: 104 }
   ];
 
   const cmdBtns = [];
   const cmdRefs = [];
-  const activeSkill = { element: null, name: '', cd: 0 };
+  const activeSkill = { element: null, name: '', cd: 0, id: null };
+  /** 전투 중 화면이 받아 둔 장착 스킬 · 소지 아이템 */
+  const battleKit = { skills: [], inventory: {}, gold: 0 };
+  const picker = { open: null };
 
-  /**
-   * Step 8b — 버튼 테두리를 따라 차오르는 원형 프로그레스 링.
-   * SVG 원 하나에 pathLength=100을 주고 dashoffset으로 채움을 조절합니다.
-   * (검기 버튼은 쿨다운 회복, 다른 버튼은 '지금 누를 수 있나'를 보여 줍니다)
-   */
-  function makeCmdRing() {
-    const NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('class', 'bcmd-ring');
-    svg.setAttribute('viewBox', '0 0 100 100');
-    svg.setAttribute('aria-hidden', 'true');
-    const track = document.createElementNS(NS, 'circle');
-    track.setAttribute('class', 'ring-track');
-    track.setAttribute('cx', '50');
-    track.setAttribute('cy', '50');
-    track.setAttribute('r', '44');
-    const fill = document.createElementNS(NS, 'circle');
-    fill.setAttribute('class', 'ring-fill');
-    fill.setAttribute('cx', '50');
-    fill.setAttribute('cy', '50');
-    fill.setAttribute('r', '44');
-    fill.setAttribute('pathLength', '100');
-    svg.appendChild(track);
-    svg.appendChild(fill);
-    return { svg, fill };
-  }
-
-  /** 링 하나를 0~1로 채웁니다. */
-  function setRing(i, pct) {
-    const r = cmdRefs[i];
-    if (!r || !r.ringFill) return;
-    const p = Math.max(0, Math.min(1, Number(pct) || 0));
-    r.ringFill.style.strokeDashoffset = String(100 - Math.round(p * 100));
-    r.btn.dataset.charge = p >= 0.999 ? 'full' : (p > 0.001 ? 'part' : 'empty');
-  }
-
-  /**
-   * 내 턴이면 세 버튼의 링을 다시 칠합니다.
-   * 검기 링 = (쿨다운 최대 − 남은 턴) / 최대 → 다 차면 바로 쓸 수 있음.
-   */
-  function syncCmdRings() {
-    const ready = !!battleUI.ready;
-    const cdMax = Math.max(1, (typeof SKILL !== 'undefined' && SKILL.cooldownTurns) || 2);
-    setRing(0, ready ? 1 : 0);
-    let magic = 0;
-    if (ready) {
-      if (!activeSkill.element) magic = 1;
-      else magic = activeSkill.cd > 0 ? (cdMax - Math.min(cdMax, activeSkill.cd)) / cdMax : 1;
-    }
-    setRing(1, magic);
-    setRing(2, ready ? 1 : 0);
+  function cmdOf(kind) {
+    return cmdRefs.find((r) => r.kind === kind) || null;
   }
 
   function buildCommands() {
@@ -1026,21 +1008,59 @@
       note.className = 'bcmd-note';
       note.textContent = cmd.note;
 
-      const ring = makeCmdRing();
-      b.appendChild(ring.svg);
-
       b.appendChild(ico);
       b.appendChild(label);
       b.appendChild(note);
-      b.addEventListener('click', () => sendAction(cmd.kind));
+      b.addEventListener('click', () => onCommand(cmd.kind));
       frag.appendChild(b);
       cmdBtns.push(b);
-      cmdRefs.push({ btn: b, ico, label, note, ringFill: ring.fill });
+      cmdRefs.push({ kind: cmd.kind, btn: b, ico, label, note, angle: cmd.angle });
     }
     el.cmds.appendChild(frag);
   }
 
   buildCommands();
+
+  /** 단추를 눌렀을 때 — 스킬·아이템은 목록을 펼치고, 나머지는 바로 행동합니다. */
+  function onCommand(kind) {
+    if (!battleUI.ready) return;
+    if (kind === 'skill') {
+      if (picker.open === 'skill') closePickers();
+      else openSkillPicker();
+      return;
+    }
+    if (kind === 'item') {
+      if (picker.open === 'item') closePickers();
+      else openItemPicker();
+      return;
+    }
+    closePickers();
+    sendAction(kind);
+  }
+
+  /** 원형 게이지 — state의 playerGauge(0~1)를 링의 채움으로 그립니다. */
+  function setRingGauge(pct) {
+    if (!el.ringGuide) return;
+    const p = Math.max(0, Math.min(1, Number(pct) || 0));
+    el.ringGuide.style.setProperty('--p', Math.round(p * 100) + '%');
+    const full = p >= 0.999;
+    el.ringGuide.dataset.charge = full ? 'full' : (p > 0.001 ? 'part' : 'empty');
+    if (el.ring) el.ring.classList.toggle('full', full && battleUI.active);
+    syncCmdRings();
+  }
+
+  /** 게이지가 다 찼을 때만 단추를 누를 수 있습니다 (스킬은 쿨다운도 봅니다). */
+  function syncCmdRings() {
+    const ready = !!battleUI.ready;
+    for (const r of cmdRefs) r.btn.disabled = !ready;
+    if (!ready) closePickers();
+    const sk = cmdOf('skill');
+    if (sk) {
+      const onCd = !!activeSkill.element && activeSkill.cd > 0;
+      sk.btn.dataset.cd = onCd ? 'on' : 'off';
+      sk.btn.disabled = !ready;
+    }
+  }
 
   /**
    * 원형 메뉴의 아이콘 — 오러 검기는 한자 대신 glyphs.js의 상형문자 이미지를 씁니다.
@@ -1062,12 +1082,12 @@
     icoNode.appendChild(img);
   }
 
-  /*
-   * 원형 메뉴의 '마법' 자리 — 전직 전에는 안내만, 전직 후에는 그 오러 검기.
-   * 이름·아이콘·색·쿨다운 표시를 서버가 보내 준 값에 맞춥니다.
+  /**
+   * `스킬` 단추의 얼굴 — 오러 색 테두리 · 기본 검기 이름 · 남은 쿨다운.
+   * 서버가 보내 준 값(s.element / s.skill.cd)만 그립니다.
    */
   function setMagicCommand(element, cd) {
-    const r = cmdRefs[1];
+    const r = cmdOf('skill');
     if (!r) return;
     const def = element ? ELEMENTS[element] : null;
     const cdN = Math.max(0, Number(cd) || 0);
@@ -1076,32 +1096,165 @@
     activeSkill.sig = sig;
     activeSkill.element = def ? element : null;
     activeSkill.cd = cdN;
+    activeSkill.id = def ? (typeof basicSkillId === 'function' ? basicSkillId(element) : null) : null;
 
     if (def) {
       const s = def.skill;
       activeSkill.name = s.name;
       r.btn.dataset.element = element;
-      r.btn.dataset.cd = activeSkill.cd > 0 ? 'on' : 'off';
+      r.btn.style.setProperty('--el', def.badge || def.color);
       r.ico.textContent = '';
       setSkillIcon(r.ico, element);
-      r.label.textContent = s.name;
-      r.label.classList.toggle('long', s.name.length >= 5);
-      r.note.textContent = activeSkill.cd > 0 ? '쿨 ' + activeSkill.cd + '턴' : s.note;
-      r.btn.title = s.name + ' · ' + s.damage[0] + '~' + s.damage[1] + ' 피해 · ' + def.effectText;
+      r.label.textContent = '스킬';
+      r.label.classList.remove('long');
+      r.note.textContent = cdN > 0 ? '쿨 ' + cdN + '턴' : ('장착 ' + battleKit.skills.length + '/' + SKILL_SLOTS);
+      r.btn.title = '스킬 · ' + s.name + ' 외 장착 ' + battleKit.skills.length + '개';
     } else {
       activeSkill.name = '';
       delete r.btn.dataset.element;
-      delete r.btn.dataset.cd;
+      r.btn.style.removeProperty('--el');
       r.ico.textContent = '✦';
-      r.label.textContent = '마법';
+      r.label.textContent = '스킬';
       r.label.classList.remove('long');
       r.note.textContent = '검기 없음';
-      r.btn.title = noNpcs()
-        ? '마법 · 검기 없음'
-        : '마법 · 검기 없음 (광장의 전직 교관에게 오러를 배우세요)';
+      r.btn.title = '스킬 · 아직 오러가 없다 (아카데미 교관에게 오러를 배우자)';
     }
+    renderCooldownChip();
     if (battleUI.ready) battleUI.applyMagicDisabled();
     syncCmdRings();
+  }
+
+  /** 방금 쓴 스킬의 남은 쿨다운을 캐릭터(링) 옆에 붙여 보여 줍니다 (피드백 1번). */
+  function renderCooldownChip() {
+    if (!el.ringCd) return;
+    let text = '';
+    if (activeSkill.element && activeSkill.cd > 0) {
+      text = (activeSkill.name || '스킬') + ' 재사용 ' + activeSkill.cd + '턴';
+    }
+    el.ringCd.textContent = text;
+    el.ringCd.classList.toggle('show', !!text && battleUI.active);
+  }
+
+  /* ── 스킬 · 아이템 고르기 (캐릭터 근처 작은 목록) ── */
+
+  function closePickers() {
+    picker.open = null;
+    if (el.skillPicker) el.skillPicker.classList.add('hidden');
+    if (el.itemPicker) el.itemPicker.classList.add('hidden');
+  }
+
+  function placePicker(node) {
+    if (!node || !battleUI.ring.cx) return;
+    const w = Math.min(window.innerWidth * 0.78, 320);
+    const x = Math.max(w / 2 + 8, Math.min(window.innerWidth - w / 2 - 8, battleUI.ring.cx));
+    /* 캐릭터·링을 가리지 않게 링 위쪽에 붙입니다. 위가 좁으면 아래로. */
+    const above = battleUI.ring.cy - battleUI.ring.radius - 12;
+    const below = battleUI.ring.cy + battleUI.ring.radius + 12;
+    if (above > 150) {
+      node.dataset.place = 'up';
+      node.style.top = above + 'px';
+    } else {
+      node.dataset.place = 'down';
+      node.style.top = below + 'px';
+    }
+    node.style.left = x + 'px';
+  }
+
+  function pickerRow(icon, name, note, disabled, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'bpick';
+    b.disabled = !!disabled;
+    if (disabled) b.dataset.cd = 'on';
+    const i = document.createElement('span');
+    i.className = 'bp-ico';
+    i.textContent = icon || '·';
+    const n = document.createElement('span');
+    n.className = 'bp-name';
+    n.textContent = name;
+    const t = document.createElement('span');
+    t.className = 'bp-note';
+    t.textContent = note || '';
+    b.appendChild(i);
+    b.appendChild(n);
+    b.appendChild(t);
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function openSkillPicker() {
+    if (!el.skillPicker || !battleUI.active) return;
+    closePickers();
+    picker.open = 'skill';
+    el.skillPicker.textContent = '';
+    const head = document.createElement('h4');
+    head.textContent = '스킬 — 장착 ' + battleKit.skills.length + '/' + SKILL_SLOTS;
+    el.skillPicker.appendChild(head);
+
+    if (!battleKit.skills.length) {
+      const none = document.createElement('div');
+      none.className = 'sheet-note';
+      none.textContent = activeSkill.element
+        ? '장착한 스킬이 없습니다. 기술 창(S)에서 장착해 주세요.'
+        : '아직 오러가 없습니다. 아카데미 교관에게 오러를 배우면 검기가 생깁니다.';
+      el.skillPicker.appendChild(none);
+    } else {
+      for (const sk of battleKit.skills) {
+        const cd = Math.max(0, Number(sk.cd) || 0);
+        const dmg = Array.isArray(sk.damage) ? sk.damage : [0, 0];
+        const dmgText = dmg[1] > 0 ? '피해 ' + dmg[0] + '~' + dmg[1] : (sk.note || '');
+        el.skillPicker.appendChild(pickerRow(
+          sk.icon || '✦',
+          sk.name,
+          cd > 0 ? '쿨 ' + cd + '턴' : dmgText,
+          cd > 0,
+          () => { closePickers(); sendAction('skill', { skillId: sk.id }); }
+        ));
+      }
+    }
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'bpick-cancel';
+    cancel.textContent = '닫기';
+    cancel.addEventListener('click', closePickers);
+    el.skillPicker.appendChild(cancel);
+    el.skillPicker.classList.remove('hidden');
+    placePicker(el.skillPicker);
+  }
+
+  function openItemPicker() {
+    if (!el.itemPicker || !battleUI.active) return;
+    closePickers();
+    picker.open = 'item';
+    el.itemPicker.textContent = '';
+    const head = document.createElement('h4');
+    head.textContent = '아이템 — 회복 (골드 ' + (battleKit.gold || 0) + ' G)';
+    el.itemPicker.appendChild(head);
+
+    const ids = Object.keys(battleKit.inventory || {}).filter((id) => battleKit.inventory[id] > 0);
+    if (!ids.length) {
+      const none = document.createElement('div');
+      none.className = 'sheet-note';
+      none.textContent = '소지한 회복 아이템이 없습니다. 마을·거점의 상점에서 사 두세요.';
+      el.itemPicker.appendChild(none);
+    } else {
+      for (const id of ids) {
+        const it = (typeof ITEMS !== 'undefined' && ITEMS[id]) ? ITEMS[id] : { name: id, icon: '·', heal: 0, note: '' };
+        el.itemPicker.appendChild(pickerRow(
+          it.icon, it.name + ' ×' + battleKit.inventory[id], it.note || ('HP ' + it.heal + ' 회복'),
+          false,
+          () => { closePickers(); sendAction('item', { itemId: id }); }
+        ));
+      }
+    }
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'bpick-cancel';
+    cancel.textContent = '닫기';
+    cancel.addEventListener('click', closePickers);
+    el.itemPicker.appendChild(cancel);
+    el.itemPicker.classList.remove('hidden');
+    placePicker(el.itemPicker);
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -1887,15 +2040,21 @@
     body.appendChild(note);
   }
 
+  /**
+   * 2026-12-01 — 기술 창 (S): 배운 스킬과 장착 15칸을 관리합니다 (피드백 1번).
+   * 배운 스킬 = 오러 4단계 검기 + 공통 검술 3가지 (레벨로 열립니다).
+   * 장착/해제는 서버가 판정하고(skill:equip / skill:unequip) 결과만 그립니다.
+   */
   function renderSkillSheet() {
     const body = el.sheetSkillBody;
     if (!body) return;
     body.textContent = '';
     const st = levelStats(net.level || 1);
     const key = net.element;
+    const def = key ? ELEMENTS[key] : null;
 
-    if (key && ELEMENTS[key]) {
-      const def = ELEMENTS[key];
+    /* ── 머리: 내 오러 (없으면 안내) ── */
+    if (def) {
       const top = document.createElement('div');
       top.className = 'skill-top';
       const box = document.createElement('div');
@@ -1905,14 +2064,14 @@
       meta.className = 'skill-meta';
       const nm = document.createElement('div');
       nm.className = 'skill-name';
-      nm.textContent = def.skill.name;
+      nm.textContent = def.className || def.aura;
       const sub = document.createElement('div');
       sub.className = 'skill-sub';
       sub.textContent = def.aura + ' · ' + def.effectText;
       const dmg = document.createElement('div');
       dmg.className = 'skill-dmg';
-      dmg.textContent = '피해 ' + (def.skill.damage[0] + st.skillBonus) + '~' + (def.skill.damage[1] + st.skillBonus) +
-        ' · 쿨다운 내 턴 ' + SKILL.cooldownTurns + '번';
+      dmg.textContent = '기본 검기 피해 ' + (def.skill.damage[0] + st.skillBonus) + '~' + (def.skill.damage[1] + st.skillBonus) +
+        ' · 한 번 정한 오러는 바꿀 수 없습니다';
       meta.appendChild(nm);
       meta.appendChild(sub);
       meta.appendChild(dmg);
@@ -1936,86 +2095,185 @@
         tags.appendChild(t);
       }
       if (tags.children.length) body.appendChild(sheetRow('상성', tags));
-
-      const how = document.createElement('div');
-      how.className = 'sheet-note';
-      how.textContent = '전투에서 행동 게이지가 가득 차면 캐릭터 위 원형 메뉴의 검기 버튼으로 씁니다. 쿨다운 동안에는 때리기로 턴을 넘기세요.';
-      body.appendChild(how);
     } else {
       const none = document.createElement('div');
       none.className = 'sheet-note';
-      none.textContent = noNpcs()
-        ? '아직 오러가 없습니다. 아래 상형문자 중 하나를 골라 오러를 깨우세요.'
-        : '아직 오러가 없습니다. 아래 상형문자 중 하나를 고르거나, 광장의 전직 교관에게 말을 걸어 오러를 고르세요.';
+      none.textContent = '아직 오러가 없습니다. 제국 아카데미의 오러 교관에게 말을 걸어 오러를 고르세요. ' +
+        '(한 번 정하면 바꿀 수 없습니다) 공통 검술만 먼저 익혀 둘 수 있습니다.';
       body.appendChild(none);
     }
 
-    const pick = document.createElement('div');
-    pick.className = 'el-list';
-    for (const k of ELEMENT_ORDER) {
-      const d = ELEMENTS[k];
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'el-mini' + (k === key ? ' mine' : '');
-      b.title = d.aura + ' — ' + d.skill.name;
-      b.setAttribute('aria-label', d.aura + ' — ' + d.skill.name);
-      const im = runeImg(k, '');
-      im.style.width = '34px';
-      im.style.height = '34px';
-      const label = document.createElement('span');
-      label.textContent = d.name;
-      b.appendChild(im);
-      b.appendChild(label);
-      b.addEventListener('click', () => {
-        requestElement(k);
-        window.setTimeout(renderSkillSheet, 30);
-      });
-      pick.appendChild(b);
-    }
-    body.appendChild(pick);
+    /* ── 장착 15칸 ── */
+    const equipped = (net.skills || []).filter((id) => SKILLS[id]);
     const cap = document.createElement('div');
-    cap.className = 'sheet-note';
-    cap.textContent = '상형문자를 누르면 그 오러로 바꿉니다. (언제든 변경 가능)';
+    cap.className = 'sheet-row';
+    const capL = document.createElement('span');
+    capL.className = 'sl';
+    capL.textContent = '장착 스킬';
+    const capR = document.createElement('span');
+    capR.className = 'sv';
+    capR.textContent = equipped.length + ' / ' + SKILL_SLOTS;
+    cap.appendChild(capL);
+    cap.appendChild(capR);
     body.appendChild(cap);
+
+    const slots = document.createElement('div');
+    slots.className = 'skill-slots';
+    for (let i = 0; i < SKILL_SLOTS; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'skill-slot' + (equipped[i] ? ' filled' : '');
+      const idn = equipped[i];
+      if (idn) {
+        const sk = SKILLS[idn];
+        cell.textContent = sk.icon || '·';
+        cell.title = sk.name + ' — ' + (sk.note || '');
+      }
+      slots.appendChild(cell);
+    }
+    body.appendChild(slots);
+
+    /* ── 배운 스킬 목록 (장착/해제) ── */
+    const known = knownSkills(key, net.level || 1);
+    const learned = document.createElement('div');
+    learned.className = 'skill-learned';
+    const title = document.createElement('div');
+    title.className = 'sheet-note';
+    title.textContent = '배운 스킬 ' + known.length + '개 — 눌러서 장착 / 해제';
+    learned.appendChild(title);
+
+    for (const sk of known) {
+      const row = document.createElement('div');
+      row.className = 'skill-line' + (equipped.includes(sk.id) ? ' on' : '');
+
+      const ico = document.createElement('span');
+      ico.className = 'sk-ico';
+      ico.textContent = sk.icon || '·';
+
+      const mid = document.createElement('div');
+      mid.className = 'sk-mid';
+      const nm = document.createElement('div');
+      nm.className = 'sk-name';
+      nm.textContent = sk.name + (sk.element ? '' : ' (공통)');
+      const note = document.createElement('div');
+      note.className = 'sk-note';
+      const dmg = sk.damage[1] > 0
+        ? '피해 ' + (sk.damage[0] + (sk.element ? st.skillBonus : 0)) + '~' + (sk.damage[1] + (sk.element ? st.skillBonus : 0))
+        : (sk.note || '');
+      note.textContent = dmg + ' · 쿨 ' + sk.cd + '턴 · ' + (sk.effectText || '');
+      mid.appendChild(nm);
+      mid.appendChild(note);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sk-btn' + (equipped.includes(sk.id) ? ' off' : '');
+      btn.textContent = equipped.includes(sk.id) ? '해제' : '장착';
+      btn.addEventListener('click', () => {
+        if (!net.socket || !net.socket.connected || !net.joined) return;
+        btn.disabled = true;
+        net.socket.emit(equipped.includes(sk.id) ? 'skill:unequip' : 'skill:equip', { skillId: sk.id });
+        window.setTimeout(() => { if (btn) btn.disabled = false; }, 600);
+      });
+
+      row.appendChild(ico);
+      row.appendChild(mid);
+      row.appendChild(btn);
+      learned.appendChild(row);
+    }
+    body.appendChild(learned);
+
+    const how = document.createElement('div');
+    how.className = 'sheet-note';
+    how.textContent = '전투에서 게이지가 가득 차면 캐릭터 둘레의 `스킬` 단추로 장착한 스킬을 골라 씁니다.';
+    body.appendChild(how);
   }
 
-  const STARTER_ITEMS = [
-    { slot: '무기', name: '낡은 검', icon: '⚔' },
-    { slot: '방어', name: '여행자의 옷', icon: '🛡' },
-    { slot: '회복', name: '말린 빵', icon: '🍞' },
-    { slot: '기타', name: '입학 통지', icon: '📜' }
-  ];
   const ITEM_SLOTS = 24;
 
+  /**
+   * 2026-12-01 — 아이템 창 (I): 골드와 소지품, 필드에서 쓰는 회복 아이템 (피드백 5번).
+   */
   function renderItemSheet() {
     const body = el.sheetItemBody;
     if (!body) return;
     body.textContent = '';
+
+    const goldRow = document.createElement('div');
+    goldRow.className = 'shop-gold';
+    const gl = document.createElement('span');
+    gl.textContent = '소지 골드';
+    const gv = document.createElement('b');
+    gv.textContent = (Number(net.gold) || 0) + ' G';
+    goldRow.appendChild(gl);
+    goldRow.appendChild(gv);
+    body.appendChild(goldRow);
+
+    const inv = net.inventory || {};
+    const ids = Object.keys(inv).filter((id) => inv[id] > 0 && ITEMS[id]);
     const grid = document.createElement('div');
     grid.className = 'item-grid';
     for (let i = 0; i < ITEM_SLOTS; i++) {
       const cell = document.createElement('div');
       cell.className = 'item-slot';
-      const item = STARTER_ITEMS[i];
-      if (item) {
+      const id = ids[i];
+      if (id) {
+        const it = ITEMS[id];
         cell.classList.add('filled');
-        cell.title = item.name + ' (' + item.slot + ')';
+        cell.title = it.name + ' — ' + it.note;
         const ico = document.createElement('span');
         ico.className = 'item-ico';
-        ico.textContent = item.icon;
-        const key = document.createElement('span');
-        key.className = 'slot-key';
-        key.textContent = item.slot;
+        ico.textContent = it.icon;
+        const cnt = document.createElement('span');
+        cnt.className = 'slot-key';
+        cnt.textContent = '×' + inv[id];
         cell.appendChild(ico);
-        cell.appendChild(key);
+        cell.appendChild(cnt);
       }
       grid.appendChild(cell);
     }
     body.appendChild(grid);
 
+    if (ids.length) {
+      const list = document.createElement('div');
+      list.className = 'skill-learned';
+      for (const id of ids) {
+        const it = ITEMS[id];
+        const row = document.createElement('div');
+        row.className = 'skill-line on';
+        const ico = document.createElement('span');
+        ico.className = 'sk-ico';
+        ico.textContent = it.icon;
+        const mid = document.createElement('div');
+        mid.className = 'sk-mid';
+        const nm = document.createElement('div');
+        nm.className = 'sk-name';
+        nm.textContent = it.name + ' ×' + inv[id];
+        const note = document.createElement('div');
+        note.className = 'sk-note';
+        note.textContent = it.note;
+        mid.appendChild(nm);
+        mid.appendChild(note);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sk-btn';
+        btn.textContent = '사용';
+        btn.addEventListener('click', () => {
+          if (!net.socket || !net.socket.connected || !net.joined) return;
+          btn.disabled = true;
+          net.socket.emit('item:use', { itemId: id });
+          window.setTimeout(() => { if (btn) btn.disabled = false; }, 700);
+        });
+        row.appendChild(ico);
+        row.appendChild(mid);
+        row.appendChild(btn);
+        list.appendChild(row);
+      }
+      body.appendChild(list);
+    }
+
     const note = document.createElement('div');
     note.className = 'sheet-note';
-    note.textContent = '아이템 칸 ' + ITEM_SLOTS + '개 — 지금은 기본 소지품만 보여 줍니다. 아이템 저장·장비는 다음 단계에서 붙습니다.';
+    note.textContent = '아이템 칸 ' + ITEM_SLOTS + '개 — 회복 아이템은 여기서 쓰거나, 전투 중 `아이템` 단추로 씁니다. ' +
+      '물약은 마을·아카데미·항구·성채의 상점에서 삽니다.';
     body.appendChild(note);
   }
 
@@ -2185,6 +2443,10 @@
     mp: 50,                     // 아직 마나를 쓰는 기술은 없어 늘 가득 찬 상태입니다
     maxMp: 50,
     stats: null,                // 전적 (서버가 보내 준 값)
+    gold: 0,                    // 2026-12-01 — 상점에서 쓰는 골드
+    inventory: {},              // 소지 아이템 { 'potion-s': 2 }
+    skills: [],                 // 장착 스킬 id (최대 15칸)
+    shopOpen: false,            // 상점 창
     sheetOpen: null             // 열려 있는 메뉴 창
   };
 
@@ -2239,6 +2501,8 @@
       battleUI.active = false;
       battleUI.closeRing();
       el.battleUi.classList.remove('show');
+      if (el.ring) el.ring.classList.remove('live', 'full');
+      if (el.ringCd) el.ringCd.classList.remove('show');
       el.hud.classList.remove('in-battle');
       battleUI.hideBanner();
     }
@@ -2382,6 +2646,9 @@
       net.element = you.element || null;
       net.mapId = d.mapId || DEFAULT_MAP;
       net.stats = you.stats || null;
+      net.gold = Number(you.gold) || 0;
+      net.inventory = Object.assign({}, you.inventory || {});
+      net.skills = Array.isArray(you.skills) ? you.skills.slice() : [];
       net.mp = net.maxMp;                    // Step 8 — 마나는 아직 소모처가 없습니다
       if (d.account) auth.account = d.account;
       if (battleUI.active) battleUI.abort();
@@ -2418,6 +2685,7 @@
     socket.on('job:selected', (d) => {
       if (!d) return;
       net.element = d.element;
+      if (Array.isArray(d.skills)) net.skills = d.skills.slice();
       setMagicCommand(d.element, 0);
       if (net.scene) net.scene.setMyElement(d.element);
       renderJobCards();
@@ -2433,11 +2701,19 @@
     });
 
     socket.on('job:error', (d) => {
-      if (!d || !el.jobStatus) return;
-      el.jobStatus.classList.add('bad');
-      el.jobStatus.textContent = d.reason === 'in-battle'
-        ? '전투 중에는 전직할 수 없습니다. 전투를 마치고 다시 말을 걸어 주세요.'
-        : '오러를 고르지 못했습니다. 다시 시도해 주세요.';
+      if (!d) return;
+      const MSG = {
+        'in-battle': '전투 중에는 전직할 수 없습니다. 전투를 마치고 다시 말을 걸어 주세요.',
+        'not-at-academy': '전직은 제국 아카데미에서만 할 수 있습니다. 아카데미의 오러 교관을 찾아가세요.',
+        'already-job': '이미 오러가 검에 깃들었습니다. 한 번 정한 오러는 바꿀 수 없습니다.',
+        'bad-element': '오러를 고르지 못했습니다. 다시 시도해 주세요.'
+      };
+      const text = d.message || MSG[d.reason] || '오러를 고르지 못했습니다. 다시 시도해 주세요.';
+      if (el.jobStatus) {
+        el.jobStatus.classList.add('bad');
+        el.jobStatus.textContent = text;
+      }
+      ui.log(text, 'system');
     });
 
     socket.on('playerElement', (d) => {
@@ -2470,6 +2746,99 @@
 
     socket.on('hp', (d) => {
       if (d) ui.setHp(d.hp, d.maxHp);
+    });
+
+    /* ══════════ 2026-12-01 — 골드·소지품·장착 스킬 (피드백 1·5번) ══════════ */
+    socket.on('inventory', (d) => {
+      if (!d) return;
+      if (d.inventory) net.inventory = Object.assign({}, d.inventory);
+      if (Number.isFinite(d.gold)) net.gold = d.gold;
+      if (net.sheetOpen === 'item') renderItemSheet();
+      if (net.shopOpen) renderShopGold();
+    });
+
+    socket.on('skills', (d) => {
+      if (!d) return;
+      net.skills = Array.isArray(d.skills) ? d.skills.slice() : [];
+      net.knownSkills = Array.isArray(d.known) ? d.known.slice() : [];
+      if (net.sheetOpen === 'skill') renderSkillSheet();
+      if (battleUI.active) {
+        battleKit.skills = net.skills
+          .map((id) => SKILLS[id])
+          .filter(Boolean)
+          .map((sk) => ({ id: sk.id, name: sk.name, icon: sk.icon, damage: sk.damage, note: sk.note, cd: 0 }));
+      }
+    });
+
+    socket.on('skill:error', (d) => {
+      if (!d) return;
+      const MSG = {
+        'not-known': '아직 배우지 않았거나 다른 오러의 스킬입니다.',
+        'already-equipped': '이미 장착한 스킬입니다.',
+        'slots-full': '스킬은 ' + SKILL_SLOTS + '칸까지만 장착할 수 있습니다. 하나를 해제해 주세요.',
+        'unknown-skill': '알 수 없는 스킬입니다.'
+      };
+      showToast(MSG[d.reason] || '스킬을 바꾸지 못했습니다.', 'warn');
+    });
+
+    /* ── 상점 (피드백 5번) ── */
+    socket.on('shop:opened', (d) => {
+      if (!d) return;
+      openShopPanel(d);
+    });
+
+    socket.on('shop:bought', (d) => {
+      if (!d) return;
+      net.gold = d.gold;
+      net.inventory = Object.assign({}, d.inventory || net.inventory);
+      renderShopGold();
+      if (shopView.data) {
+        const row = shopView.data.items.find((x) => x.id === d.itemId);
+        if (row) row.count = net.inventory[d.itemId] || 0;
+        renderShopList();
+      }
+      if (net.sheetOpen === 'item') renderItemSheet();
+      if (el.shopStatus) {
+        el.shopStatus.classList.remove('bad');
+        el.shopStatus.textContent = d.name + ' ' + d.count + '개를 샀습니다. (-' + d.cost + ' G)';
+      }
+    });
+
+    socket.on('shop:error', (d) => {
+      if (!d) return;
+      const MSG = {
+        'no-gold': '골드가 모자랍니다. (필요 ' + ((d.cost || 0)) + ' G · 가진 ' + (d.gold || 0) + ' G)',
+        'too-far': '상점 주인에게 더 가까이 가서 말을 걸어 주세요.',
+        'inventory-full': '아이템 칸이 가득 찼습니다.',
+        'in-battle': '전투 중에는 상점을 쓸 수 없습니다.',
+        'not-selling': '이 상점에서는 팔지 않는 물건입니다.',
+        'no-shop': '상점을 열 수 없습니다.'
+      };
+      if (el.shopStatus) {
+        el.shopStatus.classList.add('bad');
+        el.shopStatus.textContent = MSG[d.reason] || '사지 못했습니다.';
+      }
+    });
+
+    socket.on('item:used', (d) => {
+      if (!d) return;
+      if (d.inventory) net.inventory = Object.assign({}, d.inventory);
+      if (Number.isFinite(d.gold)) net.gold = d.gold;
+      ui.setHp(d.hp, d.maxHp);
+      showToast(d.name + ' 사용 — HP +' + d.heal, 'ok');
+      if (net.sheetOpen === 'item') renderItemSheet();
+    });
+
+    socket.on('item:error', (d) => {
+      if (!d) return;
+      const MSG = {
+        'in-battle': '전투 중에는 전투 화면의 아이템 단추로 쓰세요.',
+        'no-item': '그 아이템이 없습니다.',
+        'full-hp': 'HP가 이미 가득 찼습니다.',
+        'unknown-item': '알 수 없는 아이템입니다.'
+      };
+      showToast(MSG[d.reason] || '아이템을 쓰지 못했습니다.', 'warn');
+      if (net.sheetOpen === 'item') renderItemSheet();
     });
 
     /* ══════════ Step 6 — NPC 대화 · 퀘스트 (서버가 판정, 여기서는 표시) ══════════ */
@@ -2652,6 +3021,11 @@
         const sc = net.scene;
         if (sc) window.setTimeout(() => { sc.portalArmed = {}; }, 350);
       }
+      /* 2026-12-01 — 피드백 15번: 촌장의 부탁 전에는 아카데미 성문을 지날 수 없습니다. */
+      if (d.reason === 'story-gate') {
+        ui.log(d.message || '아직 그 성문을 지날 수 없다.', 'system');
+        showToast(d.message || '아직 그 성문을 지날 수 없다.', 'warn');
+      }
     });
 
     /* ── 전투 ── */
@@ -2729,8 +3103,14 @@
         net.cooldowns[d.cloudId] = d.until;
         battleUI.flashCooldown();
       } else if (d.reason === 'skill-cooldown') {
-        battleUI.message('검기가 아직 준비되지 않았다. (쿨 ' + (d.cd || 0) + '턴)');
+        battleUI.message('아직 다시 쓸 수 없다. (쿨 ' + (d.cd || 0) + '턴)');
         battleUI.flashSkillCooldown();
+      } else if (d.reason === 'not-equipped') {
+        battleUI.message('장착하지 않은 스킬이다. 기술 창(S)에서 장착해 두자.');
+      } else if (d.reason === 'no-skill') {
+        battleUI.message('아직 익힌 검기가 없다. 아카데미 교관에게 오러를 배우자.');
+      } else if (d.reason === 'not-ready') {
+        battleUI.message('게이지가 아직 차지 않았다.');
       }
     });
 
@@ -2756,27 +3136,33 @@
       sfx('select');
       this.launchYou = (d && d.you) || null;
       this.monsterMaxHp = d.monsterMaxHp || B.monsterHp;
+      this.monsterLevel = (d && d.monsterLevel) || 1;
+      /* 장착 스킬 · 소지 아이템 — 전투가 끝날 때까지 화면이 들고 있습니다. */
+      battleKit.skills = Array.isArray(d && d.skills) ? d.skills.slice() : [];
+      battleKit.inventory = Object.assign({}, (d && d.inventory) || {});
+      battleKit.gold = Number(d && d.gold) || 0;
+      battleKit.noRetaliate = !!(d && d.noRetaliate);
+      picker.open = null;
       el.battleUi.classList.add('show');
+      el.ring.classList.add('live');
       el.hud.classList.add('in-battle');
       el.meName.textContent = 'Lv.' + ((d.you && d.you.level) || net.level || 1) + ' ' +
         ((d.you && d.you.name) || net.nickname);
-      el.monName.textContent = d.monsterName || '몬스터';
+      el.monName.textContent = 'Lv.' + this.monsterLevel + ' ' + (d.monsterName || '몬스터');
 
       const myEl = (d.you && d.you.element) || net.element;
       setElementChip(el.meEl, myEl);
       setElementChip(el.monEl, d.monsterElement);
-      const sk = d.skill || null;
+      activeSkill.sig = null;
       setMagicCommand(myEl, 0);
-      if (sk) {
-        const note = cmdRefs[1] && cmdRefs[1].note;
-        if (note) note.textContent = sk.note || '검기';
-      }
 
       const monElName = d.monsterElement && ELEMENTS[d.monsterElement]
         ? ' (' + ELEMENTS[d.monsterElement].name + ')' : '';
-      el.msg.textContent = (d.monsterName || '몬스터') + monElName + '이(가) 앞을 가로막았다.';
+      el.msg.textContent = 'Lv.' + this.monsterLevel + ' ' + (d.monsterName || '몬스터') + monElName + '이(가) 앞을 가로막았다.';
       this.hideBanner();
       this.closeRing();
+      this.layoutRing();
+      setRingGauge(0);
       if (d.state) this.state(d.state);
       else {
         el.meHp.style.width = '100%';
@@ -2792,12 +3178,25 @@
       const monMax = Math.max(1, s.monsterMaxHp || this.monsterMaxHp);
       this.monsterMaxHp = monMax;
       this.meMaxHp = meMax;
+      if (Number.isFinite(s.monsterLevel)) this.monsterLevel = s.monsterLevel;
       this.setBar(el.meHp, el.meHpNum, s.hp, meMax);
       this.setBar(el.monHp, el.monHpNum, s.monsterHp, monMax);
       el.meGauge.style.width = clampPct(s.playerGauge) + '%';
       el.monGauge.style.width = clampPct(s.monsterGauge) + '%';
       el.meGauge.classList.toggle('full', s.playerGauge >= 1);
       el.monGauge.classList.toggle('full', s.monsterGauge >= 1);
+
+      /* 2026-12-01 — 캐릭터를 감싸는 노란 원형 게이지 (영무 님 스케치) */
+      setRingGauge(s.playerGauge);
+
+      /* 장착 스킬 목록·쿨다운은 서버가 보낸 값 그대로 (최대 15칸) */
+      if (Array.isArray(s.skills)) {
+        battleKit.skills = s.skills.slice();
+        if (picker.open === 'skill') openSkillPicker();
+      }
+      if (s.monsterName && el.monName) {
+        el.monName.textContent = 'Lv.' + this.monsterLevel + ' ' + s.monsterName;
+      }
 
       // Step 3 — 내 오러·검기 이름·쿨다운과 몬스터 속성
       setMagicCommand(s.element, s.skill ? s.skill.cd : 0);
@@ -2817,7 +3216,7 @@
       num.textContent = Math.max(0, Math.round(v)) + ' / ' + Math.round(max);
     },
 
-    /** 게이지가 차면 캐릭터 주변에 원형 메뉴를 열고, 쓰면 즉시 닫힙니다. */
+    /** 게이지가 차면 캐릭터 둘레에 단추 넷을 열고, 쓰면 즉시 닫힙니다. */
     setReady(ready) {
       if (this.ready === ready) return;
       if (!ready) {
@@ -2828,17 +3227,17 @@
       for (const b of cmdBtns) b.disabled = false;
       this.applyMagicDisabled();
       el.cmds.classList.add('ready');
-      el.ring.classList.add('show');
+      el.ring.classList.add('show', 'live');
       el.ring.setAttribute('aria-hidden', 'false');
       this.layoutRing();
       syncCmdRings();
     },
 
-    /** 검기 쿨다운 중에는 '마법' 버튼을 눌러도 소용없게 미리 막습니다. */
+    /** 검기 쿨다운 중에는 '스킬' 버튼을 눌러도 소용없게 미리 막습니다. */
     applyMagicDisabled() {
-      const magic = cmdRefs[1] && cmdRefs[1].btn;
-      if (!magic) return;
-      magic.disabled = !!activeSkill.element && activeSkill.cd > 0;
+      const skill = cmdOf('skill');
+      if (!skill) return;
+      skill.btn.disabled = !this.ready || (!!activeSkill.element && activeSkill.cd > 0);
     },
 
     closeRing() {
@@ -2847,6 +3246,8 @@
       el.cmds.classList.remove('ready');
       el.ring.classList.remove('show');
       el.ring.setAttribute('aria-hidden', 'true');
+      if (el.ring) el.ring.classList.remove('full');
+      closePickers();
       syncCmdRings();
     },
 
@@ -2859,56 +3260,69 @@
       const f = net.battleScene && net.battleScene.ringFrame ? net.battleScene.ringFrame() : null;
       if (!f || !cmdBtns.length) return;
 
-      const n = cmdBtns.length;
-      const gap = 10;                       // 버튼 사이 최소 여백
-      const pad = 8;                        // 화면 가장자리 여백
-      const minD = 58;                      // 터치 최소 지름
+      const pad = 8;
+      const minD = 52;
+      const topBar = 64;                       // 위쪽 이름·체력 막대 자리
 
-      // 커맨드가 늘어나면 펼치는 각도도 넓혀 서로 겹치지 않게 합니다.
-      const spanDeg = n <= 3 ? 150 : 178;
-      const stepRad = n > 1 ? (spanDeg / (n - 1)) * Math.PI / 180 : 0;
-      const halfRad = (spanDeg / 2) * Math.PI / 180;
-
+      let d = Math.min(64, Math.max(52, f.h * 0.9));
+      /* 링 반지름 — 캐릭터를 감싸고, 아래는 발밑에 닿게 (스케치).
+       * 링이 작으면 단추끼리 겹치므로 넉넉히 잡고, 화면이 좁으면 함께 줄입니다. */
+      let R = Math.max(74, f.h * 1.05);
       const cx = f.x;
-      const cy = f.feetY - f.h * 0.62;     // 캐릭터 몸통 위쪽을 중심으로
-      const base = Math.max(f.h * 1.55, Math.min(f.vw, f.vh) * 0.21);
-      const sideRoom = Math.min(cx, f.vw - cx) - pad;
+      let cy = f.feetY - R + 4;
 
-      // 기본 지름(CSS)에서 시작해, 서로 겹치면 터치 최소치(58px)까지 줄여 봅니다.
-      let d = parseFloat(getComputedStyle(el.cmds).getPropertyValue('--cmd-d')) || 66;
-      let r = d / 2;
-      let radius = 0;
-      for (;;) {
-        r = d / 2;
-        radius = Math.min(base, cy - pad - r, (sideRoom - r) / Math.sin(halfRad));
-        const chord = n > 1 ? 2 * radius * Math.sin(stepRad / 2) : Infinity;
-        if (d <= minD || chord >= d + gap) break;
-        d = Math.max(minD, d - 4);
+      /* 이웃한 단추 사이의 가장 좁은 각 (스킬 ↔ 아이템 = 46°) */
+      const angles = COMMANDS.map((c) => c.angle).sort((a, b) => a - b);
+      let gapDeg = 360;
+      for (let i = 0; i < angles.length; i++) {
+        const j = (i + 1) % angles.length;
+        const diff = i === angles.length - 1 ? angles[0] + 360 - angles[i] : angles[j] - angles[i];
+        gapDeg = Math.min(gapDeg, diff);
       }
-      radius = Math.max(radius, r + 16);
+      const chordOf = (rad, dia) => 2 * (rad + dia * 0.55) * Math.sin((gapDeg * Math.PI) / 360);
 
-      el.ringGuide.style.width = (radius * 2) + 'px';
-      el.ringGuide.style.height = (radius * 2) + 'px';
-      el.ringGuide.style.left = cx + 'px';
-      el.ringGuide.style.top = cy + 'px';
-
-      for (let i = 0; i < n; i++) {
-        const a = -halfRad + stepRad * i;        // 0 = 바로 위, + = 오른쪽
-        const bx = cx + Math.sin(a) * radius;
-        const by = cy - Math.cos(a) * radius;
-        const b = cmdBtns[i];
-        b.style.width = d + 'px';
-        b.style.height = d + 'px';
-        b.style.left = bx.toFixed(1) + 'px';
-        b.style.top = by.toFixed(1) + 'px';
+      for (let i = 0; i < 24; i++) {
+        const out = R + d * 0.55;
+        let fits = chordOf(R, d) >= d + 8;
+        for (const cmd of COMMANDS) {
+          const a = (cmd.angle * Math.PI) / 180;
+          const bx = cx + Math.sin(a) * out;
+          const by = cy - Math.cos(a) * out;
+          if (bx - d / 2 < pad || bx + d / 2 > f.vw - pad) fits = false;
+          if (by - d / 2 < topBar || by + d / 2 > f.vh - pad) fits = false;
+        }
+        if (fits) break;
+        R = Math.max(46, R - 4);
+        d = Math.max(minD, Math.round(d * 0.94));
+        cy = Math.max(topBar + R + 4, f.feetY - R + 4);
       }
 
-      this.ring = { cx, cy, radius, d };
+      if (el.ringGuide) {
+        el.ringGuide.style.width = (R * 2) + 'px';
+        el.ringGuide.style.height = (R * 2) + 'px';
+        el.ringGuide.style.left = cx + 'px';
+        el.ringGuide.style.top = cy + 'px';
+      }
+
+      for (const r of cmdRefs) {
+        const a = (r.angle * Math.PI) / 180;
+        const out = R + d * 0.55;
+        const bx = cx + Math.sin(a) * out;
+        const by = cy - Math.cos(a) * out;
+        r.btn.style.width = d + 'px';
+        r.btn.style.height = d + 'px';
+        r.btn.style.left = bx.toFixed(1) + 'px';
+        r.btn.style.top = by.toFixed(1) + 'px';
+      }
+
+      this.ring = { cx, cy, radius: R, d };
+      if (picker.open === 'skill') placePicker(el.skillPicker);
+      if (picker.open === 'item') placePicker(el.itemPicker);
     },
 
-    /** 화면 크기·회전이 바뀌면 열려 있는 원형 메뉴를 다시 배치합니다. */
+    /** 화면 크기·회전이 바뀌면 링과 열려 있는 목록을 다시 배치합니다. */
     relayout() {
-      if (this.ready) this.layoutRing();
+      if (this.active) this.layoutRing();
     },
 
     message(text) {
@@ -2949,6 +3363,23 @@
         sfx('hurt');
         this.message('몬스터의 공격! ' + ev.damage + '의 피해를 입었다.' + (ev.guarded ? ' (방어 태세로 40% 막음)' : ''));
         this.setBar(el.meHp, el.meHpNum, ev.hp, this.meMaxHp);
+      } else if (ev.type === 'heal') {
+        if (scene) scene.floatText(scene.layoutInfo ? scene.layoutInfo.meX : scene.scale.width * 0.31,
+          (scene.layoutInfo ? scene.layoutInfo.groundY - 96 : scene.scale.height * 0.6),
+          '+' + ev.amount + ' HP', '#b7f0a8');
+        sfx('select');
+        this.setBar(el.meHp, el.meHpNum, ev.hp, ev.maxHp);
+        this.message('회복! HP ' + ev.amount + '을 되찾았다.');
+      } else if (ev.type === 'itemUsed') {
+        if (scene) scene.floatText(scene.layoutInfo ? scene.layoutInfo.meX : scene.scale.width * 0.31,
+          (scene.layoutInfo ? scene.layoutInfo.groundY - 96 : scene.scale.height * 0.6),
+          '+' + ev.heal + ' HP', '#b7f0a8');
+        sfx('select');
+        this.setBar(el.meHp, el.meHpNum, ev.hp, ev.maxHp);
+        battleKit.inventory[ev.itemId] = Math.max(0, (battleKit.inventory[ev.itemId] || 1) - 1);
+        if (!battleKit.inventory[ev.itemId]) delete battleKit.inventory[ev.itemId];
+        if (picker.open === 'item') openItemPicker();
+        this.message(ev.name + '을 썼다. HP +' + ev.heal);
       } else if (ev.type === 'notice') {
         this.message(ev.text);
       }
@@ -2979,7 +3410,8 @@
           ((this.launchYou && this.launchYou.name) || net.nickname);
       }
       if (d.result === 'victory') {
-        const expText = d.expGain ? ' 경험치 +' + d.expGain + '.' : '';
+        const expText = (d.expGain ? ' 경험치 +' + d.expGain : '') +
+          (d.goldGain ? ' · 골드 +' + d.goldGain : '') + '.';
         this.message('승리! 몬스터 구름이 흩어졌다.' + expText);
         this.showBanner(d.levelUp ? 'LEVEL UP!' : '승리!', d.levelUp ? 'levelup' : 'win');
         sfx(d.levelUp ? 'levelup' : 'win');
@@ -3008,7 +3440,7 @@
     },
 
     flashSkillCooldown() {
-      const magic = cmdRefs[1] && cmdRefs[1].btn;
+      const magic = cmdOf('skill') && cmdOf('skill').btn;
       if (!magic) return;
       magic.style.transform = 'translate(-50%, -50%) scale(0.92)';
       setTimeout(() => { magic.style.transform = ''; }, 140);
@@ -3018,6 +3450,9 @@
       this.active = false;
       this.closeRing();
       el.battleUi.classList.remove('show');
+      if (el.ring) el.ring.classList.remove('live', 'full');
+      if (el.ringCd) el.ringCd.classList.remove('show');
+      closePickers();
       el.hud.classList.remove('in-battle');
       this.hideBanner();
       bgm('field');
@@ -3029,6 +3464,9 @@
       this.active = false;
       this.closeRing();
       el.battleUi.classList.remove('show');
+      if (el.ring) el.ring.classList.remove('live', 'full');
+      if (el.ringCd) el.ringCd.classList.remove('show');
+      closePickers();
       el.hud.classList.remove('in-battle');
       this.hideBanner();
       bgm('field');
@@ -3115,12 +3553,23 @@
     for (const b of el.jobGrid.querySelectorAll('.jp-el')) {
       const on = b.dataset.element === mine;
       b.classList.toggle('is-mine', on);
+      /* 2026-12-01 — 피드백 7번: 한 번 전직하면 다른 오러는 고를 수 없습니다. */
+      b.classList.toggle('is-locked', !!mine && !on);
+      b.disabled = !!mine && !on;
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
   }
 
   function requestElement(key) {
     if (!ELEMENTS[key]) return;
+    /* 2026-12-01 — 피드백 7번: 이미 깃든 오러는 바꿀 수 없습니다. */
+    if (net.element) {
+      if (el.jobStatus) {
+        el.jobStatus.classList.add('bad');
+        el.jobStatus.textContent = '이미 ' + ELEMENTS[net.element].aura + '가 검에 깃들었습니다. 한 번 정한 오러는 바꿀 수 없습니다.';
+      }
+      return;
+    }
     if (!net.socket || !net.socket.connected || !net.joined) {
       if (el.jobStatus) {
         el.jobStatus.classList.add('bad');
@@ -3150,9 +3599,17 @@
     el.npcPrompt.classList.add('hidden');
     if (el.jobStatus) {
       el.jobStatus.classList.remove('bad');
-      el.jobStatus.textContent = net.element
-        ? '지금은 ' + ELEMENTS[net.element].aura + '입니다. 다른 오러로 바꿀 수 있습니다.'
-        : '아직 전직하지 않았습니다. 네 오러 중 하나를 고르세요.';
+      const atAcademy = ['academy', 'academy_hall', 'academy_library', 'academy_shop',
+        'academy_room_fire', 'academy_room_earth', 'academy_room_wind', 'academy_room_water'].includes(net.mapId);
+      if (net.element) {
+        el.jobStatus.textContent = '지금은 ' + ELEMENTS[net.element].aura + '(' + (ELEMENTS[net.element].className || '') +
+          ')입니다. 한 번 정한 오러는 바꿀 수 없습니다.';
+      } else if (!atAcademy) {
+        el.jobStatus.classList.add('bad');
+        el.jobStatus.textContent = '전직은 제국 아카데미에서만 할 수 있습니다. 아카데미의 오러 교관을 찾아가세요.';
+      } else {
+        el.jobStatus.textContent = '아직 전직하지 않았습니다. 네 오러 중 하나를 고르세요. 한 번 정하면 바꿀 수 없습니다.';
+      }
     }
     renderJobCards();
     if (net.scene) net.scene.setLocked(true);
@@ -3197,6 +3654,106 @@
       else if (el.portalPrompt) el.portalPrompt.classList.add('hidden');
     });
   }
+
+  /* ─────────────────────── 2026-12-01 — 상점 (피드백 5번) ───────────────────────
+   * 마을·아카데미·항구·성채의 상점 NPC에게 말을 걸면 열립니다.
+   * 골드로 회복 아이템을 사고, 산 물약은 전투의 `아이템` 단추나 아이템 창에서 씁니다. */
+
+  const shopView = { open: false, npcId: null, data: null };
+
+  function renderShopGold() {
+    if (el.shopGold) el.shopGold.textContent = (Number(net.gold) || 0) + ' G';
+  }
+
+  function renderShopList() {
+    if (!el.shopList || !shopView.data) return;
+    el.shopList.textContent = '';
+    for (const row of shopView.data.items) {
+      const box = document.createElement('div');
+      box.className = 'shop-row';
+
+      const ico = document.createElement('span');
+      ico.className = 's-ico';
+      ico.textContent = row.icon || '·';
+
+      const mid = document.createElement('div');
+      const name = document.createElement('div');
+      name.className = 's-name';
+      name.textContent = row.name;
+      const note = document.createElement('div');
+      note.className = 's-note';
+      note.textContent = (row.note || '') + ' · 가진 것 ' + (row.count || 0) + '개';
+      mid.appendChild(name);
+      mid.appendChild(note);
+
+      const price = document.createElement('span');
+      price.className = 's-price';
+      price.textContent = row.price + ' G';
+
+      const buy = document.createElement('button');
+      buy.type = 'button';
+      buy.textContent = '사기';
+      buy.disabled = (Number(net.gold) || 0) < row.price;
+      buy.addEventListener('click', () => {
+        if (!net.socket || !net.socket.connected) return;
+        buy.disabled = true;
+        net.socket.emit('shop:buy', { npcId: shopView.npcId, itemId: row.id, count: 1 });
+      });
+
+      box.appendChild(ico);
+      box.appendChild(mid);
+      box.appendChild(price);
+      box.appendChild(buy);
+      el.shopList.appendChild(box);
+    }
+  }
+
+  function openShopPanel(d) {
+    if (!el.shopPanel || !d) return;
+    shopView.open = true;
+    shopView.npcId = d.npcId;
+    shopView.data = d;
+    net.shopOpen = true;
+    net.gold = Number(d.gold) || net.gold || 0;
+    net.inventory = Object.assign({}, d.inventory || net.inventory);
+    if (el.shopTitle) el.shopTitle.textContent = (d.name || '상점') + ' — 무엇을 사겠나?';
+    if (el.shopStatus) {
+      el.shopStatus.classList.remove('bad');
+      el.shopStatus.textContent = '';
+    }
+    renderShopGold();
+    renderShopList();
+    el.shopPanel.classList.remove('hidden');
+    if (el.npcPrompt) el.npcPrompt.classList.add('hidden');
+    if (net.scene) net.scene.setLocked(true);
+  }
+
+  function closeShopPanel() {
+    shopView.open = false;
+    shopView.npcId = null;
+    shopView.data = null;
+    net.shopOpen = false;
+    if (el.shopPanel) el.shopPanel.classList.add('hidden');
+    if (net.scene && !net.inBattle && !net.jobOpen && !dialog.open) net.scene.setLocked(false);
+  }
+
+  if (el.shopClose) el.shopClose.addEventListener('click', closeShopPanel);
+  if (el.shopPanel) {
+    el.shopPanel.addEventListener('click', (e) => {
+      if (e.target === el.shopPanel) closeShopPanel();
+    });
+  }
+
+  /** 대화창의 '상점 열기' — 상점 NPC에게 말을 걸면 이 단추가 뜹니다. */
+  function openShopFromDialog() {
+    const npcId = dialog.npcId;
+    closeDialog();
+    if (!npcId) return;
+    if (!net.socket || !net.socket.connected || !net.joined) return;
+    net.socket.emit('shop:open', { npcId });
+  }
+
+  if (el.ndShop) el.ndShop.addEventListener('click', openShopFromDialog);
 
   /* ════════════ Step 6 — NPC 대화 · 퀘스트 HUD ════════════ */
 
@@ -3313,6 +3870,19 @@
         ? first.title + (active.length > 1 ? ' 외 ' + (active.length - 1) : '')
         : (noNpcs() ? '퀘스트' : (done.length ? '마을 퀘스트 모두 완료' : '마을 퀘스트'));
     }
+  }
+
+  /**
+   * 2026-12-01 — 성문 판정(피드백 15번)에 쓰려고, 받아 둔 스토리 장부를
+   *   { active: {id:{...}}, done: {id:{...}} } 모양으로 되돌립니다.
+   */
+  function storyStateForClient() {
+    const out = { active: {}, done: {} };
+    const st = net.story;
+    if (!st) return out;
+    for (const d of (st.done || [])) if (d && d.id) out.done[d.id] = { at: d.at || 0 };
+    for (const a of (st.active || [])) if (a && a.id) out.active[a.id] = { goals: [] };
+    return out;
   }
 
   /** 서버가 보낸 퀘스트 장부를 받아 HUD와 NPC 머리 위 표시를 갱신합니다. */
@@ -3452,8 +4022,9 @@
     if (el.ndJob) {
       const show = !!d.openJob;
       el.ndJob.hidden = !show;
-      el.ndJob.textContent = net.element ? '오러 바꾸기' : '오러 고르기';
+      el.ndJob.textContent = net.element ? '오러 보기' : '오러 고르기';
     }
+    if (el.ndShop) el.ndShop.hidden = !d.openShop;
     if (net.scene) net.scene.setLocked(true);
     if (el.npcPrompt) el.npcPrompt.classList.add('hidden');
   }
@@ -3881,6 +4452,7 @@
       this.buildDecor();
       this.createFestival();
       this.createGate();
+      this.createPortalStones();
       this.createNpcs();
       this.createRelics();
       this.createClouds();
@@ -4250,6 +4822,61 @@
       }
     }
 
+    /* ── 2026-12-01 — 이동 포탈 돌 (피드백 16번) ──
+     * 성문(포탈)마다 그 앞에 빛나는 마법 비석을 세우고 `→ 가는 곳` 이름표를 답니다.
+     * 「어디로 가까이 가야 이동되는지 모르겠다」는 말씀을 듣고, 발을 디딜 자리(빛 고리)까지
+     * 함께 그렸습니다. 실내 문에는 이미 '들어가시겠습니까?' 안내가 있어 세우지 않습니다. */
+    createPortalStones() {
+      this.portalStones = [];
+      const world = this.region.world || {};
+      if (world.indoor || world.hall) return;    // 실내는 문 앞 안내로 충분합니다
+      const list = Array.isArray(this.region.portals) ? this.region.portals : [];
+      if (!list.length) return;
+      const key = (typeof makePortalStoneTexture === 'function') ? makePortalStoneTexture(this) : null;
+      if (!key) return;
+
+      const gates = Array.isArray(world.gates) ? world.gates : (world.gate ? [world.gate] : []);
+
+      for (const pt of list) {
+        const to = REGIONS[pt.to];
+        const c = this.view.center(pt.x, pt.y);
+        // 발을 디딜 자리 — 은은하게 빛나는 고리
+        const ring = this.add.ellipse(c.x, c.y, 38, 20, 0x8fd8ff, 0.16)
+          .setStrokeStyle(2, 0xbfe8ff, 0.55)
+          .setDepth(c.y - 2);
+        this.tweens.add({ targets: ring, alpha: { from: 0.5, to: 1 }, scaleX: { from: 0.94, to: 1.04 }, scaleY: { from: 0.94, to: 1.04 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+        /* 비석은 성문 위에 살짝 떠 있는 마법 표식으로 세웁니다.
+         * 건물·성벽이 성문 앞을 가리는 자리(마을 북문 등)에서도 늘 보이도록,
+         * 건물보다 위(깊이 9400)에 그립니다. */
+        const mY = c.y - 58;
+        const beam = this.add.rectangle(c.x, c.y - 26, 10, 66, 0x9fe0ff, 0.16).setDepth(9398);
+        this.tweens.add({ targets: beam, alpha: { from: 0.1, to: 0.28 }, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        const glow = this.add.ellipse(c.x, mY - 12, 62, 34, 0x8fd8ff, 0.2).setDepth(9399);
+        this.tweens.add({ targets: glow, alpha: { from: 0.12, to: 0.3 }, scaleX: { from: 0.92, to: 1.06 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        const stone = this.add.image(c.x, mY, key).setOrigin(0.5, 1).setScale(0.52).setDepth(9400);
+        this.tweens.add({ targets: stone, y: mY - 6, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+        /* 성문 그림이 이미 '○○ →' 이름표를 달고 있으면 두 번 쓰지 않습니다. */
+        const nearGate = gates.some((g) => Math.hypot(g.x - pt.x, g.y - pt.y) < 3.4);
+        let label = null;
+        if (!nearGate) {
+          label = this.add.text(c.x, mY - 30, '→ ' + (to ? to.name : (pt.label || pt.to)), {
+            fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: '#d8f2ff',
+            backgroundColor: 'rgba(8,18,26,0.72)',
+            padding: { x: 5, y: 2 },
+            stroke: '#0a1a24',
+            strokeThickness: 2
+          }).setOrigin(0.5, 1).setDepth(9401);
+        }
+
+        this.portalStones.push({ stone, label, ring, def: pt });
+      }
+    }
+
     /* ── Step 7 — 폐허와 유물(벽화) ──
      * 그림은 textures.js의 코드 픽셀. 가까이 가면 '벽화 조사하기' 버튼이 뜨고,
      * 조사 내용은 서버(relic:inspect)가 판정합니다. */
@@ -4531,7 +5158,9 @@
       this.nearNpc = near ? best : null;
       if (el.npcPrompt) el.npcPrompt.classList.toggle('hidden', !near);
       if (near && el.npcTalk) {
-        const icon = best.def.kind === 'instructor' ? '🗡' : (best.def.kind === 'story' ? '📜' : '💬');
+        const icon = best.def.kind === 'instructor' ? '🗡'
+          : best.def.kind === 'shop' ? '🛒'
+            : (best.def.kind === 'story' ? '📜' : '💬');
         el.npcTalk.textContent = icon + ' ' + best.def.name + '에게 말 걸기';
       }
     }
@@ -4560,11 +5189,27 @@
         // Step 9 — 늪기운·서리빛(그림에 곱하는 색)
         if (def.tint != null) body.setTint(def.tint);
         root.add([shadow, body]);
+
+        /* 2026-12-01 — 피드백 13번: 안개 구름에도 이름표와 `Lv.N`을 답니다. */
+        const lv = (typeof monsterLevelOf === 'function') ? monsterLevelOf(def) : 1;
+        const label = this.add.text(0, 0, 'Lv.' + lv + ' ' + def.name, {
+          fontFamily: '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif',
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: isProp ? '#ffe9a8' : '#e8f0ff',
+          backgroundColor: 'rgba(8,12,18,0.62)',
+          padding: { x: 4, y: 1 },
+          stroke: '#0a0d14',
+          strokeThickness: 2
+        }).setOrigin(0.5, 1).setDepth(9001);
+
         const v = {
           def,
+          level: lv,
           root,
           body,
           shadow,
+          label,
           isProp,
           alive: true,
           x: def.x,
@@ -4595,6 +5240,7 @@
         const wasAlive = v.alive;
         v.alive = s.alive !== false;
         v.root.setVisible(v.alive);
+        if (v.label) v.label.setVisible(v.alive);
         if (!wasAlive && v.alive) {
           v.body.setAlpha(0);
           this.tweens.add({ targets: v.body, alpha: 1, duration: 700 });
@@ -4629,12 +5275,20 @@
           v.shadow.setDepth(s.y - 1);
           v.body.setPosition(s.x, s.y + 3);
           v.body.setDepth(s.y + 3);
+          if (v.label) {
+            v.label.setPosition(s.x, s.y - v.body.displayHeight * 0.92 - 4);
+            v.label.setDepth(s.y + 4);
+          }
           continue;
         }
         v.shadow.setPosition(s.x + 8, s.y + 10);
         v.shadow.setDepth(8990);
         v.body.setPosition(s.x, s.y + 2 + bobY * 0.4);
         v.body.setDepth(9000 + Math.round(s.y));
+        if (v.label) {
+          v.label.setPosition(s.x, s.y - v.body.displayHeight * 0.62 + bobY * 0.4);
+          v.label.setDepth(9000 + Math.round(s.y) + 1);
+        }
         // 2026-11-27 — 안개가 천천히 숨쉬듯 흔들리고 옅어집니다 (실체 전의 흐릿한 기운)
         const pulse = Math.sin(v.bob * 1.15);
         v.body.setAlpha(0.78 + pulse * 0.10);
@@ -5002,8 +5656,16 @@
 
       this.portalNear = near;
       // 2026-11-28 — 성문은 '○○로 이동하시겠습니까?', 건물 문은 '들어가시겠습니까?'
-      if (el.portalAsk) el.portalAsk.textContent = near.ask || (withRo(near.label) + ' 이동하시겠습니까?');
-      if (el.portalLabel) el.portalLabel.textContent = near.action || '이동';
+      /* 2026-12-01 — 피드백 15번: 촌장의 부탁 전에는 아카데미 성문에서 막습니다. */
+      const block = (typeof portalBlockReason === 'function')
+        ? portalBlockReason(this.region.key, near.to, storyStateForClient())
+        : '';
+      if (el.portalAsk) el.portalAsk.textContent = block || near.ask || (withRo(near.label) + ' 이동하시겠습니까?');
+      if (el.portalLabel) el.portalLabel.textContent = block ? '들어갈 수 없음' : (near.action || '이동');
+      if (el.portalGo) {
+        el.portalGo.disabled = !!block;
+        el.portalGo.dataset.blocked = block ? '1' : '';
+      }
       if (el.portalPrompt) el.portalPrompt.classList.remove('hidden');
     }
 
@@ -6006,11 +6668,11 @@
 
   /* ─────────────────────── 커맨드 버튼 ─────────────────────── */
 
-  function sendAction(action) {
+  function sendAction(action, extra) {
     if (!net.inBattle || !battleUI.active || !battleUI.ready) return;
     if (!net.socket || !net.socket.connected) return;
     battleUI.setReady(false);
-    net.socket.emit('battle:action', { action });
+    net.socket.emit('battle:action', Object.assign({ action }, extra || {}));
   }
 
   /* ─────────────────────── 부트스트랩 ─────────────────────── */

@@ -26,53 +26,53 @@ const MONSTER_CLOUDS = [
    *   북문 밖 숲 · 동쪽 성벽 밖 오솔길입니다.
    *   남문 밖 강가 · 성벽 남서 바깥 · 다리를 건넌 강 건너 숲 두 곳. */
   { id: 'fog-a', map: 'village', name: '돌풍의 그림자', element: 'wind', x: 41.5, y: 45.7, r: 1.7, rx: 1.3, ry: 0.4, period: 52000, phase: 0.35, variant: 0,
-    hp: 40, damage: [5, 8], exp: 12, tier: 1 },
+    hp: 12, damage: [2, 4], exp: 12, tier: 1 },
   { id: 'fog-b', map: 'village', name: '흙먼지 늪지기', element: 'earth', x: 25.5, y: 52.6, r: 1.7, rx: 1.8, ry: 0.4, period: 61000, phase: 2.10, variant: 1,
-    hp: 40, damage: [5, 8], exp: 12, tier: 1 },
+    hp: 12, damage: [2, 4], exp: 12, tier: 1 },
   { id: 'fog-c', map: 'village', name: '서리 슬라임', element: 'water', x: 44.5, y: 52.6, r: 1.7, rx: 1.5, ry: 0.35, period: 47000, phase: 4.05, variant: 2,
-    hp: 40, damage: [5, 8], exp: 12, tier: 1 },
+    hp: 12, damage: [2, 4], exp: 12, tier: 1 },
   { id: 'fog-d', map: 'village', name: '갈대 그림자', element: 'wind', x: 7.5, y: 24.5, r: 1.7, rx: 0.9, ry: 0.9, period: 54000, phase: 1.40, variant: 0,
-    hp: 42, damage: [5, 9], exp: 13, tier: 1 },
+    hp: 13, damage: [2, 5], exp: 13, tier: 1 },
   { id: 'fog-e', map: 'village', name: '언덕 안개쥐', element: 'earth', x: 31.0, y: 5.5, r: 1.7, rx: 1.8, ry: 1.0, period: 50000, phase: 3.30, variant: 1,
-    hp: 44, damage: [5, 9], exp: 13, tier: 1 },
+    hp: 13, damage: [2, 5], exp: 13, tier: 1 },
   { id: 'fog-f', map: 'village', name: '강물 이무기 새끼', element: 'water', x: 55.5, y: 30.0, r: 1.75, rx: 1.4, ry: 0.9, period: 58000, phase: 5.10, variant: 2,
-    hp: 46, damage: [6, 9], exp: 14, tier: 1 },
+    hp: 14, damage: [3, 5], exp: 14, tier: 1 },
 
   /* ── 바람의 평원 (성문 밖 · 조금 더 센 사냥터) ── */
   { id: 'plain-a', map: 'plains', name: '바람갈기 늑대', element: 'wind', x: 14, y: 11, r: 1.85, rx: 2.3, ry: 1.5, period: 54000, phase: 1.10, variant: 0,
-    hp: 54, damage: [7, 10], exp: 20, tier: 2 },
+    hp: 16, damage: [3, 5], exp: 20, tier: 2 },
   { id: 'plain-b', map: 'plains', name: '돌등껍질 골렘', element: 'earth', x: 33, y: 9, r: 1.9, rx: 2.0, ry: 1.4, period: 66000, phase: 3.40, variant: 1,
-    hp: 68, damage: [8, 12], exp: 26, tier: 2 },
+    hp: 18, damage: [4, 6], exp: 26, tier: 2 },
   { id: 'plain-c', map: 'plains', name: '안개 습지괴물', element: 'water', x: 20, y: 25, r: 1.85, rx: 2.3, ry: 1.6, period: 49000, phase: 5.20, variant: 2,
-    hp: 58, damage: [7, 11], exp: 22, tier: 2 },
+    hp: 17, damage: [3, 6], exp: 22, tier: 2 },
   { id: 'plain-d', map: 'plains', name: '불씨 도마뱀', element: 'fire', x: 37, y: 30, r: 1.85, rx: 2.1, ry: 1.5, period: 57000, phase: 0.70, variant: 3,
-    hp: 50, damage: [9, 13], exp: 24, tier: 2 },
+    hp: 16, damage: [4, 6], exp: 24, tier: 2 },
   { id: 'plain-e', map: 'plains', name: '메마른 들개', element: 'earth', x: 9.5, y: 5.5, r: 1.85, rx: 2.2, ry: 1.5, period: 53000, phase: 2.50, variant: 1,
-    hp: 62, damage: [8, 12], exp: 23, tier: 2 },
+    hp: 18, damage: [4, 6], exp: 23, tier: 2 },
   { id: 'plain-f', map: 'plains', name: '회오리 솔개', element: 'wind', x: 24.5, y: 11.5, r: 1.85, rx: 2.2, ry: 1.5, period: 47000, phase: 4.60, variant: 0,
-    hp: 56, damage: [7, 11], exp: 22, tier: 2 },
+    hp: 17, damage: [3, 6], exp: 22, tier: 2 },
 
   /* ── 제국 아카데미 (Step 7) ──
    * 본관 앞 광장 서쪽 훈련장의 허수아비. 몬스터가 아니라 전투 감각을 익히는 상대라
    * HP·피해·경보상이 낮고, 그림도 구름이 아니라 허수아비입니다(look: 'dummy'). */
-  { id: 'acad-dummy', map: 'academy', name: '훈련용 허수아비', element: 'earth', look: 'dummy',
+  { id: 'acad-dummy', map: 'academy', name: '훈련용 허수아비', element: 'earth', look: 'dummy', noRetaliate: true,
     x: 21, y: 34, r: 1.5, rx: 0.7, ry: 0.4, period: 90000, phase: 0, variant: 1,
-    hp: 30, damage: [3, 5], exp: 8, tier: 1 },
+    hp: 30, damage: [0, 0], exp: 8, tier: 1 },
   /* 2026-11-29 — 입학 시험(장면 4)과 오러 훈련(장면 7, 허수아비 두 번)을 위해 훈련장에
    * 허수아비 두 기를 더 세웠습니다. 아카데미 서쪽 훈련장 한자리에 나란히 섭니다. */
-  { id: 'acad-dummy-b', map: 'academy', name: '훈련용 허수아비', element: 'earth', look: 'dummy',
+  { id: 'acad-dummy-b', map: 'academy', name: '훈련용 허수아비', element: 'earth', look: 'dummy', noRetaliate: true,
     x: 18.5, y: 32.5, r: 1.1, rx: 0.5, ry: 0.3, period: 96000, phase: 1.5, variant: 2,
-    hp: 30, damage: [3, 5], exp: 8, tier: 1 },
-  { id: 'acad-dummy-c', map: 'academy', name: '훈련용 허수아비', element: 'earth', look: 'dummy',
+    hp: 30, damage: [0, 0], exp: 8, tier: 1 },
+  { id: 'acad-dummy-c', map: 'academy', name: '훈련용 허수아비', element: 'earth', look: 'dummy', noRetaliate: true,
     x: 24.0, y: 36.5, r: 1.1, rx: 0.5, ry: 0.3, period: 88000, phase: 3.2, variant: 0,
-    hp: 30, damage: [3, 5], exp: 8, tier: 1 },
+    hp: 30, damage: [0, 0], exp: 8, tier: 1 },
 
   /* ── 비밀의 숲 (Step 7 · 장면 5) — 야외 실습장의 야생 몬스터 ── */
-  { id: 'forest-a', map: 'forest', name: '이끼 늑대', element: 'earth', x: 17, y: 14, r: 1.85, rx: 2.2, ry: 1.6, period: 58000, phase: 0.9, variant: 1,
+  { id: 'forest-a', map: 'forest', name: '이끼 늑대', element: 'earth', x: 15.5, y: 16, r: 1.85, rx: 2.2, ry: 1.6, period: 58000, phase: 0.9, variant: 1,
     hp: 62, damage: [8, 12], exp: 26, tier: 2 },
-  { id: 'forest-b', map: 'forest', name: '그림자 박쥐', element: 'wind', x: 24, y: 24, r: 1.8, rx: 2.4, ry: 1.8, period: 51000, phase: 3.1, variant: 0,
+  { id: 'forest-b', map: 'forest', name: '그림자 박쥐', element: 'wind', x: 26, y: 25.5, r: 1.8, rx: 2.2, ry: 1.6, period: 51000, phase: 3.1, variant: 0,
     hp: 56, damage: [7, 11], exp: 24, tier: 2 },
-  { id: 'forest-c', map: 'forest', name: '수액 슬라임', element: 'water', x: 14, y: 26, r: 1.8, rx: 2.0, ry: 1.5, period: 47000, phase: 5.0, variant: 2,
+  { id: 'forest-c', map: 'forest', name: '수액 슬라임', element: 'water', x: 12.5, y: 21, r: 1.8, rx: 2.2, ry: 1.6, period: 47000, phase: 5.0, variant: 2,
     hp: 60, damage: [7, 10], exp: 25, tier: 2 },
   /* 2026-11-28 — 숲 두 곳 더 (북서쪽 폐허 가는 길목 · 남서쪽 숲속) */
   { id: 'forest-d', map: 'forest', name: '덩굴 뱀', element: 'earth', look: 'monster_cat', tint: 0x9cc07a,
@@ -268,16 +268,7 @@ const MONSTER_CLOUDS = [
     x: 33, y: 11, r: 1.9, rx: 2.0, ry: 1.4, period: 49000, phase: 0.70, variant: 3,
     hp: 330, damage: [34, 42], exp: 160, tier: 4 },
 
-  /* ── 드워프의 성채 — 성벽 밖 산기슭의 짐승 ── */
-  { id: 'dwarf-a', map: 'dwarf_citadel', name: '바위뿔 산양', element: 'earth', look: 'monster_earth', tint: 0xc8c0b0,
-    x: 15.2, y: 10.4, r: 1.9, rx: 2.1, ry: 1.5, period: 56000, phase: 1.60, variant: 1,
-    hp: 356, damage: [36, 44], exp: 168, tier: 4 },
-  { id: 'dwarf-b', map: 'dwarf_citadel', name: '성채 까마귀', element: 'wind', look: 'monster_bird', tint: 0xa8a49c,
-    x: 29.4, y: 9.2, r: 1.85, rx: 2.0, ry: 1.4, period: 44000, phase: 3.60, variant: 0,
-    hp: 344, damage: [37, 45], exp: 164, tier: 4 },
-  { id: 'dwarf-c', map: 'dwarf_citadel', name: '광산 골렘', element: 'earth', look: 'monster_earth2', tint: 0xb8b4ac,
-    x: 34.6, y: 22.4, r: 1.95, rx: 2.1, ry: 1.5, period: 63000, phase: 5.40, variant: 1,
-    hp: 380, damage: [36, 44], exp: 178, tier: 4 },
+  /* ── 드워프의 성채 — 2026-12-01 피드백 4번: 몬스터를 모두 지워 안전 거점으로 ── */
 
   /* ── 빙하의 섬 — 얼음과 수정의 주민 ── */
   { id: 'glacier-a', map: 'glacier_island', name: '빙하 골렘', element: 'earth', look: 'monster_earth2', tint: 0xd0e8ff,
@@ -358,6 +349,64 @@ const MONSTER_CLOUDS = [
 
 ];
 
+/* ------------------------------------------------------------------
+ * 2026-12-01 — 몬스터 레벨 (영무 님 피드백 13번)
+ *
+ * 필드 이름표와 전투 화면 이름 옆에 `Lv.N`을 붙입니다.
+ * 지역마다 권장 레벨 폭(MOB_LEVEL)을 정해 두고, 그 지역 몬스터를 HP 순으로
+ * 늘어놓아 아래끝~위끝에 고르게 나눕니다. (HP가 높을수록 높은 레벨)
+ *   · 마을·평원은 초보자 사냥터라 Lv.1~4로 낮게,
+ *   · 대륙 동선을 따라 달의 숲 13~16 → 마왕의 성채 36~44로 올라갑니다.
+ * 숫자를 바꾸려면 이 표만 고치면 됩니다.
+ * ------------------------------------------------------------------ */
+const MOB_LEVEL = {
+  village: [1, 2],
+  plains: [3, 4],
+  academy: [1, 2],
+  forest: [4, 5],
+  swamp: [5, 6],
+  canyon: [7, 8],
+  frost_peak: [9, 10],
+  frozen_ruins: [11, 12],
+  moon_forest: [13, 16],
+  magic_plains: [14, 17],
+  lumina_island: [15, 18],
+  yailin_port: [16, 19],
+  sun_desert: [18, 22],
+  forgotten_kingdom: [22, 27],
+  dwarf_citadel: [24, 29],
+  glacier_island: [27, 33],
+  lava_mountains: [30, 37],
+  volcano_island: [33, 40],
+  demon_citadel: [36, 44]
+};
+
+const MOB_LEVEL_CACHE = new Map();
+
+/** 한 지역 몬스터의 레벨 표 (HP 순위 → 지역 권장 폭) */
+function mobLevelTable(mapId) {
+  const key = mapId || 'village';
+  if (MOB_LEVEL_CACHE.has(key)) return MOB_LEVEL_CACHE.get(key);
+  const list = cloudsForMapRaw(key).slice().sort((a, b) => (a.hp || 0) - (b.hp || 0));
+  const range = MOB_LEVEL[key] || MOB_LEVEL.village;
+  const table = new Map();
+  const n = list.length;
+  list.forEach((c, i) => {
+    const t = n <= 1 ? 0 : i / (n - 1);
+    table.set(c.id, Math.round(range[0] + t * (range[1] - range[0])));
+  });
+  MOB_LEVEL_CACHE.set(key, table);
+  return table;
+}
+
+/** 몬스터 하나의 레벨 (Lv.N) */
+function monsterLevelOf(c) {
+  if (!c) return 1;
+  if (Number.isFinite(c.lv) && c.lv > 0) return Math.round(c.lv);
+  const table = mobLevelTable(cloudMapOf(c));
+  return table.get(c.id) || 1;
+}
+
 /** 구름이 사는 지역 (옛 데이터는 마을) */
 function cloudMapOf(c) {
   return c && c.map ? c.map : 'village';
@@ -379,6 +428,12 @@ function cloudsForMap(mapId) {
   return MONSTER_CLOUDS.filter((c) => cloudMapOf(c) === key);
 }
 
+/* 레벨 표를 만들 때만 쓰는 내부 함수 (cloudsForMap과 같은 값을 돌려줍니다) */
+function cloudsForMapRaw(mapId) {
+  const key = mapId || 'village';
+  return MONSTER_CLOUDS.filter((c) => cloudMapOf(c) === key);
+}
+
 /** 구름 하나의 t(ms) 시각 타일 좌표 */
 function cloudPosAt(c, tMs) {
   const a = ((tMs % c.period) / c.period) * Math.PI * 2 + c.phase;
@@ -394,6 +449,7 @@ function cloudsAt(tMs, states, mapId) {
     return {
       id: c.id,
       name: c.name,
+      level: monsterLevelOf(c),
       element: c.element,
       variant: c.variant,
       tier: cloudTierOf(c),
@@ -406,5 +462,8 @@ function cloudsAt(tMs, states, mapId) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { MONSTER_CLOUDS, cloudMapOf, cloudTierOf, cloudsForMap, cloudPosAt, cloudsAt };
+  module.exports = {
+    MONSTER_CLOUDS, cloudMapOf, cloudTierOf, cloudsForMap, cloudPosAt, cloudsAt,
+    MOB_LEVEL, monsterLevelOf, mobLevelTable
+  };
 }
