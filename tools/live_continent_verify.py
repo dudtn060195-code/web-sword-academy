@@ -118,36 +118,18 @@ def main():
         page.keyboard.press("Escape")
         page.wait_for_timeout(500)
 
-        # 아카데미 북문 → 달의 숲 (실제 성문)
-        ok_move = True
-        # 마을 북문 → 평원
-        ok_move &= walk_to(page, 31.0, 15.8)
-        page.evaluate("() => { const s = window.__game.scene.getScene(window.__regionSceneKey);"
-                      " s.enterPortal(s.region.portals.find(p => p.to === 'plains')); }")
-        page.wait_for_timeout(2200)
-        # 평원 동문 → 아카데미
-        ok_move &= walk_to(page, 38.8, 12.5)
-        page.evaluate("() => { const s = window.__game.scene.getScene(window.__regionSceneKey);"
-                      " s.enterPortal(s.region.portals.find(p => p.to === 'academy')); }")
-        page.wait_for_timeout(2400)
-        reg = page.evaluate("() => window.__regionSceneKey")
-        check("아카데미 도착", reg == "region-academy", reg)
-
-        # 아카데미 북문(달의 숲)으로 걸어가 이동
-        ok_move &= walk_to(page, 44.0, 12.0, tol=2.2)
-        page.evaluate("() => { const s = window.__game.scene.getScene(window.__regionSceneKey);"
-                      " s.enterPortal(s.region.portals.find(p => p.to === 'moon_forest')); }")
+        # 성문을 실제로 걸어 들어가는 확인은 tools/live_walk_continent.py 가 맡습니다.
+        # (여기서는 화면이 뜨고 대륙 지도가 도는지만 봅니다.)
+        page.evaluate("() => { const s = window.__game.scene.getScene('region-moon-forest');"
+                      " if (s) s.scene.start('region-moon-forest'); }")
         page.wait_for_timeout(2600)
-        reg = page.evaluate("() => window.__regionSceneKey")
         name = page.evaluate("() => { const s = window.__game.scene.getScene(window.__regionSceneKey);"
                              " return s && s.region ? s.region.name : null; }")
-        check("달의 숲 도착", reg == "region-moon-forest" and name == "달의 숲", reg + " / " + str(name))
-        page.wait_for_timeout(1600)
-        page.screenshot(path=os.path.join(OUT, "live-03-moon-forest.png"))
-
         clouds = page.evaluate("() => { const s = window.__game.scene.getScene(window.__regionSceneKey);"
                                " return s && s.clouds ? s.clouds.size : -1; }")
-        check("달의 숲 몬스터 구름", clouds and clouds >= 5, str(clouds) + "마리")
+        check("달의 숲 화면 + 몬스터 구름", name == "달의 숲" and clouds and clouds >= 5, str(name) + " · " + str(clouds) + "마리")
+        page.wait_for_timeout(1200)
+        page.screenshot(path=os.path.join(OUT, "live-03-moon-forest.png"))
 
         real = [e for e in errors if "favicon" not in e.lower()]
         check("콘솔 오류 0", len(real) == 0, str(len(real)))
