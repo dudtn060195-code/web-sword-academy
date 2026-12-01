@@ -3526,93 +3526,89 @@
 
   #npc-dialog .nd-stand.empty { display: none; }
 
-  /* ── 대화 상자 ── */
+  /* ── 대화 상자 — 2026-12-01 (2) 영무 님 도트 UI 시트의 마호가니 패널 ──
+   * 990×424 시트를 9-slice(border-image)로 늘려 쓰므로 글 길이에 따라 상자가 커져도
+   * 모서리 금테 장식은 그대로 남고 가장자리만 늘어납니다. 안쪽 결은 이음매 없는
+   * 마호가니 타일(ui_panel_wood.png)을 깔아 텍스트 뒤가 비치지 않습니다. */
   #npc-dialog .nd-card {
     order: 1;
     pointer-events: auto;
     position: relative;
     width: min(1120px, 100%);
     margin: 0 auto;
-    max-height: min(50vh, 380px);
+    max-height: min(52vh, 400px);
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    padding: 15px 22px 13px;
-    border-radius: 5px;
-    border: 2px solid #100b06;
-    background:
-      radial-gradient(120% 130% at 50% 0%, rgba(96, 73, 54, 0.55) 0%, rgba(66, 50, 39, 0.92) 42%, rgba(52, 39, 30, 0.97) 100%),
-      #3f3028;
-    box-shadow:
-      0 0 0 2px #8a6a33,
-      inset 0 0 0 2px #d9b463,
-      inset 0 0 0 4px #4a3521,
-      inset 0 0 0 5px rgba(217, 180, 99, 0.42),
-      inset 0 0 46px rgba(0, 0, 0, 0.5),
-      0 -8px 30px rgba(0, 0, 0, 0.45);
+    padding: 4px 18px 12px;
+    border: 40px solid transparent;
+    border-image: url("assets/tileset-hd/ui/ui_panel.png") 104 stretch;
+    border-image-width: 40px;
+    background: url("assets/tileset-hd/ui/ui_panel_wood.png") repeat;
+    background-size: 256px;
+    background-clip: padding-box;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.6);
     color: #f0e4c8;
     animation: npcPop 0.18s ease-out;
   }
 
-  /* 금테 안쪽 장식선 + 모서리 마름모 */
-  #npc-dialog .nd-rule {
-    position: absolute;
-    inset: 9px;
-    border: 1px solid rgba(217, 180, 99, 0.30);
-    border-radius: 2px;
-    pointer-events: none;
-  }
+  /* 시트 그림에 금테·모서리 장식이 이미 들어 있어 예전 장식선은 끕니다 */
+  #npc-dialog .nd-rule { display: none; }
 
   #npc-dialog .nd-card::before,
-  #npc-dialog .nd-card::after {
-    content: '';
-    position: absolute;
-    width: 8px;
-    height: 8px;
-    background: linear-gradient(180deg, #f4dca0, #b3893c);
-    transform: rotate(45deg);
-    box-shadow: 0 0 0 1px rgba(20, 12, 5, 0.7);
-    pointer-events: none;
-  }
+  #npc-dialog .nd-card::after { display: none; }
 
-  #npc-dialog .nd-card::before { left: 6px; top: 6px; }
-  #npc-dialog .nd-card::after { right: 6px; bottom: 6px; }
-
+  /* ── 이름표 배지 — 시트의 장식판(ui_nameplate)을 9-slice로 ── */
   #npc-dialog .nd-head {
     flex: none;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 10px;
-    margin: 0 0 8px;
-    padding-bottom: 7px;
-    border-bottom: 1px solid rgba(217, 180, 99, 0.28);
+    margin: -9px 0 2px;
+    padding: 0;
+    border: 0;
   }
 
   #npc-dialog .nd-name {
-    font-size: 14px;
+    display: inline-block;
+    max-width: calc(100% - 44px);
+    margin-top: -2px;
+    padding: 2px 10px 3px;
+    font-size: 13.5px;
     font-weight: 800;
     letter-spacing: 0.06em;
-    color: #f6d98f;
-    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.65);
+    color: #ffe9b0;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.7), 0 0 6px rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border: 13px solid transparent;
+    border-image: url("assets/tileset-hd/ui/ui_nameplate.png") 42 stretch;
+    border-image-width: 13px;
   }
 
-  #npc-dialog .nd-name::before { content: '◆ '; font-size: 10px; color: #d9b463; }
+  #npc-dialog .nd-name::before { content: ''; display: none; }
 
+  /* 닫기 — 시트의 X 버튼 그림 */
   #npc-dialog #nd-close {
     flex: none;
-    width: 24px;
-    height: 24px;
-    font-size: 11px;
-    font-family: inherit;
-    color: #f0e4c8;
-    background: linear-gradient(180deg, rgba(122, 94, 62, 0.75), rgba(58, 42, 30, 0.9));
-    border: 1px solid #8a6a33;
-    border-radius: 3px;
+    width: 32px;
+    height: 28px;
+    margin-top: -4px;
+    padding: 0;
+    font-size: 0;
+    line-height: 0;
+    color: transparent;
+    background: url("assets/tileset-hd/ui/ui_close.png") center / contain no-repeat;
+    border: 0;
+    border-radius: 0;
     cursor: pointer;
+    image-rendering: auto;
   }
 
-  #npc-dialog #nd-close:hover { filter: brightness(1.15); }
+  #npc-dialog #nd-close:hover { filter: brightness(1.22); }
+  #npc-dialog #nd-close:active { transform: translateY(1px); }
 
   #npc-dialog .nd-main { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
   #npc-dialog .nd-col { min-width: 0; }
@@ -3630,10 +3626,15 @@
     text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
   }
 
+  /* 다음 화살표 커서 — 시트의 ▶ 그림이 깜빡입니다 */
   #npc-dialog .nd-text::after {
-    content: '▮';
-    margin-left: 2px;
-    color: #e3c274;
+    content: '';
+    display: inline-block;
+    width: 12px;
+    height: 15px;
+    margin-left: 6px;
+    vertical-align: -2px;
+    background: url("assets/tileset-hd/ui/ui_arrow.png") center / contain no-repeat;
     animation: pxCaret 1s steps(2, end) infinite;
   }
 
@@ -3657,7 +3658,8 @@
     border-top: 1px solid rgba(217, 180, 99, 0.22);
   }
 
-  #npc-dialog .nd-actions { display: flex; flex: 0 0 auto; gap: 7px; }
+  /* ── 선택지 버튼 — 시트 선택지 바의 버튼 한 칸(ui_btn)을 9-slice로 ── */
+  #npc-dialog .nd-actions { display: flex; flex: 0 0 auto; gap: 6px; }
 
   #npc-dialog .nd-btn {
     flex: none;
@@ -3665,24 +3667,28 @@
     font-family: inherit;
     font-size: 12.5px;
     font-weight: 700;
-    padding: 6px 16px;
-    color: #f3e6c8;
-    background: linear-gradient(180deg, #5b4632, #3a2b1e);
-    border: 1px solid #8a6a33;
-    border-radius: 3px;
-    box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.25), 0 2px 0 #1a120b;
+    padding: 0 6px;
+    min-width: 96px;
+    min-height: 34px;
+    color: #f6e8c6;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+    background: none;
+    border: 10px solid transparent;
+    border-image: url("assets/tileset-hd/ui/ui_btn.png") 16 stretch;
+    border-image-width: 10px;
+    border-radius: 0;
+    box-shadow: none;
     cursor: pointer;
   }
 
-  #npc-dialog .nd-btn:hover { filter: brightness(1.12); }
-  #npc-dialog .nd-btn:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.2); }
+  #npc-dialog .nd-btn:hover { filter: brightness(1.18); }
+  #npc-dialog .nd-btn:active { transform: translateY(1px); filter: brightness(0.94); }
   #npc-dialog .nd-btn[hidden] { display: none; }
 
   #npc-dialog .nd-btn.primary {
-    color: #2a1a08;
-    background: linear-gradient(180deg, #edD492, #c39b4a);
-    border-color: #f4e0ad;
-    box-shadow: inset 0 1px 0 rgba(255, 250, 225, 0.7), 0 2px 0 #4a3517;
+    color: #fff3cf;
+    filter: brightness(1.12) saturate(1.08);
+    box-shadow: none;
   }
 
   #npc-dialog .nd-page { margin-left: auto; font-size: 10.5px; color: #c8ab73; letter-spacing: 0.05em; }
@@ -3699,18 +3705,87 @@
       height: min(34vh, 220px);
       margin-left: clamp(2px, 2vw, 16px);
     }
-    #npc-dialog .nd-card { padding: 12px 14px 11px; max-height: min(54vh, 420px); }
-    #npc-dialog .nd-text { font-size: 13.5px; line-height: 1.66; min-height: 42px; }
-    #npc-dialog .nd-name { font-size: 13px; }
-    #npc-dialog .nd-btn { font-size: 12px; padding: 6px 13px; }
+    /* 휴대폰 — 프레임 테두리를 줄여 글자 자리를 넓게 (그림은 9-slice라 그대로 예쁨) */
+    #npc-dialog .nd-card {
+      padding: 2px 10px 8px;
+      max-height: min(56vh, 440px);
+      border-width: 26px;
+      border-image-width: 26px;
+    }
+    #npc-dialog .nd-text { font-size: 13px; line-height: 1.62; min-height: 40px; }
+    #npc-dialog .nd-name {
+      font-size: 12.5px;
+      border-width: 11px;
+      border-image-width: 11px;
+      padding: 1px 8px 2px;
+    }
+    #npc-dialog .nd-head { margin-top: -6px; }
+    #npc-dialog #nd-close { width: 28px; height: 25px; }
+    #npc-dialog .nd-btn {
+      font-size: 12px;
+      min-width: 84px;
+      min-height: 32px;
+      border-width: 8px;
+      border-image-width: 8px;
+    }
   }
 
   @media (max-height: 470px) {
     #npc-dialog .nd-stand { width: min(40vh, 190px); height: min(40vh, 190px); }
-    #npc-dialog .nd-card { max-height: 52vh; padding: 9px 12px 8px; }
-    #npc-dialog .nd-text { font-size: 12.5px; line-height: 1.55; min-height: 32px; }
-    #npc-dialog .nd-head { margin-bottom: 5px; padding-bottom: 5px; }
+    #npc-dialog .nd-card {
+      max-height: 56vh;
+      padding: 1px 9px 6px;
+      border-width: 24px;
+      border-image-width: 24px;
+    }
+    #npc-dialog .nd-text { font-size: 12.5px; line-height: 1.5; min-height: 30px; }
+    #npc-dialog .nd-head { margin-top: -5px; margin-bottom: 2px; padding-bottom: 0; }
+    #npc-dialog .nd-btn { min-height: 30px; border-width: 8px; border-image-width: 8px; }
   }
+
+  /* 유적 조사 창(#relic-panel)도 같은 나무 패널 그림을 씁니다 */
+  #relic-panel .nd-card {
+    border: 34px solid transparent;
+    border-image: url("assets/tileset-hd/ui/ui_panel.png") 104 stretch;
+    border-image-width: 34px;
+    background: url("assets/tileset-hd/ui/ui_panel_wood.png") repeat;
+    background-size: 256px;
+    background-clip: padding-box;
+    border-radius: 0;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+    padding: 4px 16px 10px;
+  }
+  #relic-panel .nd-name {
+    display: inline-block;
+    padding: 2px 10px 3px;
+    color: #ffe9b0;
+    border: 13px solid transparent;
+    border-image: url("assets/tileset-hd/ui/ui_nameplate.png") 42 stretch;
+    border-image-width: 13px;
+  }
+  #relic-panel .nd-name::before { content: ''; display: none; }
+  #relic-panel #rp-close {
+    font-size: 0;
+    color: transparent;
+    width: 30px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: url("assets/tileset-hd/ui/ui_close.png") center / contain no-repeat;
+    cursor: pointer;
+  }
+  #relic-panel .nd-btn {
+    background: none;
+    border: 10px solid transparent;
+    border-image: url("assets/tileset-hd/ui/ui_btn.png") 16 stretch;
+    border-image-width: 10px;
+    border-radius: 0;
+    color: #f6e8c6;
+    font-weight: 700;
+    min-height: 34px;
+  }
+  #relic-panel .nd-btn.primary { color: #fff3cf; background: none; border-color: transparent; }
 
 </style>
 </head>

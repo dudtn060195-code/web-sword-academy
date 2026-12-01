@@ -1,0 +1,1493 @@
+{
+ "canyon_butte_a": {
+  "ax": 0.5,
+  "h": 260,
+  "label": "붉은 협곡 바위(탑)",
+  "src": "assets/tileset-hd/swamp_canyon/canyon_butte_a.png",
+  "w": 300
+ },
+ "canyon_butte_b": {
+  "ax": 0.5,
+  "h": 273,
+  "label": "붉은 협곡 바위(탑 B)",
+  "src": "assets/tileset-hd/swamp_canyon/canyon_butte_b.png",
+  "w": 301
+ },
+ "canyon_butte_c": {
+  "ax": 0.5,
+  "h": 260,
+  "label": "붉은 협곡 바위(기둥)",
+  "src": "assets/tileset-hd/swamp_canyon/canyon_butte_c.png",
+  "w": 300
+ },
+ "canyon_butte_d": {
+  "ax": 0.5,
+  "h": 262,
+  "label": "붉은 협곡 바위(기둥 B)",
+  "src": "assets/tileset-hd/swamp_canyon/canyon_butte_d.png",
+  "w": 298
+ },
+ "canyon_butte_e": {
+  "ax": 0.5,
+  "h": 269,
+  "label": "붉은 협곡 바위(모서리)",
+  "src": "assets/tileset-hd/swamp_canyon/canyon_butte_e.png",
+  "w": 287
+ },
+ "canyon_dirt_a": {
+  "ax": 0.5,
+  "h": 333,
+  "label": "마른 흙바닥(낙엽)",
+  "src": "assets/tileset-hd/swamp_canyon/canyon_dirt_a.png",
+  "w": 307
+ },
+ "canyon_dirt_a_patch": {
+  "ax": 0.5,
+  "h": 159,
+  "label": "마른 흙바닥(낙엽) 결 패치",
+  "src": "assets/tileset-hd/swamp_canyon/canyon_dirt_a_patch.png",
+  "w": 147
+ },
+ "canyon_dirt_b": {
+  "ax": 0.5,
+  "h": 334,
+  "label": "마른 흙바닥(자갈)",
+  "src": "assets/tileset-hd/swamp_canyon/canyon_dirt_b.png",
+  "w": 308
+ },
+ "canyon_dirt_b_patch": {
+  "ax": 0.5,
+  "h": 160,
+  "label": "마른 흙바닥(자갈) 결 패치",
+  "src": "assets/tileset-hd/swamp_canyon/canyon_dirt_b_patch.png",
+  "w": 147
+ },
+ "canyon_poison": {
+  "ax": 0.5,
+  "h": 335,
+  "label": "보라 독 웅덩이(협곡)",
+  "src": "assets/tileset-hd/swamp_canyon/canyon_poison.png",
+  "w": 309
+ },
+ "canyon_poison_patch": {
+  "ax": 0.5,
+  "h": 160,
+  "label": "보라 독 웅덩이(협곡) 결 패치",
+  "src": "assets/tileset-hd/swamp_canyon/canyon_poison_patch.png",
+  "w": 148
+ },
+ "canyon_spires": {
+  "ax": 0.5,
+  "h": 407,
+  "label": "붉은 협곡 뾰족 바위",
+  "src": "assets/tileset-hd/swamp_canyon/canyon_spires.png",
+  "w": 573
+ },
+ "glacier_arch_a": {
+  "ax": 0.5,
+  "h": 432,
+  "label": "눈 덮인 아치",
+  "src": "assets/tileset-hd/glacier/glacier_arch_a.png",
+  "w": 442
+ },
+ "glacier_arch_b": {
+  "ax": 0.5,
+  "h": 565,
+  "label": "눈 덮인 아치 B",
+  "src": "assets/tileset-hd/glacier/glacier_arch_b.png",
+  "w": 417
+ },
+ "glacier_cliff_a": {
+  "ax": 0.5,
+  "h": 797,
+  "label": "빙하 절벽(큰)",
+  "src": "assets/tileset-hd/glacier/glacier_cliff_a.png",
+  "w": 343
+ },
+ "glacier_cliff_b": {
+  "ax": 0.5,
+  "h": 379,
+  "label": "얼음 절벽(단)",
+  "src": "assets/tileset-hd/glacier/glacier_cliff_b.png",
+  "w": 300
+ },
+ "glacier_crack_a": {
+  "ax": 0.5,
+  "h": 335,
+  "label": "갈라진 얼음 바닥",
+  "src": "assets/tileset-hd/glacier/glacier_crack_a.png",
+  "w": 317
+ },
+ "glacier_crack_a_patch": {
+  "ax": 0.5,
+  "h": 160,
+  "label": "갈라진 얼음 바닥 결 패치",
+  "src": "assets/tileset-hd/glacier/glacier_crack_a_patch.png",
+  "w": 152
+ },
+ "glacier_crystal_a": {
+  "ax": 0.5,
+  "h": 421,
+  "label": "거대 얼음 수정",
+  "src": "assets/tileset-hd/glacier/glacier_crystal_a.png",
+  "w": 285
+ },
+ "glacier_crystal_b": {
+  "ax": 0.5,
+  "h": 388,
+  "label": "얼음 수정 무리",
+  "src": "assets/tileset-hd/glacier/glacier_crystal_b.png",
+  "w": 242
+ },
+ "glacier_ice_a": {
+  "ax": 0.5,
+  "h": 295,
+  "label": "푸른 얼음 바닥",
+  "src": "assets/tileset-hd/glacier/glacier_ice_a.png",
+  "w": 298
+ },
+ "glacier_ice_a_patch": {
+  "ax": 0.5,
+  "h": 100,
+  "label": "푸른 얼음 바닥 결 패치",
+  "src": "assets/tileset-hd/glacier/glacier_ice_a_patch.png",
+  "w": 101
+ },
+ "glacier_ice_b": {
+  "ax": 0.5,
+  "h": 294,
+  "label": "얼음 바닥(깨진)",
+  "src": "assets/tileset-hd/glacier/glacier_ice_b.png",
+  "w": 296
+ },
+ "glacier_ice_b_patch": {
+  "ax": 0.5,
+  "h": 99,
+  "label": "얼음 바닥(깨진) 결 패치",
+  "src": "assets/tileset-hd/glacier/glacier_ice_b_patch.png",
+  "w": 100
+ },
+ "glacier_ice_brick_a": {
+  "ax": 0.5,
+  "h": 299,
+  "label": "얼음 벽돌 바닥",
+  "src": "assets/tileset-hd/glacier/glacier_ice_brick_a.png",
+  "w": 303
+ },
+ "glacier_ice_brick_a_patch": {
+  "ax": 0.5,
+  "h": 101,
+  "label": "얼음 벽돌 바닥 결 패치",
+  "src": "assets/tileset-hd/glacier/glacier_ice_brick_a_patch.png",
+  "w": 103
+ },
+ "glacier_ice_brick_b": {
+  "ax": 0.5,
+  "h": 293,
+  "label": "얼음 벽돌 바닥 B",
+  "src": "assets/tileset-hd/glacier/glacier_ice_brick_b.png",
+  "w": 296
+ },
+ "glacier_ice_brick_b_patch": {
+  "ax": 0.5,
+  "h": 99,
+  "label": "얼음 벽돌 바닥 B 결 패치",
+  "src": "assets/tileset-hd/glacier/glacier_ice_brick_b_patch.png",
+  "w": 100
+ },
+ "glacier_ice_c": {
+  "ax": 0.5,
+  "h": 334,
+  "label": "얼음 바닥(판)",
+  "src": "assets/tileset-hd/glacier/glacier_ice_c.png",
+  "w": 314
+ },
+ "glacier_ice_c_patch": {
+  "ax": 0.5,
+  "h": 160,
+  "label": "얼음 바닥(판) 결 패치",
+  "src": "assets/tileset-hd/glacier/glacier_ice_c_patch.png",
+  "w": 150
+ },
+ "glacier_pine_a": {
+  "ax": 0.5,
+  "h": 502,
+  "label": "눈 덮인 소나무",
+  "src": "assets/tileset-hd/glacier/glacier_pine_a.png",
+  "w": 259
+ },
+ "glacier_pine_b": {
+  "ax": 0.5,
+  "h": 433,
+  "label": "눈 덮인 소나무 B",
+  "src": "assets/tileset-hd/glacier/glacier_pine_b.png",
+  "w": 268
+ },
+ "glacier_rock_a": {
+  "ax": 0.5,
+  "h": 169,
+  "label": "눈 덮인 바위(쌍)",
+  "src": "assets/tileset-hd/glacier/glacier_rock_a.png",
+  "w": 177
+ },
+ "glacier_rock_b": {
+  "ax": 0.5,
+  "h": 254,
+  "label": "눈 덮인 바위 무리",
+  "src": "assets/tileset-hd/glacier/glacier_rock_b.png",
+  "w": 355
+ },
+ "glacier_rock_c": {
+  "ax": 0.5,
+  "h": 394,
+  "label": "눈 쌓인 바위 벽",
+  "src": "assets/tileset-hd/glacier/glacier_rock_c.png",
+  "w": 505
+ },
+ "glacier_snow_a": {
+  "ax": 0.5,
+  "h": 297,
+  "label": "눈바닥(돌)",
+  "src": "assets/tileset-hd/glacier/glacier_snow_a.png",
+  "w": 307
+ },
+ "glacier_snow_a_patch": {
+  "ax": 0.5,
+  "h": 100,
+  "label": "눈바닥(돌) 결 패치",
+  "src": "assets/tileset-hd/glacier/glacier_snow_a_patch.png",
+  "w": 104
+ },
+ "glacier_snow_b": {
+  "ax": 0.5,
+  "h": 307,
+  "label": "눈바닥(고른)",
+  "src": "assets/tileset-hd/glacier/glacier_snow_b.png",
+  "w": 301
+ },
+ "glacier_snow_b_patch": {
+  "ax": 0.5,
+  "h": 104,
+  "label": "눈바닥(고른) 결 패치",
+  "src": "assets/tileset-hd/glacier/glacier_snow_b_patch.png",
+  "w": 102
+ },
+ "glacier_snow_c": {
+  "ax": 0.5,
+  "h": 337,
+  "label": "눈바닥(두꺼운 눈)",
+  "src": "assets/tileset-hd/glacier/glacier_snow_c.png",
+  "w": 317
+ },
+ "glacier_snow_c_patch": {
+  "ax": 0.5,
+  "h": 161,
+  "label": "눈바닥(두꺼운 눈) 결 패치",
+  "src": "assets/tileset-hd/glacier/glacier_snow_c_patch.png",
+  "w": 152
+ },
+ "glacier_snow_rock_a": {
+  "ax": 0.5,
+  "h": 295,
+  "label": "눈 덮인 바위 바닥",
+  "src": "assets/tileset-hd/glacier/glacier_snow_rock_a.png",
+  "w": 304
+ },
+ "glacier_snow_rock_a_patch": {
+  "ax": 0.5,
+  "h": 100,
+  "label": "눈 덮인 바위 바닥 결 패치",
+  "src": "assets/tileset-hd/glacier/glacier_snow_rock_a_patch.png",
+  "w": 103
+ },
+ "glacier_snow_rock_b": {
+  "ax": 0.5,
+  "h": 307,
+  "label": "눈 덮인 돌 바닥",
+  "src": "assets/tileset-hd/glacier/glacier_snow_rock_b.png",
+  "w": 297
+ },
+ "glacier_snow_rock_b_patch": {
+  "ax": 0.5,
+  "h": 104,
+  "label": "눈 덮인 돌 바닥 결 패치",
+  "src": "assets/tileset-hd/glacier/glacier_snow_rock_b_patch.png",
+  "w": 100
+ },
+ "harbor_banner": {
+  "ax": 0.5,
+  "h": 231,
+  "label": "푸른 깃발 기둥",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_banner.png",
+  "w": 79
+ },
+ "harbor_beach": {
+  "ax": 0.5,
+  "h": 154,
+  "label": "모래 해변",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_beach.png",
+  "w": 222
+ },
+ "harbor_cargo": {
+  "ax": 0.5,
+  "h": 185,
+  "label": "화물 상자·자루",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_cargo.png",
+  "w": 179
+ },
+ "harbor_cart": {
+  "ax": 0.5,
+  "h": 169,
+  "label": "화물 수레(자루)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_cart.png",
+  "w": 190
+ },
+ "harbor_crane_a": {
+  "ax": 0.5,
+  "h": 341,
+  "label": "항구 기중기",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_crane_a.png",
+  "w": 212
+ },
+ "harbor_crane_b": {
+  "ax": 0.5,
+  "h": 511,
+  "label": "항구 기중기(화물)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_crane_b.png",
+  "w": 450
+ },
+ "harbor_crate": {
+  "ax": 0.5,
+  "h": 74,
+  "label": "나무 상자",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_crate.png",
+  "w": 66
+ },
+ "harbor_dock": {
+  "ax": 0.5,
+  "h": 357,
+  "label": "나무 부두(혼자 선 것)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_dock.png",
+  "w": 499
+ },
+ "harbor_dock_small": {
+  "ax": 0.5,
+  "h": 140,
+  "label": "나룻배 정박 소부두",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_dock_small.png",
+  "w": 146
+ },
+ "harbor_island_a": {
+  "ax": 0.5,
+  "h": 188,
+  "label": "풀 덮인 바위섬",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_island_a.png",
+  "w": 225
+ },
+ "harbor_island_b": {
+  "ax": 0.5,
+  "h": 158,
+  "label": "바위섬",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_island_b.png",
+  "w": 176
+ },
+ "harbor_jungle": {
+  "ax": 0.5,
+  "h": 142,
+  "label": "열대 풀숲",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_jungle.png",
+  "w": 180
+ },
+ "harbor_lamp": {
+  "ax": 0.5,
+  "h": 198,
+  "label": "부두 등불",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_lamp.png",
+  "w": 92
+ },
+ "harbor_lighthouse": {
+  "ax": 0.5,
+  "h": 278,
+  "label": "등대",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_lighthouse.png",
+  "w": 192
+ },
+ "harbor_palm": {
+  "ax": 0.5,
+  "h": 199,
+  "label": "야자수",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_palm.png",
+  "w": 131
+ },
+ "harbor_pier_a": {
+  "ax": 0.5,
+  "h": 294,
+  "label": "나무 부두(긴 것)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_pier_a.png",
+  "w": 603
+ },
+ "harbor_pier_b": {
+  "ax": 0.5,
+  "h": 600,
+  "label": "나무 부두(기중기 딸린 것)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_pier_b.png",
+  "w": 991
+ },
+ "harbor_pillar_a": {
+  "ax": 0.5,
+  "h": 97,
+  "label": "푸른 돌기둥(소)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_pillar_a.png",
+  "w": 45
+ },
+ "harbor_pillar_b": {
+  "ax": 0.5,
+  "h": 117,
+  "label": "푸른 돌기둥(대)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_pillar_b.png",
+  "w": 49
+ },
+ "harbor_rowboat_a": {
+  "ax": 0.5,
+  "h": 141,
+  "label": "나룻배",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_rowboat_a.png",
+  "w": 198
+ },
+ "harbor_rowboat_b": {
+  "ax": 0.5,
+  "h": 188,
+  "label": "나룻배(물결)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_rowboat_b.png",
+  "w": 267
+ },
+ "harbor_rowboat_c": {
+  "ax": 0.5,
+  "h": 214,
+  "label": "나룻배(큰 것)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_rowboat_c.png",
+  "w": 257
+ },
+ "harbor_ship_a": {
+  "ax": 0.5,
+  "h": 339,
+  "label": "대형 범선(깃발)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_ship_a.png",
+  "w": 412
+ },
+ "harbor_ship_b": {
+  "ax": 0.5,
+  "h": 901,
+  "label": "대형 범선(돛 활짝)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_ship_b.png",
+  "w": 866
+ },
+ "harbor_ship_c": {
+  "ax": 0.5,
+  "h": 713,
+  "label": "대형 범선(닻)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_ship_c.png",
+  "w": 661
+ },
+ "harbor_steps": {
+  "ax": 0.5,
+  "h": 142,
+  "label": "돌계단(부두)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_steps.png",
+  "w": 174
+ },
+ "harbor_wagon": {
+  "ax": 0.5,
+  "h": 194,
+  "label": "덮개 마차",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_wagon.png",
+  "w": 207
+ },
+ "harbor_wall_a": {
+  "ax": 0.5,
+  "h": 143,
+  "label": "푸른 성벽(아치·깃발)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_wall_a.png",
+  "w": 139
+ },
+ "harbor_wall_b": {
+  "ax": 0.5,
+  "h": 113,
+  "label": "푸른 성벽·난간(깃발)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_wall_b.png",
+  "w": 240
+ },
+ "harbor_wall_c": {
+  "ax": 0.5,
+  "h": 110,
+  "label": "푸른 성벽·난간(짧은)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_wall_c.png",
+  "w": 174
+ },
+ "harbor_wall_rail": {
+  "ax": 0.5,
+  "h": 97,
+  "label": "푸른 성벽·난간(긴 것)",
+  "src": "assets/tileset-hd/harbor_lumina/harbor_wall_rail.png",
+  "w": 313
+ },
+ "lava_cliff_a": {
+  "ax": 0.5,
+  "h": 224,
+  "label": "현무암 절벽(왼쪽)",
+  "src": "assets/tileset-hd/lava/lava_cliff_a.png",
+  "w": 269
+ },
+ "lava_cliff_b": {
+  "ax": 0.5,
+  "h": 237,
+  "label": "현무암 절벽(넓은 대)",
+  "src": "assets/tileset-hd/lava/lava_cliff_b.png",
+  "w": 286
+ },
+ "lava_cliff_c": {
+  "ax": 0.5,
+  "h": 233,
+  "label": "현무암 절벽(오른쪽)",
+  "src": "assets/tileset-hd/lava/lava_cliff_c.png",
+  "w": 283
+ },
+ "lava_crater": {
+  "ax": 0.5,
+  "h": 298,
+  "label": "화산 분화구",
+  "src": "assets/tileset-hd/lava/lava_crater.png",
+  "w": 321
+ },
+ "lava_crystal_a": {
+  "ax": 0.5,
+  "h": 96,
+  "label": "불꽃 수정(작은)",
+  "src": "assets/tileset-hd/lava/lava_crystal_a.png",
+  "w": 82
+ },
+ "lava_crystal_b": {
+  "ax": 0.5,
+  "h": 109,
+  "label": "불꽃 수정(중)",
+  "src": "assets/tileset-hd/lava/lava_crystal_b.png",
+  "w": 109
+ },
+ "lava_crystal_c": {
+  "ax": 0.5,
+  "h": 121,
+  "label": "불꽃 수정(대)",
+  "src": "assets/tileset-hd/lava/lava_crystal_c.png",
+  "w": 115
+ },
+ "lava_crystal_d": {
+  "ax": 0.5,
+  "h": 112,
+  "label": "불꽃 수정(바위)",
+  "src": "assets/tileset-hd/lava/lava_crystal_d.png",
+  "w": 122
+ },
+ "lava_crystal_e": {
+  "ax": 0.5,
+  "h": 135,
+  "label": "불꽃 수정(무리)",
+  "src": "assets/tileset-hd/lava/lava_crystal_e.png",
+  "w": 121
+ },
+ "lava_crystal_f": {
+  "ax": 0.5,
+  "h": 114,
+  "label": "불꽃 수정(홑)",
+  "src": "assets/tileset-hd/lava/lava_crystal_f.png",
+  "w": 114
+ },
+ "lava_crystal_g": {
+  "ax": 0.5,
+  "h": 122,
+  "label": "불꽃 수정(쌍)",
+  "src": "assets/tileset-hd/lava/lava_crystal_g.png",
+  "w": 110
+ },
+ "lava_crystal_h": {
+  "ax": 0.5,
+  "h": 269,
+  "label": "불꽃 수정(큰 무리)",
+  "src": "assets/tileset-hd/lava/lava_crystal_h.png",
+  "w": 256
+ },
+ "lava_deadtree_a": {
+  "ax": 0.5,
+  "h": 326,
+  "label": "불탄 고목(굽은)",
+  "src": "assets/tileset-hd/lava/lava_deadtree_a.png",
+  "w": 205
+ },
+ "lava_deadtree_b": {
+  "ax": 0.5,
+  "h": 296,
+  "label": "불탄 고목(곧은)",
+  "src": "assets/tileset-hd/lava/lava_deadtree_b.png",
+  "w": 176
+ },
+ "lava_deadtree_c": {
+  "ax": 0.5,
+  "h": 239,
+  "label": "불탄 고목(잔가지)",
+  "src": "assets/tileset-hd/lava/lava_deadtree_c.png",
+  "w": 149
+ },
+ "lava_deadtree_d": {
+  "ax": 0.5,
+  "h": 329,
+  "label": "불탄 고목(가느다란)",
+  "src": "assets/tileset-hd/lava/lava_deadtree_d.png",
+  "w": 127
+ },
+ "lava_deadtree_e": {
+  "ax": 0.5,
+  "h": 235,
+  "label": "불탄 그루터기",
+  "src": "assets/tileset-hd/lava/lava_deadtree_e.png",
+  "w": 149
+ },
+ "lava_deadtree_f": {
+  "ax": 0.5,
+  "h": 341,
+  "label": "불탄 큰 고목",
+  "src": "assets/tileset-hd/lava/lava_deadtree_f.png",
+  "w": 175
+ },
+ "lava_deadtree_g": {
+  "ax": 0.5,
+  "h": 230,
+  "label": "불탄 고목(마른 가지)",
+  "src": "assets/tileset-hd/lava/lava_deadtree_g.png",
+  "w": 90
+ },
+ "lava_floor_a": {
+  "ax": 0.5,
+  "h": 173,
+  "label": "현무암 바닥(잔자갈)",
+  "src": "assets/tileset-hd/lava/lava_floor_a.png",
+  "w": 252
+ },
+ "lava_floor_a_patch": {
+  "ax": 0.5,
+  "h": 100,
+  "label": "현무암 바닥(잔자갈) 결 패치",
+  "src": "assets/tileset-hd/lava/lava_floor_a_patch.png",
+  "w": 146
+ },
+ "lava_floor_ash": {
+  "ax": 0.5,
+  "h": 175,
+  "label": "현무암 바닥(재)",
+  "src": "assets/tileset-hd/lava/lava_floor_ash.png",
+  "w": 256
+ },
+ "lava_floor_ash_patch": {
+  "ax": 0.5,
+  "h": 101,
+  "label": "현무암 바닥(재) 결 패치",
+  "src": "assets/tileset-hd/lava/lava_floor_ash_patch.png",
+  "w": 148
+ },
+ "lava_floor_b": {
+  "ax": 0.5,
+  "h": 175,
+  "label": "현무암 바닥(고른 돌)",
+  "src": "assets/tileset-hd/lava/lava_floor_b.png",
+  "w": 256
+ },
+ "lava_floor_b_patch": {
+  "ax": 0.5,
+  "h": 101,
+  "label": "현무암 바닥(고른 돌) 결 패치",
+  "src": "assets/tileset-hd/lava/lava_floor_b_patch.png",
+  "w": 148
+ },
+ "lava_floor_big": {
+  "ax": 0.5,
+  "h": 302,
+  "label": "현무암 바닥(큰 널판)",
+  "src": "assets/tileset-hd/lava/lava_floor_big.png",
+  "w": 302
+ },
+ "lava_floor_big_patch": {
+  "ax": 0.5,
+  "h": 175,
+  "label": "현무암 바닥(큰 널판) 결 패치",
+  "src": "assets/tileset-hd/lava/lava_floor_big_patch.png",
+  "w": 175
+ },
+ "lava_floor_c": {
+  "ax": 0.5,
+  "h": 171,
+  "label": "현무암 바닥(균열)",
+  "src": "assets/tileset-hd/lava/lava_floor_c.png",
+  "w": 252
+ },
+ "lava_floor_c_patch": {
+  "ax": 0.5,
+  "h": 99,
+  "label": "현무암 바닥(균열) 결 패치",
+  "src": "assets/tileset-hd/lava/lava_floor_c_patch.png",
+  "w": 146
+ },
+ "lava_floor_d": {
+  "ax": 0.5,
+  "h": 170,
+  "label": "현무암 바닥(자갈)",
+  "src": "assets/tileset-hd/lava/lava_floor_d.png",
+  "w": 256
+ },
+ "lava_floor_d_patch": {
+  "ax": 0.5,
+  "h": 98,
+  "label": "현무암 바닥(자갈) 결 패치",
+  "src": "assets/tileset-hd/lava/lava_floor_d_patch.png",
+  "w": 148
+ },
+ "lava_floor_e": {
+  "ax": 0.5,
+  "h": 173,
+  "label": "현무암 바닥(판)",
+  "src": "assets/tileset-hd/lava/lava_floor_e.png",
+  "w": 254
+ },
+ "lava_floor_e_patch": {
+  "ax": 0.5,
+  "h": 100,
+  "label": "현무암 바닥(판) 결 패치",
+  "src": "assets/tileset-hd/lava/lava_floor_e_patch.png",
+  "w": 147
+ },
+ "lava_floor_ember": {
+  "ax": 0.5,
+  "h": 176,
+  "label": "현무암 바닥(용암 균열)",
+  "src": "assets/tileset-hd/lava/lava_floor_ember.png",
+  "w": 256
+ },
+ "lava_floor_ember_patch": {
+  "ax": 0.5,
+  "h": 102,
+  "label": "현무암 바닥(용암 균열) 결 패치",
+  "src": "assets/tileset-hd/lava/lava_floor_ember_patch.png",
+  "w": 148
+ },
+ "lava_floor_f": {
+  "ax": 0.5,
+  "h": 168,
+  "label": "현무암 바닥(모래재)",
+  "src": "assets/tileset-hd/lava/lava_floor_f.png",
+  "w": 251
+ },
+ "lava_floor_f_patch": {
+  "ax": 0.5,
+  "h": 97,
+  "label": "현무암 바닥(모래재) 결 패치",
+  "src": "assets/tileset-hd/lava/lava_floor_f_patch.png",
+  "w": 145
+ },
+ "lava_floor_flow": {
+  "ax": 0.5,
+  "h": 329,
+  "label": "용암이 흐르는 바닥",
+  "src": "assets/tileset-hd/lava/lava_floor_flow.png",
+  "w": 316
+ },
+ "lava_floor_flow_patch": {
+  "ax": 0.5,
+  "h": 190,
+  "label": "용암이 흐르는 바닥 결 패치",
+  "src": "assets/tileset-hd/lava/lava_floor_flow_patch.png",
+  "w": 183
+ },
+ "lava_floor_g": {
+  "ax": 0.5,
+  "h": 173,
+  "label": "현무암 바닥(작은 돌)",
+  "src": "assets/tileset-hd/lava/lava_floor_g.png",
+  "w": 252
+ },
+ "lava_floor_g_patch": {
+  "ax": 0.5,
+  "h": 100,
+  "label": "현무암 바닥(작은 돌) 결 패치",
+  "src": "assets/tileset-hd/lava/lava_floor_g_patch.png",
+  "w": 146
+ },
+ "lava_floor_h": {
+  "ax": 0.5,
+  "h": 175,
+  "label": "현무암 바닥(이끼)",
+  "src": "assets/tileset-hd/lava/lava_floor_h.png",
+  "w": 255
+ },
+ "lava_floor_h_patch": {
+  "ax": 0.5,
+  "h": 101,
+  "label": "현무암 바닥(이끼) 결 패치",
+  "src": "assets/tileset-hd/lava/lava_floor_h_patch.png",
+  "w": 147
+ },
+ "lava_ledge": {
+  "ax": 0.5,
+  "h": 178,
+  "label": "현무암 바위 단",
+  "src": "assets/tileset-hd/lava/lava_ledge.png",
+  "w": 207
+ },
+ "lava_plateau": {
+  "ax": 0.5,
+  "h": 315,
+  "label": "용암 균열 바위판",
+  "src": "assets/tileset-hd/lava/lava_plateau.png",
+  "w": 304
+ },
+ "lava_pool": {
+  "ax": 0.5,
+  "h": 353,
+  "label": "용암 웅덩이(연기)",
+  "src": "assets/tileset-hd/lava/lava_pool.png",
+  "w": 310
+ },
+ "lava_river_a": {
+  "ax": 0.5,
+  "h": 517,
+  "label": "용암 강(곧은 줄기)",
+  "src": "assets/tileset-hd/lava/lava_river_a.png",
+  "w": 253
+ },
+ "lava_river_b": {
+  "ax": 0.5,
+  "h": 537,
+  "label": "용암 강(굽은 줄기)",
+  "src": "assets/tileset-hd/lava/lava_river_b.png",
+  "w": 258
+ },
+ "lava_river_c": {
+  "ax": 0.5,
+  "h": 408,
+  "label": "용암 강(짧은 줄기)",
+  "src": "assets/tileset-hd/lava/lava_river_c.png",
+  "w": 258
+ },
+ "lava_rock_a": {
+  "ax": 0.5,
+  "h": 126,
+  "label": "검은 바위(큰)",
+  "src": "assets/tileset-hd/lava/lava_rock_a.png",
+  "w": 139
+ },
+ "lava_rock_b": {
+  "ax": 0.5,
+  "h": 74,
+  "label": "검은 바위(작은)",
+  "src": "assets/tileset-hd/lava/lava_rock_b.png",
+  "w": 74
+ },
+ "lava_rock_c": {
+  "ax": 0.5,
+  "h": 96,
+  "label": "검은 자갈 바위",
+  "src": "assets/tileset-hd/lava/lava_rock_c.png",
+  "w": 85
+ },
+ "lava_rock_d": {
+  "ax": 0.5,
+  "h": 70,
+  "label": "검은 돌(작은)",
+  "src": "assets/tileset-hd/lava/lava_rock_d.png",
+  "w": 74
+ },
+ "lava_spike_a": {
+  "ax": 0.5,
+  "h": 168,
+  "label": "흑요석 가시(대)",
+  "src": "assets/tileset-hd/lava/lava_spike_a.png",
+  "w": 105
+ },
+ "lava_spike_b": {
+  "ax": 0.5,
+  "h": 179,
+  "label": "흑요석 가시(중)",
+  "src": "assets/tileset-hd/lava/lava_spike_b.png",
+  "w": 78
+ },
+ "lava_spike_c": {
+  "ax": 0.5,
+  "h": 174,
+  "label": "흑요석 가시(가는)",
+  "src": "assets/tileset-hd/lava/lava_spike_c.png",
+  "w": 64
+ },
+ "lava_spike_d": {
+  "ax": 0.5,
+  "h": 155,
+  "label": "흑요석 기둥",
+  "src": "assets/tileset-hd/lava/lava_spike_d.png",
+  "w": 80
+ },
+ "lava_spike_e": {
+  "ax": 0.5,
+  "h": 191,
+  "label": "흑요석 가시(홑)",
+  "src": "assets/tileset-hd/lava/lava_spike_e.png",
+  "w": 70
+ },
+ "lava_spike_f": {
+  "ax": 0.5,
+  "h": 203,
+  "label": "흑요석 가시 무리",
+  "src": "assets/tileset-hd/lava/lava_spike_f.png",
+  "w": 94
+ },
+ "lava_volcano": {
+  "ax": 0.5,
+  "h": 465,
+  "label": "불타는 화산(분화)",
+  "src": "assets/tileset-hd/lava/lava_volcano.png",
+  "w": 524
+ },
+ "lumina_crystal_a": {
+  "ax": 0.5,
+  "h": 274,
+  "label": "거대 마법 수정(무리)",
+  "src": "assets/tileset-hd/harbor_lumina/lumina_crystal_a.png",
+  "w": 262
+ },
+ "lumina_crystal_b": {
+  "ax": 0.5,
+  "h": 392,
+  "label": "거대 마법 수정(홑)",
+  "src": "assets/tileset-hd/harbor_lumina/lumina_crystal_b.png",
+  "w": 258
+ },
+ "lumina_crystal_c": {
+  "ax": 0.5,
+  "h": 452,
+  "label": "거대 마법 수정(빛나는)",
+  "src": "assets/tileset-hd/harbor_lumina/lumina_crystal_c.png",
+  "w": 215
+ },
+ "lumina_gate_a": {
+  "ax": 0.5,
+  "h": 273,
+  "label": "룬 차원문(기둥 넷)",
+  "src": "assets/tileset-hd/harbor_lumina/lumina_gate_a.png",
+  "w": 343
+ },
+ "lumina_gate_b": {
+  "ax": 0.5,
+  "h": 534,
+  "label": "룬 차원문(아치)",
+  "src": "assets/tileset-hd/harbor_lumina/lumina_gate_b.png",
+  "w": 425
+ },
+ "lumina_gate_c": {
+  "ax": 0.5,
+  "h": 533,
+  "label": "룬 차원문(석조 아치)",
+  "src": "assets/tileset-hd/harbor_lumina/lumina_gate_c.png",
+  "w": 464
+ },
+ "lumina_oasis": {
+  "ax": 0.5,
+  "h": 175,
+  "label": "수정 오아시스",
+  "src": "assets/tileset-hd/harbor_lumina/lumina_oasis.png",
+  "w": 232
+ },
+ "ruins_arch_a": {
+  "ax": 0.5,
+  "h": 426,
+  "label": "덩굴 낀 대아치",
+  "src": "assets/tileset-hd/ruins/ruins_arch_a.png",
+  "w": 349
+ },
+ "ruins_arch_b": {
+  "ax": 0.5,
+  "h": 407,
+  "label": "석조 아치",
+  "src": "assets/tileset-hd/ruins/ruins_arch_b.png",
+  "w": 264
+ },
+ "ruins_arch_c": {
+  "ax": 0.5,
+  "h": 617,
+  "label": "거대 석조 아치",
+  "src": "assets/tileset-hd/ruins/ruins_arch_c.png",
+  "w": 466
+ },
+ "ruins_column_a": {
+  "ax": 0.5,
+  "h": 366,
+  "label": "덩굴 낀 대리석 기둥",
+  "src": "assets/tileset-hd/ruins/ruins_column_a.png",
+  "w": 141
+ },
+ "ruins_column_b": {
+  "ax": 0.5,
+  "h": 428,
+  "label": "덩굴 낀 기둥 B",
+  "src": "assets/tileset-hd/ruins/ruins_column_b.png",
+  "w": 136
+ },
+ "ruins_column_c": {
+  "ax": 0.5,
+  "h": 477,
+  "label": "덩굴 낀 기둥 C",
+  "src": "assets/tileset-hd/ruins/ruins_column_c.png",
+  "w": 130
+ },
+ "ruins_column_short": {
+  "ax": 0.5,
+  "h": 253,
+  "label": "부러진 대리석 기둥",
+  "src": "assets/tileset-hd/ruins/ruins_column_short.png",
+  "w": 136
+ },
+ "ruins_column_stub": {
+  "ax": 0.5,
+  "h": 288,
+  "label": "부러진 기둥(짧은)",
+  "src": "assets/tileset-hd/ruins/ruins_column_stub.png",
+  "w": 135
+ },
+ "ruins_floor_a": {
+  "ax": 0.5,
+  "h": 222,
+  "label": "이끼 낀 석조 바닥(큰 돌)",
+  "src": "assets/tileset-hd/ruins/ruins_floor_a.png",
+  "w": 317
+ },
+ "ruins_floor_a_patch": {
+  "ax": 0.5,
+  "h": 106,
+  "label": "이끼 낀 석조 바닥(큰 돌) 결 패치",
+  "src": "assets/tileset-hd/ruins/ruins_floor_a_patch.png",
+  "w": 152
+ },
+ "ruins_floor_b": {
+  "ax": 0.5,
+  "h": 221,
+  "label": "이끼 낀 석조 바닥(판)",
+  "src": "assets/tileset-hd/ruins/ruins_floor_b.png",
+  "w": 317
+ },
+ "ruins_floor_b_patch": {
+  "ax": 0.5,
+  "h": 106,
+  "label": "이끼 낀 석조 바닥(판) 결 패치",
+  "src": "assets/tileset-hd/ruins/ruins_floor_b_patch.png",
+  "w": 152
+ },
+ "ruins_floor_c": {
+  "ax": 0.5,
+  "h": 220,
+  "label": "이끼 낀 석조 바닥(자갈)",
+  "src": "assets/tileset-hd/ruins/ruins_floor_c.png",
+  "w": 314
+ },
+ "ruins_floor_c_patch": {
+  "ax": 0.5,
+  "h": 105,
+  "label": "이끼 낀 석조 바닥(자갈) 결 패치",
+  "src": "assets/tileset-hd/ruins/ruins_floor_c_patch.png",
+  "w": 150
+ },
+ "ruins_floor_d": {
+  "ax": 0.5,
+  "h": 222,
+  "label": "이끼 낀 석조 바닥(금)",
+  "src": "assets/tileset-hd/ruins/ruins_floor_d.png",
+  "w": 319
+ },
+ "ruins_floor_d_patch": {
+  "ax": 0.5,
+  "h": 106,
+  "label": "이끼 낀 석조 바닥(금) 결 패치",
+  "src": "assets/tileset-hd/ruins/ruins_floor_d_patch.png",
+  "w": 153
+ },
+ "ruins_floor_e": {
+  "ax": 0.5,
+  "h": 217,
+  "label": "이끼 낀 석조 바닥(깬 돌)",
+  "src": "assets/tileset-hd/ruins/ruins_floor_e.png",
+  "w": 315
+ },
+ "ruins_floor_e_patch": {
+  "ax": 0.5,
+  "h": 104,
+  "label": "이끼 낀 석조 바닥(깬 돌) 결 패치",
+  "src": "assets/tileset-hd/ruins/ruins_floor_e_patch.png",
+  "w": 151
+ },
+ "ruins_floor_f": {
+  "ax": 0.5,
+  "h": 221,
+  "label": "이끼 낀 석조 바닥(작은 돌)",
+  "src": "assets/tileset-hd/ruins/ruins_floor_f.png",
+  "w": 313
+ },
+ "ruins_floor_f_patch": {
+  "ax": 0.5,
+  "h": 106,
+  "label": "이끼 낀 석조 바닥(작은 돌) 결 패치",
+  "src": "assets/tileset-hd/ruins/ruins_floor_f_patch.png",
+  "w": 150
+ },
+ "ruins_floor_g": {
+  "ax": 0.5,
+  "h": 210,
+  "label": "이끼 낀 석조 바닥(마모)",
+  "src": "assets/tileset-hd/ruins/ruins_floor_g.png",
+  "w": 316
+ },
+ "ruins_floor_g_patch": {
+  "ax": 0.5,
+  "h": 100,
+  "label": "이끼 낀 석조 바닥(마모) 결 패치",
+  "src": "assets/tileset-hd/ruins/ruins_floor_g_patch.png",
+  "w": 151
+ },
+ "ruins_floor_h": {
+  "ax": 0.5,
+  "h": 204,
+  "label": "이끼 낀 석조 바닥(풀)",
+  "src": "assets/tileset-hd/ruins/ruins_floor_h.png",
+  "w": 317
+ },
+ "ruins_floor_h_patch": {
+  "ax": 0.5,
+  "h": 97,
+  "label": "이끼 낀 석조 바닥(풀) 결 패치",
+  "src": "assets/tileset-hd/ruins/ruins_floor_h_patch.png",
+  "w": 152
+ },
+ "ruins_floor_i": {
+  "ax": 0.5,
+  "h": 211,
+  "label": "이끼 낀 석조 바닥(벽돌)",
+  "src": "assets/tileset-hd/ruins/ruins_floor_i.png",
+  "w": 321
+ },
+ "ruins_floor_i_patch": {
+  "ax": 0.5,
+  "h": 101,
+  "label": "이끼 낀 석조 바닥(벽돌) 결 패치",
+  "src": "assets/tileset-hd/ruins/ruins_floor_i_patch.png",
+  "w": 154
+ },
+ "ruins_floor_j": {
+  "ax": 0.5,
+  "h": 209,
+  "label": "이끼 낀 석조 바닥(틈)",
+  "src": "assets/tileset-hd/ruins/ruins_floor_j.png",
+  "w": 315
+ },
+ "ruins_floor_j_patch": {
+  "ax": 0.5,
+  "h": 100,
+  "label": "이끼 낀 석조 바닥(틈) 결 패치",
+  "src": "assets/tileset-hd/ruins/ruins_floor_j_patch.png",
+  "w": 151
+ },
+ "ruins_floor_k": {
+  "ax": 0.5,
+  "h": 220,
+  "label": "이끼 낀 석조 바닥(옅은 이끼)",
+  "src": "assets/tileset-hd/ruins/ruins_floor_k.png",
+  "w": 328
+ },
+ "ruins_floor_k_patch": {
+  "ax": 0.5,
+  "h": 105,
+  "label": "이끼 낀 석조 바닥(옅은 이끼) 결 패치",
+  "src": "assets/tileset-hd/ruins/ruins_floor_k_patch.png",
+  "w": 157
+ },
+ "ruins_gate": {
+  "ax": 0.5,
+  "h": 350,
+  "label": "이끼 낀 성문",
+  "src": "assets/tileset-hd/ruins/ruins_gate.png",
+  "w": 295
+ },
+ "ruins_plaza_a": {
+  "ax": 0.5,
+  "h": 328,
+  "label": "이끼 낀 돌 회랑(긴 것)",
+  "src": "assets/tileset-hd/ruins/ruins_plaza_a.png",
+  "w": 527
+ },
+ "ruins_plaza_b": {
+  "ax": 0.5,
+  "h": 322,
+  "label": "이끼 낀 돌 회랑(넓은 것)",
+  "src": "assets/tileset-hd/ruins/ruins_plaza_b.png",
+  "w": 489
+ },
+ "ruins_statue_a": {
+  "ax": 0.5,
+  "h": 483,
+  "label": "기사 석상(대)",
+  "src": "assets/tileset-hd/ruins/ruins_statue_a.png",
+  "w": 209
+ },
+ "ruins_statue_b": {
+  "ax": 0.5,
+  "h": 455,
+  "label": "기사 석상(검)",
+  "src": "assets/tileset-hd/ruins/ruins_statue_b.png",
+  "w": 186
+ },
+ "ruins_statue_c": {
+  "ax": 0.5,
+  "h": 306,
+  "label": "기사 석상(소)",
+  "src": "assets/tileset-hd/ruins/ruins_statue_c.png",
+  "w": 161
+ },
+ "ruins_throne": {
+  "ax": 0.5,
+  "h": 392,
+  "label": "고대 왕좌",
+  "src": "assets/tileset-hd/ruins/ruins_throne.png",
+  "w": 292
+ },
+ "ruins_throne_grand": {
+  "ax": 0.5,
+  "h": 636,
+  "label": "계단 위 대왕좌",
+  "src": "assets/tileset-hd/ruins/ruins_throne_grand.png",
+  "w": 504
+ },
+ "ruins_tower": {
+  "ax": 0.5,
+  "h": 329,
+  "label": "무너진 성탑",
+  "src": "assets/tileset-hd/ruins/ruins_tower.png",
+  "w": 286
+ },
+ "ruins_wall_a": {
+  "ax": 0.5,
+  "h": 336,
+  "label": "부서진 성벽(긴)",
+  "src": "assets/tileset-hd/ruins/ruins_wall_a.png",
+  "w": 324
+ },
+ "ruins_wall_b": {
+  "ax": 0.5,
+  "h": 375,
+  "label": "부서진 성벽(계단)",
+  "src": "assets/tileset-hd/ruins/ruins_wall_b.png",
+  "w": 360
+ },
+ "ruins_wall_window": {
+  "ax": 0.5,
+  "h": 268,
+  "label": "부서진 성벽(창)",
+  "src": "assets/tileset-hd/ruins/ruins_wall_window.png",
+  "w": 291
+ },
+ "swamp_mud_a": {
+  "ax": 0.5,
+  "h": 273,
+  "label": "진흙 바닥(돌)",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_mud_a.png",
+  "w": 274
+ },
+ "swamp_mud_a_patch": {
+  "ax": 0.5,
+  "h": 131,
+  "label": "진흙 바닥(돌) 결 패치",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_mud_a_patch.png",
+  "w": 131
+ },
+ "swamp_mud_b": {
+  "ax": 0.5,
+  "h": 274,
+  "label": "진흙 바닥(이끼)",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_mud_b.png",
+  "w": 272
+ },
+ "swamp_mud_b_patch": {
+  "ax": 0.5,
+  "h": 131,
+  "label": "진흙 바닥(이끼) 결 패치",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_mud_b_patch.png",
+  "w": 130
+ },
+ "swamp_mud_c": {
+  "ax": 0.5,
+  "h": 273,
+  "label": "진흙 바닥(판)",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_mud_c.png",
+  "w": 274
+ },
+ "swamp_mud_c_patch": {
+  "ax": 0.5,
+  "h": 131,
+  "label": "진흙 바닥(판) 결 패치",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_mud_c_patch.png",
+  "w": 131
+ },
+ "swamp_poison_a": {
+  "ax": 0.5,
+  "h": 271,
+  "label": "보라 독 늪지(작은 웅덩이)",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_poison_a.png",
+  "w": 278
+ },
+ "swamp_poison_a_patch": {
+  "ax": 0.5,
+  "h": 130,
+  "label": "보라 독 늪지(작은 웅덩이) 결 패치",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_poison_a_patch.png",
+  "w": 133
+ },
+ "swamp_poison_b": {
+  "ax": 0.5,
+  "h": 267,
+  "label": "보라 독 늪지(넓은)",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_poison_b.png",
+  "w": 275
+ },
+ "swamp_poison_b_patch": {
+  "ax": 0.5,
+  "h": 128,
+  "label": "보라 독 늪지(넓은) 결 패치",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_poison_b_patch.png",
+  "w": 132
+ },
+ "swamp_poison_c": {
+  "ax": 0.5,
+  "h": 274,
+  "label": "보라 독 늪지(번진)",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_poison_c.png",
+  "w": 277
+ },
+ "swamp_poison_c_patch": {
+  "ax": 0.5,
+  "h": 131,
+  "label": "보라 독 늪지(번진) 결 패치",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_poison_c_patch.png",
+  "w": 132
+ },
+ "swamp_poison_d": {
+  "ax": 0.5,
+  "h": 281,
+  "label": "보라 독 늪지(웅덩이)",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_poison_d.png",
+  "w": 281
+ },
+ "swamp_poison_d_patch": {
+  "ax": 0.5,
+  "h": 134,
+  "label": "보라 독 늪지(웅덩이) 결 패치",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_poison_d_patch.png",
+  "w": 134
+ },
+ "swamp_ribs": {
+  "ax": 0.5,
+  "h": 242,
+  "label": "용 갈비뼈 화석",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_ribs.png",
+  "w": 289
+ },
+ "swamp_skull_a": {
+  "ax": 0.5,
+  "h": 352,
+  "label": "용 두개골(정면)",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_skull_a.png",
+  "w": 351
+ },
+ "swamp_skull_b": {
+  "ax": 0.5,
+  "h": 349,
+  "label": "용 두개골(옆)",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_skull_b.png",
+  "w": 346
+ },
+ "swamp_skull_side": {
+  "ax": 0.5,
+  "h": 451,
+  "label": "용 두개골+척추 화석",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_skull_side.png",
+  "w": 517
+ },
+ "swamp_tree_a": {
+  "ax": 0.5,
+  "h": 343,
+  "label": "뒤틀린 고목(이끼)",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_tree_a.png",
+  "w": 320
+ },
+ "swamp_tree_b": {
+  "ax": 0.5,
+  "h": 329,
+  "label": "뒤틀린 고목(넓은)",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_tree_b.png",
+  "w": 325
+ },
+ "swamp_tree_big": {
+  "ax": 0.5,
+  "h": 713,
+  "label": "뒤틀린 거목",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_tree_big.png",
+  "w": 486
+ },
+ "swamp_tree_c": {
+  "ax": 0.5,
+  "h": 341,
+  "label": "뒤틀린 고목(가지)",
+  "src": "assets/tileset-hd/swamp_canyon/swamp_tree_c.png",
+  "w": 287
+ },
+ "ui_arrow": {
+  "ax": 0.5,
+  "h": 58,
+  "label": "다음 화살표(▶)",
+  "src": "assets/tileset-hd/ui/ui_arrow.png",
+  "w": 42
+ },
+ "ui_arrow_alt": {
+  "ax": 0.5,
+  "h": 62,
+  "label": "다음 화살표(작은 것)",
+  "src": "assets/tileset-hd/ui/ui_arrow_alt.png",
+  "w": 37
+ },
+ "ui_choicebar": {
+  "ax": 0.5,
+  "h": 97,
+  "label": "선택지 버튼 바",
+  "src": "assets/tileset-hd/ui/ui_choicebar.png",
+  "w": 990
+ },
+ "ui_close": {
+  "ax": 0.5,
+  "h": 68,
+  "label": "닫기 버튼(X)",
+  "src": "assets/tileset-hd/ui/ui_close.png",
+  "w": 80
+ },
+ "ui_nameplate": {
+  "ax": 0.5,
+  "h": 114,
+  "label": "이름표 장식판",
+  "src": "assets/tileset-hd/ui/ui_nameplate.png",
+  "w": 434
+ },
+ "ui_panel": {
+  "ax": 0.5,
+  "h": 424,
+  "label": "대화창 패널(마호가니·금테)",
+  "src": "assets/tileset-hd/ui/ui_panel.png",
+  "w": 990
+ }
+}

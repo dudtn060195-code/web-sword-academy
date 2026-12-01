@@ -1407,17 +1407,27 @@ const REGIONS = {
         rock: [74, 78, 100], rockL: [92, 96, 120], rockD: [58, 60, 80],
         woods: [26, 28, 46], woodsL: [36, 38, 60], woodsD: [17, 19, 33]
       },
-      ground: { grass: 'grassD', path: 'dirt', path2: 'dirt', patWeight: 0.42, mul: [0.58, 0.54, 0.88], wash: [60, 50, 108, 0.5] },
+      /* 2026-12-01 (2) — 영무 님 늪지 시트: 진흙 결 바닥 + 보라 독 늪지 */
+      ground: {
+        grass: 'hd_swamp_mud_a_patch', grassBright: 'hd_swamp_mud_b_patch', path: 'hd_swamp_mud_c_patch',
+        stone: 'hd_swamp_mud_b_patch', rock: 'hd_canyon_dirt_b_patch', water: 'hd_swamp_poison_b_patch',
+        patWeight: 0.92, mul: [0.8, 0.74, 0.98], wash: [72, 58, 118, 0.26]
+      },
       // 밤·안개의 은은한 보랏빛 막
       veil: { color: 0x5a4a92, alpha: 0.2 },
-      // Step 9 — 나무·바위·장식에 곱하는 밤빛
-      treeTint: 0x6e68a4, rockTint: 0x8686c2, propTint: 0xa4a0d0,
+      // Step 9 — 나무·바위·장식에 곱하는 밤빛 (새 그림은 이미 어두워 밝게 곱합니다)
+      treeTint: 0xb4aee0, rockTint: 0xc0bce8, propTint: 0xd8d4f4,
+      /* 2026-12-01 (2) — 뒤틀린 고목이 늪지 숲이 됩니다. */
+      treeArt: ['swamp_tree_a', 'swamp_tree_b', 'swamp_tree_c'],
+      treeScale: 0.42,
+      rockArt: ['canyon_butte_e', 'lava_rock_b'],
+      rockScale: 0.26,
       // 미니맵 색 (지역 분위기에 맞춰)
       mini: { 0: '#3a405e', 1: '#5c5070', 2: '#6e6a84', 3: '#2c3560', 4: '#4a3a56', 5: '#20243a', 6: '#55506e' },
       ponds: [
-        { x: 12, y: 10.5, r: 3.0 }, { x: 24, y: 10.0, r: 2.6 },
+        { x: 12, y: 10.5, r: 2.6 }, { x: 24, y: 10.0, r: 2.6 },
         { x: 33, y: 26.0, r: 3.2 }, { x: 10, y: 29.0, r: 2.6 },
-        { x: 17, y: 29.5, r: 2.2 }, { x: 28, y: 29.5, r: 2.0 }
+        { x: 17, y: 29.5, r: 1.9 }, { x: 28, y: 29.5, r: 2.0 }
       ],
       // 늪길 — 서쪽 숲 성문에서 동쪽 협곡 성문까지 물웅덩이 사이로 굽이칩니다
       lanes: [
@@ -1432,10 +1442,11 @@ const REGIONS = {
       ],
       trees: {
         border: true,
-        variants: [1, 1, 0],
+        variants: [1, 1, 2],
         clear: [
           [5.4, 20, 2.6], [36.6, 19, 2.8],
           [25.0, 24.0, 3.0],           // 갑옷이 잠긴 진흙터
+          [13.0, 13.0, 2.0], [18.0, 27.0, 1.8],   // 몬스터 궤도(수렁) — 나무를 비웠습니다
           [9, 18, 1.8], [20, 18, 1.8], [31, 18, 1.8]
         ],
         clusters: [
@@ -1445,18 +1456,27 @@ const REGIONS = {
           [8, 32], [15, 34], [24, 31]
         ]
       },
-      // 쓰러진 유적 기둥·이끼 낀 돌담 — 늪에 반쯤 잠긴 옛 구조물
+      // 2026-12-01 (2) — 영무 님 늪지 시트의 용 두개골·갈비뼈 화석과 뒤틀린 고목
       props: [
-        { look: 'ruin_column', x: 18.4, y: 12.6, s: 0.95 },
-        { look: 'ruin_pillar_broken', x: 22.6, y: 13.4, s: 0.9, flip: true },
-        { look: 'ruin_wall_block', x: 13.2, y: 22.8, s: 0.85 },
-        { look: 'ruin_wall_long', x: 29.4, y: 22.6, s: 0.7 },
-        { look: 'ruin_block', x: 21.0, y: 25.6, s: 0.7 },
-        { look: 'plant_c', x: 15.0, y: 16.4, s: 0.75 },
-        { look: 'plant_b', x: 24.0, y: 17.6, s: 0.7 },
-        { look: 'bush_a', x: 30.6, y: 17.0, s: 0.8 },
-        { look: 'bush_b', x: 11.6, y: 16.8, s: 0.75 },
-        { look: 'plant_a', x: 26.4, y: 26.4, s: 0.8 }
+        /* 늪 한가운데, 진흙에 반쯤 잠긴 용의 두개골 — 오래된 갑옷이 기대어 있습니다 */
+        { look: 'hd_swamp_skull_a', x: 25.4, y: 24.6, w: 196 },
+        { look: 'hd_swamp_skull_b', x: 18.8, y: 29.2, w: 168, flip: true },
+        { look: 'hd_swamp_skull_side', x: 31.6, y: 12.6, w: 236 },
+        { look: 'hd_swamp_ribs', x: 13.0, y: 29.6, w: 132 },
+        { look: 'hd_swamp_ribs', x: 34.6, y: 24.4, w: 118, flip: true },
+        /* 큰 고목 — 숲 테두리 안쪽에 우뚝 선 늪의 주인들 */
+        { look: 'hd_swamp_tree_big', x: 8.4, y: 13.6, h: 196 },
+        { look: 'hd_swamp_tree_a', x: 20.6, y: 12.8, h: 148 },
+        { look: 'hd_swamp_tree_b', x: 33.2, y: 14.4, h: 150, flip: true },
+        { look: 'hd_swamp_tree_c', x: 6.6, y: 26.4, h: 140 },
+        { look: 'hd_swamp_tree_a', x: 36.4, y: 28.4, h: 150, flip: true },
+        { look: 'hd_swamp_tree_b', x: 15.6, y: 20.6, h: 128, flip: true },
+        /* 독 늪지의 보랏빛 빛무리 */
+        { glow: true, x: 12, y: 10.5, s: 1.3, color: 0x9a4ae0, alpha: 0.26 },
+        { glow: true, x: 24, y: 10.0, s: 1.2, color: 0x9a4ae0, alpha: 0.22 },
+        { glow: true, x: 33, y: 26.0, s: 1.3, color: 0x8a3ad0, alpha: 0.22 },
+        { glow: true, x: 10, y: 29.0, s: 1.2, color: 0x9a4ae0, alpha: 0.2 },
+        { glow: true, x: 25.4, y: 24.0, s: 0.9, color: 0x7ad0c0, alpha: 0.16 }
       ],
       gates: [
         { x: 3.4, y: 20.0, label: '← 비밀의 숲' },
@@ -1497,11 +1517,21 @@ const REGIONS = {
         rock: [98, 82, 72], rockL: [120, 100, 88], rockD: [72, 58, 50],
         woods: [48, 36, 28], woodsL: [64, 48, 36], woodsD: [32, 24, 18]
       },
-      ground: { grass: 'dirt', path: 'stone', rock: 'dirt', patWeight: 0.5, mul: [0.62, 0.5, 0.44], wash: [74, 40, 30, 0.42] },
+      /* 2026-12-01 (2) — 영무 님 협곡 시트: 마른 낙엽·자갈 바닥 + 붉은 협곡 바위 */
+      ground: {
+        grass: 'hd_canyon_dirt_a_patch', grassBright: 'hd_canyon_dirt_b_patch', path: 'hd_canyon_dirt_b_patch',
+        stone: 'hd_canyon_dirt_a_patch', rock: 'hd_swamp_mud_c_patch', water: 'hd_canyon_poison_patch',
+        patWeight: 0.92, mul: [0.94, 0.8, 0.72], wash: [86, 48, 36, 0.22]
+      },
       // 바닥에서 올라오는 열기
       veil: { color: 0x7a3018, alpha: 0.15 },
       // Step 9 — 어두운 바위에 붉은 기운 (횃불·용의 열기)
-      treeTint: 0xa08268, rockTint: 0xb89078, propTint: 0xd0a084,
+      treeTint: 0xc0a088, rockTint: 0xd8b098, propTint: 0xe8c0a4,
+      /* 2026-12-01 (2) — 협곡의 붉은 바위탑과 마른 고목 */
+      treeArt: ['lava_deadtree_b', 'lava_deadtree_a', 'swamp_tree_c'],
+      treeScale: 0.4,
+      rockArt: ['canyon_butte_a', 'canyon_butte_b', 'canyon_butte_c', 'canyon_spires'],
+      rockScale: 0.34,
       mini: { 0: '#6a4c3c', 1: '#5e5048', 2: '#50463e', 3: '#3f5460', 4: '#4a3a30', 5: '#2e241c', 6: '#7a624e' },
       // 협곡 통로 — 돌계단이 놓인 길 (바위는 길 위로 올라오지 않습니다)
       rockKeepsPath: true,
@@ -1520,21 +1550,28 @@ const REGIONS = {
       ],
       trees: {
         border: true,
-        variants: [1, 1, 0],
+        variants: [1, 1, 2],
         clear: [[5.4, 19, 2.6], [36.6, 18, 2.8], [35.0, 24.5, 3.4]],
         clusters: [[2, 18], [1, 26], [40, 18], [41, 25]]
       },
+      // 2026-12-01 (2) — 영무 님 협곡 시트: 용의 두개골·갈비뼈 화석과 붉은 바위탑
       props: [
-        { look: 'ruin_stairs', x: 12.6, y: 17.6, s: 0.72 },
-        { look: 'ruin_stairs', x: 24.4, y: 17.0, s: 0.72, flip: true },
-        { look: 'ruin_column', x: 18.6, y: 17.4, s: 0.95 },
-        { look: 'ruin_pillar_broken', x: 29.0, y: 15.6, s: 0.9 },
-        { look: 'ruin_column', x: 8.0, y: 21.4, s: 0.85, flip: true },
-        { look: 'ruin_block', x: 15.6, y: 21.6, s: 0.75 },
-        { look: 'ruin_block', x: 33.4, y: 20.4, s: 0.7 },
-        { look: 'bush_a', x: 10.4, y: 20.2, s: 0.7 },
-        { look: 'plant_c', x: 26.0, y: 21.8, s: 0.7 },
-        // 용의 열기 — 바위 벽 아래에서 붉게 비치는 빛 (가산 발광)
+        /* 협곡 길목에 쓰러진 용의 화석 — 이 협곡의 이름이 된 자리 */
+        { look: 'hd_swamp_skull_side', x: 21.2, y: 16.2, w: 300 },
+        { look: 'hd_swamp_skull_b', x: 9.4, y: 18.8, w: 168 },
+        { look: 'hd_swamp_ribs', x: 30.8, y: 16.6, w: 148, flip: true },
+        /* 붉은 바위탑·골짜기 벽 — 걷는 길을 따라 깎아지른 협곡 */
+        { look: 'hd_canyon_butte_a', x: 13.6, y: 22.6, h: 150 },
+        { look: 'hd_canyon_butte_b', x: 27.0, y: 22.8, h: 150, flip: true },
+        { look: 'hd_canyon_butte_c', x: 6.8, y: 13.4, h: 140 },
+        { look: 'hd_canyon_butte_d', x: 35.2, y: 23.4, h: 140, flip: true },
+        { look: 'hd_canyon_butte_e', x: 33.0, y: 12.0, h: 132 },
+        { look: 'hd_canyon_spires', x: 16.4, y: 24.6, w: 210 },
+        { look: 'hd_canyon_spires', x: 24.6, y: 12.2, w: 200, flip: true },
+        /* 마른 고목 */
+        { look: 'hd_swamp_tree_c', x: 30.0, y: 21.4, h: 140 },
+        { look: 'hd_lava_deadtree_d', x: 7.6, y: 21.0, h: 128, flip: true },
+        /* 용의 열기 — 바위 벽 아래에서 붉게 비치는 빛 (가산 발광) */
         { glow: true, x: 16.6, y: 21.0, s: 1.0, color: 0xff7a3a, alpha: 0.42 },
         { glow: true, x: 30.6, y: 12.2, s: 0.8, color: 0xff8a4a, alpha: 0.34 },
         { glow: true, x: 6.4, y: 15.4, s: 0.7, color: 0xff6a30, alpha: 0.3 },
@@ -1569,7 +1606,7 @@ const REGIONS = {
       w: 40,
       h: 38,
       palette: {
-        grass: [194, 208, 228], grassL: [214, 226, 242], grassD: [174, 188, 212],
+        grass: [201, 214, 233], grassL: [203, 216, 235], grassD: [199, 212, 231],
         tuft: [158, 174, 200], flower: [208, 222, 244],
         path: [168, 174, 190], pathL: [188, 192, 206], pathD: [150, 156, 172],
         waterM: [124, 158, 200], waterL: [156, 190, 220], waterHi: [208, 232, 250], foam: [234, 246, 254],
@@ -1577,12 +1614,21 @@ const REGIONS = {
         rock: [124, 132, 152], rockL: [150, 158, 176], rockD: [102, 110, 128],
         woods: [56, 66, 88], woodsL: [72, 84, 108], woodsD: [40, 48, 66]
       },
-      // 설원 — 돌 결을 밝히고 파스텔 블루 안개를 덮습니다
-      ground: { grass: 'stone', path: 'dirt', patWeight: 0.5, mul: [1.02, 1.1, 1.3], wash: [216, 230, 252, 0.56] },
+      /* 2026-12-01 (2) — 영무 님 설원 시트: 눈·얼음 바닥 결 */
+      ground: {
+        grass: 'hd_glacier_snow_a_patch', grassBright: 'hd_glacier_snow_c_patch', path: 'hd_glacier_snow_b_patch',
+        stone: 'hd_glacier_snow_rock_b_patch', rock: 'hd_glacier_snow_rock_a_patch', water: 'hd_glacier_ice_c_patch',
+        patWeight: 0.42, mul: [1.0, 1.02, 1.08], wash: [226, 238, 252, 0.3]
+      },
       // 차가운 파스텔 블루 안개
       veil: { color: 0x9ec4e8, alpha: 0.14 },
       // Step 9 — 서리빛 (전나무와 바위에 찬 기운)
-      treeTint: 0x7690b4, rockTint: 0xc6daf0, propTint: 0xdcecfa,
+      treeTint: 0xa8bcd8, rockTint: 0xd6e8fa, propTint: 0xe8f4ff,
+      /* 2026-12-01 (2) — 눈 덮인 소나무·설원 바위 */
+      treeArt: ['glacier_pine_a', 'glacier_pine_b'],
+      treeScale: 0.4,
+      rockArt: ['glacier_rock_b', 'glacier_rock_c', 'glacier_rock_a'],
+      rockScale: 0.32,
       mini: { 0: '#bccbdd', 1: '#a9b4c4', 2: '#98a4b6', 3: '#7ea8cf', 4: '#5c6a7a', 5: '#31404f', 6: '#8e9cae' },
       ponds: [{ x: 32, y: 7.5, r: 3.6 }, { x: 11, y: 28.5, r: 3.0 }, { x: 24, y: 29.5, r: 2.4 }],
       lanes: [{ pts: [[3, 20], [9, 17], [15, 20], [21, 16], [27, 19], [31, 15], [36, 12]], w: 2.6 }],
@@ -1594,24 +1640,36 @@ const REGIONS = {
       ],
       trees: {
         border: true,
-        variants: [2, 2, 2, 0],       // 전나무 숲
-        clear: [[5.4, 20, 2.6], [36.6, 12, 2.8], [30, 22, 2.4]],
+        variants: [0, 1, 0, 1],       // 전나무 숲
+        clear: [[5.4, 20, 2.6], [36.6, 12, 2.8], [30, 22, 2.4], [31, 24, 3.4]],
         clusters: [
           [6, 12], [10, 8], [14, 6], [20, 6], [26, 6], [33, 12],
           [7, 24], [13, 22], [20, 24], [26, 25], [31, 27],
           [5, 34], [10, 34], [18, 35], [24, 33], [30, 34], [36, 33]
         ]
       },
+      /* 2026-12-01 (2) — 영무 님 설원 시트: 빙하 절벽·거대 얼음 수정·눈 덮인 아치 */
       props: [
-        { look: 'ruin_column', x: 22.4, y: 12.2, s: 0.85 },
-        { look: 'ruin_wall_block', x: 6.4, y: 14.6, s: 0.7 },
-        { look: 'plant_b', x: 12.6, y: 15.6, s: 0.6 },
-        { look: 'plant_c', x: 25.0, y: 21.6, s: 0.65 },
-        { look: 'bush_a', x: 33.0, y: 15.6, s: 0.65 },
-        { look: 'rock_mossy', x: 20.0, y: 20.4, s: 1.0 },
-        { look: 'ruin_column', x: 14.6, y: 22.6, s: 1.05 },
-        { look: 'ruin_pillar_broken', x: 27.4, y: 24.6, s: 1.0 },
-        { look: 'ruin_arch', x: 19.6, y: 30.6, s: 0.95 }
+        /* 설원 한가운데의 거대 얼음 수정 — 서리 봉우리의 표적 */
+        { look: 'hd_glacier_crystal_a', x: 19.6, y: 12.6, h: 232 },
+        { look: 'hd_glacier_crystal_b', x: 27.4, y: 24.6, h: 122, flip: true },
+        { look: 'hd_glacier_crystal_b', x: 12.0, y: 21.4, h: 96 },
+        /* 빙하 절벽 — 설원을 두른 얼음 벽 */
+        { look: 'hd_glacier_cliff_a', x: 5.6, y: 13.4, h: 300 },
+        { look: 'hd_glacier_cliff_b', x: 34.6, y: 20.4, h: 190, flip: true },
+        { look: 'hd_glacier_cliff_b', x: 8.4, y: 26.4, h: 170 },
+        { look: 'hd_glacier_cliff_a', x: 30.4, y: 8.6, h: 250, flip: true },
+        /* 눈 덮인 아치·바위 */
+        { look: 'hd_glacier_arch_b', x: 19.6, y: 30.6, h: 190 },
+        { look: 'hd_glacier_arch_a', x: 33.4, y: 13.4, h: 156, flip: true },
+        { look: 'hd_glacier_rock_c', x: 15.6, y: 17.8, h: 118 },
+        { look: 'hd_glacier_rock_a', x: 20.8, y: 21.0, h: 72 },
+        { look: 'hd_glacier_pine_a', x: 24.6, y: 13.6, h: 168 },
+        { look: 'hd_glacier_pine_b', x: 13.4, y: 25.6, h: 150, flip: true },
+        /* 얼음 수정의 푸른 빛 */
+        { glow: true, x: 19.6, y: 12.0, s: 1.2, color: 0x9fdcff, alpha: 0.3 },
+        { glow: true, x: 27.4, y: 24.2, s: 0.8, color: 0xb8ecff, alpha: 0.22 },
+        { glow: true, x: 12.0, y: 21.0, s: 0.7, color: 0xb8ecff, alpha: 0.2 }
       ],
       gates: [
         { x: 3.4, y: 20.0, label: '← 용굴 협곡' },
@@ -1652,11 +1710,21 @@ const REGIONS = {
         rock: [118, 126, 148], rockL: [142, 150, 172], rockD: [98, 106, 128],
         woods: [48, 58, 80], woodsL: [64, 76, 100], woodsD: [36, 44, 62]
       },
-      ground: { grass: 'grassD', path: 'stone', patWeight: 0.45, mul: [0.9, 1.0, 1.2], wash: [200, 218, 244, 0.56] },
+      /* 2026-12-01 (2) — 영무 님 고대 유적 시트: 이끼 낀 석조 바닥에 서리를 덮었습니다 */
+      ground: {
+        grass: 'hd_ruins_floor_a_patch', grassBright: 'hd_ruins_floor_d_patch', path: 'hd_ruins_floor_i_patch',
+        stone: 'hd_ruins_floor_b_patch', rock: 'hd_ruins_floor_k_patch', water: 'hd_glacier_ice_c_patch',
+        patWeight: 0.94, mul: [0.94, 1.0, 1.12], wash: [204, 222, 248, 0.3]
+      },
       // 얼어붙은 유적의 푸른 기운
       veil: { color: 0x8fb4e0, alpha: 0.18 },
       // Step 9 — 얼어붙은 유적의 푸른 기운
-      treeTint: 0x7c96bc, rockTint: 0xd0e0f4, propTint: 0xe2f0fc,
+      treeTint: 0xa8c0dc, rockTint: 0xd8e8fc, propTint: 0xe8f4ff,
+      /* 2026-12-01 (2) — 얼어붙은 대리석 기둥과 눈 덮인 소나무 */
+      treeArt: ['glacier_pine_a', 'glacier_pine_b'],
+      treeScale: 0.38,
+      rockArt: ['glacier_rock_b', 'glacier_rock_a', 'ruins_column_stub'],
+      rockScale: 0.3,
       mini: { 0: '#a8bbd0', 1: '#adbccf', 2: '#b4c3d6', 3: '#7fa8d0', 4: '#6c7c92', 5: '#324054', 6: '#8fa0b4' },
       // 중앙의 폐허 광장 (얼어붙은 제단이 서는 자리)
       plaza: { x: 19, y: 17, r: 6.0 },
@@ -1664,33 +1732,40 @@ const REGIONS = {
       roads: [{ x0: 0, y0: 15, x1: 5, y1: 19 }],
       rocks: [
         { x: 7, y: 8, r: 1.5 }, { x: 30, y: 8, r: 1.6 }, { x: 6, y: 27, r: 1.4 },
-        { x: 31, y: 27, r: 1.5 }, { x: 11, y: 25, r: 1.2, v: 2 }
+        { x: 31, y: 27, r: 1.5 }, { x: 8.4, y: 26.6, r: 1.0, v: 2 }
       ],
       trees: {
         border: true,
-        variants: [2, 2, 0],
+        variants: [0, 1, 0],
         clear: [[5.4, 17, 2.6], [19, 17, 9.0], [19, 11, 3.0]],
         clusters: [[5, 6], [12, 5], [26, 5], [33, 7], [4, 15], [34, 15], [6, 31], [15, 32], [24, 32], [32, 31]]
       },
-      // 웅장한 아치 성문 · 돌기둥 · 돌계단 · 중앙 제단 · 용 비석
+      // 웅장한 아치 · 돌기둥 · 기사 석상 · 중앙의 얼어붙은 제단 (2026-12-01 (2) 영무 님 유적 시트)
       props: [
-        { look: 'ruin_arch', x: 19, y: 11.0, s: 1.15 },
-        { look: 'ruin_wall_long', x: 11.6, y: 9.6, s: 0.75 },
-        { look: 'ruin_wall_long', x: 26.4, y: 9.6, s: 0.75, flip: true },
-        { look: 'ruin_column', x: 13.2, y: 13.6, s: 1.0 },
-        { look: 'ruin_column', x: 24.8, y: 13.6, s: 1.0 },
-        { look: 'ruin_column', x: 12.6, y: 20.6, s: 0.95, flip: true },
-        { look: 'ruin_column', x: 25.4, y: 20.6, s: 0.95 },
-        { look: 'ruin_stairs', x: 19, y: 23.0, s: 0.85 },
-        { look: 'relic_stele', x: 19, y: 18.0, s: 0.9 },
-        { look: 'ruin_block', x: 16.4, y: 17.6, s: 0.8 },
-        { look: 'ruin_block', x: 21.6, y: 17.6, s: 0.8 },
-        { look: 'ruin_pillar_broken', x: 7.8, y: 19.6, s: 0.8 },
-        { look: 'ruin_block', x: 30.2, y: 20.2, s: 0.7 },
-        { look: 'ruin_column', x: 16.4, y: 15.6, s: 1.05 },
-        { look: 'ruin_column', x: 21.6, y: 15.6, s: 1.05 },
-        { look: 'ruin_wall_block', x: 13.0, y: 24.0, s: 0.85 },
-        { look: 'ruin_wall_block', x: 25.0, y: 24.0, s: 0.85, flip: true }
+        { look: 'hd_ruins_arch_c', x: 19, y: 11.2, h: 232 },
+        { look: 'hd_ruins_arch_a', x: 11.0, y: 20.6, h: 176 },
+        { look: 'hd_ruins_arch_b', x: 27.0, y: 21.4, h: 168, flip: true },
+        { look: 'hd_ruins_wall_a', x: 7.4, y: 10.4, w: 150 },
+        { look: 'hd_ruins_wall_b', x: 30.6, y: 10.2, w: 158, flip: true },
+        { look: 'hd_ruins_tower', x: 4.8, y: 14.6, h: 138 },
+        { look: 'hd_ruins_column_a', x: 13.4, y: 13.8, h: 148 },
+        { look: 'hd_ruins_column_a', x: 24.6, y: 13.8, h: 148, flip: true },
+        { look: 'hd_ruins_column_b', x: 12.8, y: 20.8, h: 136 },
+        { look: 'hd_ruins_column_c', x: 25.2, y: 20.8, h: 142, flip: true },
+        { look: 'hd_ruins_column_short', x: 16.6, y: 15.6, h: 88 },
+        { look: 'hd_ruins_column_short', x: 21.4, y: 15.6, h: 88, flip: true },
+        /* 중앙의 얼어붙은 왕좌 — 용 비석이 서 있던 자리 */
+        { look: 'hd_ruins_throne_grand', x: 19, y: 17.8, h: 150 },
+        { look: 'hd_ruins_statue_a', x: 16.4, y: 22.6, h: 132 },
+        { look: 'hd_ruins_statue_a', x: 21.6, y: 22.6, h: 132, flip: true },
+        { look: 'hd_ruins_statue_b', x: 5.4, y: 23.8, h: 120 },
+        { look: 'hd_ruins_statue_c', x: 32.0, y: 23.4, h: 96, flip: true },
+        /* 얼음에 갈힌 수정·눈 덮인 아치 */
+        { look: 'hd_glacier_crystal_b', x: 33.0, y: 16.6, h: 92 },
+        { look: 'hd_glacier_arch_b', x: 24.0, y: 31.0, h: 150, flip: true },
+        { look: 'hd_glacier_rock_a', x: 8.0, y: 30.0, h: 62 },
+        { glow: true, x: 19, y: 17.2, s: 1.1, color: 0x9fd8ff, alpha: 0.26 },
+        { glow: true, x: 33.0, y: 16.2, s: 0.7, color: 0xb8ecff, alpha: 0.2 }
       ],
       gates: [{ x: 3.4, y: 17.0, label: '← 서리 봉우리' }]
     },
@@ -2004,9 +2079,12 @@ const SPEC_LUMINA_ISLAND = {
   rocks: [{ x: 28, y: 9, r: 1.4 }, { x: 9, y: 25, r: 1.3, v: 2 }],
   starPaving: [{ x: 19, y: 17, r: 5.2 }],
   gates: [
-    { to: 'moon_forest', x: 11.5, y: 20.5, label: '마법진 · 달의 숲' },
-    { to: 'yailin_port', x: 26.5, y: 20.5, label: '마법진 · 예일린 항구' }
+    { to: 'moon_forest', x: 11.5, y: 20.5, label: '마법진 · 달의 숲', noPosts: true },
+    { to: 'yailin_port', x: 26.5, y: 20.5, label: '마법진 · 예일린 항구', noPosts: true }
   ],
+  /* 2026-12-01 (2) — 루미나 섬은 보랏빛 고목이 둘러싼 마법 섬입니다. */
+  treeArt: ['swamp_tree_a', 'swamp_tree_c', 'swamp_tree_b'],
+  treeScale: 0.34,
   trees: {
     variants: [0, 1, 2],
     clusters: [
@@ -2017,27 +2095,28 @@ const SPEC_LUMINA_ISLAND = {
     clear: [[19, 17, 6.6], [11.5, 20.5, 3.4], [26.5, 20.5, 3.4], [28, 9, 2.6], [9, 25, 2.6]]
   },
   props: [
-    { look: 'v-magic-blue', x: 19, y: 17, s: 1.7, flat: true },
-    { look: 'v-plaza-ring', x: 19, y: 17, s: 1.15, flat: true },
-    { look: 'v-magic-pillar', x: 15.4, y: 13.4, s: 1.1 },
-    { look: 'v-magic-pillar', x: 22.6, y: 13.4, s: 1.1, flip: true },
-    { look: 'v-magic-pillar', x: 15.4, y: 20.6, s: 1.1, flip: true },
-    { look: 'v-magic-pillar', x: 22.6, y: 20.6, s: 1.1 },
-    { look: 'hd_stone_pillar', x: 27.6, y: 12.4, s: 1.15 },
-    { look: 'hd_stone_pillar', x: 10.4, y: 13.0, s: 1.0, flip: true },
-    { look: 'hd_hall_crystal', x: 30.4, y: 22.4, s: 0.0, h: 96 },
-    { look: 'hd_hall_crystal', x: 8.6, y: 21.6, s: 0.0, h: 74, flip: true },
+    /* 2026-12-01 (2) — 영무 님 루미나 시트: 거대 마법 수정과 룬스톤 차원문 */
+    { look: 'hd_lumina_gate_b', x: 11.5, y: 20.5, h: 208 },
+    { look: 'hd_lumina_gate_c', x: 26.5, y: 20.5, h: 208, flip: true },
+    { look: 'hd_lumina_crystal_a', x: 19, y: 13.4, h: 210 },
+    { look: 'hd_lumina_crystal_c', x: 23.6, y: 18.8, h: 150 },
+    { look: 'hd_lumina_crystal_b', x: 14.2, y: 18.6, h: 132, flip: true },
+    { look: 'hd_lumina_gate_a', x: 6.4, y: 25.8, h: 148 },
+    { look: 'hd_lumina_oasis', x: 30.8, y: 24.4, w: 152 },
+    { look: 'hd_harbor_wall_rail', x: 31.6, y: 16.4, w: 200 },
+    { look: 'hd_harbor_wall_c', x: 19, y: 24.6, w: 150 },
+    { look: 'hd_harbor_pillar_b', x: 28.0, y: 20.4, h: 86 },
+    { look: 'hd_harbor_pillar_a', x: 10.2, y: 16.0, h: 70 },
+    { look: 'hd_swamp_tree_c', x: 33.2, y: 12.4, h: 130 },
+    { look: 'hd_swamp_tree_a', x: 7.0, y: 11.4, h: 124, flip: true },
+    { look: 'hd_harbor_jungle', x: 24.6, y: 28.6, w: 104 },
+    { look: 'v-magic-blue', x: 19, y: 17, s: 1.25, flat: true, alpha: 0.55 },
+    { look: 'v-plaza-ring', x: 19, y: 17, s: 1.1, flat: true },
     { glow: true, x: 19, y: 17, s: 1.6, color: 0xb08cff, alpha: 0.3 },
     { glow: true, x: 11.5, y: 20.5, s: 1.0, color: 0x8fc0ff, alpha: 0.36 },
     { glow: true, x: 26.5, y: 20.5, s: 1.0, color: 0x8fc0ff, alpha: 0.36 },
-    { glow: true, x: 30.4, y: 21.0, s: 0.8, color: 0xa88cff, alpha: 0.3 },
-    { glow: true, x: 8.6, y: 20.4, s: 0.7, color: 0xa88cff, alpha: 0.28 },
-    { look: 'hd_flowers', x: 16.4, y: 22.4, s: 0.8, flat: true },
-    { look: 'hd_flowers', x: 21.6, y: 22.4, s: 0.8, flat: true },
-    { look: 'hd_bush_flower', x: 24.4, y: 24.4, s: 0.9 },
-    { look: 'hd_bush_flower', x: 13.2, y: 11.4, s: 0.85, flip: true },
-    { look: 'v-magic-blue', x: 11.5, y: 20.5, s: 0.62, flat: true },
-    { look: 'v-magic-blue', x: 26.5, y: 20.5, s: 0.62, flat: true }
+    { glow: true, x: 19, y: 13.0, s: 1.2, color: 0xa88cff, alpha: 0.28 },
+    { glow: true, x: 30.8, y: 24.0, s: 0.8, color: 0xa8e0ff, alpha: 0.22 }
   ]
 };
 
@@ -2061,7 +2140,7 @@ const SPEC_YAILIN_PORT = {
   },
   ground: { grass: 'grass', path: 'dirt', patWeight: 0.56, mul: [1.0, 1.0, 0.98], wash: [196, 214, 208, 0.16] },
   veil: { color: 0x4a7a9a, alpha: 0.1 },
-  treeTint: 0xa8c0a0, rockTint: 0xc8c0b0, propTint: 0xe2dcc8,
+  treeTint: 0xb8ccb0, rockTint: 0xd0c8b8, propTint: 0xf0e8d4,
   mini: { 0: '#5c7a4e', 1: '#8a7a5c', 2: '#8a857a', 3: '#2b6298', 4: '#5a4030', 5: '#24381f', 6: '#5a564c', 7: '#a09a8a' },
   ponds: [
     { x: 0.5, y: 8, r: 6.5 }, { x: 0.5, y: 24, r: 7.5 }, { x: 4, y: 2, r: 5.0 },
@@ -2091,31 +2170,42 @@ const SPEC_YAILIN_PORT = {
     clear: [[25, 20, 7.0], [26, 8, 3.0], [40, 16, 3.0], [32, 30, 3.0], [6, 18, 4.0], [7, 28, 4.0]]
   },
   props: [
-    /* 부두 — 바다 위로 뻗은 나무 다리 두 줄과 그 끝의 등대 */
-    { look: 'v-bridge-long', x: 5.4, y: 18.6, s: 1.0, z: 2 },
-    { look: 'v-bridge-long', x: 6.6, y: 29.0, s: 0.9, z: 2, flip: true },
-    { look: 'hd_watchtower', x: 9.4, y: 17.0, s: 1.35, h: 118 },
-    { glow: true, x: 9.4, y: 13.6, s: 1.0, color: 0xffd27a, alpha: 0.34 },
-    { look: 'v-crate', x: 11.6, y: 19.6, s: 1.0 },
-    { look: 'v-crate', x: 12.6, y: 20.8, s: 0.9 },
-    { look: 'v-barrel', x: 13.6, y: 19.2, s: 1.0 },
-    { look: 'v-barrel', x: 10.6, y: 21.4, s: 0.9 },
-    { look: 'v-barrel', x: 14.4, y: 21.0, s: 0.85 },
-    { look: 'v-hay', x: 10.4, y: 27.6, s: 0.9 },
-    { look: 'v-crate', x: 8.6, y: 26.4, s: 0.95 },
-    { look: 'v-stall-red', x: 22.0, y: 18.0, s: 1.0 },
-    { look: 'v-stall', x: 27.4, y: 18.4, s: 1.0, flip: true },
-    { look: 'v-stall-red', x: 25.0, y: 22.6, s: 0.95, flip: true },
-    { look: 'hd_lantern_b', x: 20.4, y: 21.4, s: 1.0, post: 32 },
-    { look: 'hd_lantern_b', x: 29.6, y: 21.4, s: 1.0, post: 32 },
-    { look: 'hd_lantern_a', x: 25.0, y: 16.4, s: 1.0, post: 30 },
-    { look: 'v-fountain', x: 25, y: 20, s: 1.15, ay: 0.769 },
-    { look: 'hd_signpost', x: 21.6, y: 22.8, s: 1.1 },
-    { look: 'hd_bush_flower', x: 31.6, y: 24.4, s: 0.9 },
-    { look: 'hd_flowers', x: 19.0, y: 17.0, s: 0.8, flat: true },
-    { look: 'hd_flowers', x: 31.0, y: 17.6, s: 0.8, flat: true },
-    { look: 'hd_rocks', x: 34, y: 8, s: 0.7 },
-    { look: 'hd_rocks', x: 38, y: 28, s: 0.65 }
+    /* 2026-12-01 (2) — 영무 님 항구 시트: 범선·부두·기중기·등대·푸른 난간 */
+    /* 서쪽 바다에 정박한 대형 범선 두 착 */
+    { look: 'hd_harbor_ship_a', x: 4.6, y: 12.4, w: 290 },
+    { look: 'hd_harbor_ship_c', x: 3.0, y: 28.6, w: 220, flip: true },
+    /* 부두 — 바다로 뻗은 나무 다리와 기중기 */
+    { look: 'hd_harbor_pier_a', x: 7.6, y: 18.8, w: 250, z: 1 },
+    { look: 'hd_harbor_dock_small', x: 10.0, y: 24.6, w: 136, z: 1 },
+    { look: 'hd_harbor_dock', x: 6.4, y: 30.6, w: 190, z: 1, flip: true },
+    { look: 'hd_harbor_crane_a', x: 12.8, y: 22.6, w: 116 },
+    { look: 'hd_harbor_rowboat_a', x: 8.2, y: 15.2, w: 92 },
+    { look: 'hd_harbor_rowboat_b', x: 8.2, y: 22.8, w: 86, flip: true },
+    { look: 'hd_harbor_cargo', x: 14.4, y: 20.8, w: 100 },
+    { look: 'hd_harbor_crate', x: 16.0, y: 22.2, w: 46 },
+    { look: 'hd_harbor_cart', x: 17.6, y: 24.4, w: 96, flip: true },
+    { look: 'hd_harbor_wagon', x: 20.6, y: 27.2, w: 112 },
+    /* 등대 · 부두 등불 · 깃발 */
+    { look: 'hd_harbor_lighthouse', x: 14.4, y: 9.0, h: 176 },
+    { glow: true, x: 14.4, y: 8.0, s: 0.9, color: 0xffd27a, alpha: 0.3 },
+    { look: 'hd_harbor_lamp', x: 21.0, y: 21.8, h: 104 },
+    { look: 'hd_harbor_lamp', x: 28.6, y: 22.6, h: 96, flip: true },
+    { look: 'hd_harbor_banner', x: 28.8, y: 16.6, h: 132 },
+    { look: 'hd_harbor_banner', x: 18.4, y: 17.4, h: 120, flip: true },
+    /* 푸른 성밽·난간 — 항구 광장을 두루는 돌 난간 */
+    { look: 'hd_harbor_wall_rail', x: 30.4, y: 26.6, w: 230 },
+    { look: 'hd_harbor_wall_b', x: 33.6, y: 11.6, w: 176 },
+    { look: 'hd_harbor_wall_a', x: 37.0, y: 24.0, w: 120, flip: true },
+    { look: 'hd_harbor_wall_c', x: 23.4, y: 12.4, w: 132 },
+    { look: 'hd_harbor_pillar_b', x: 29.0, y: 28.8, h: 84 },
+    { look: 'hd_harbor_pillar_a', x: 37.8, y: 25.8, h: 70 },
+    { look: 'hd_harbor_steps', x: 32.0, y: 30.4, w: 128 },
+    /* 야자수·열대 풀숲 */
+    { look: 'hd_harbor_palm', x: 19.2, y: 14.6, h: 118 },
+    { look: 'hd_harbor_palm', x: 34.4, y: 30.6, h: 104, flip: true },
+    { look: 'hd_harbor_jungle', x: 39.6, y: 20.6, w: 112 },
+    { look: 'hd_harbor_beach', x: 8.6, y: 33.4, w: 138, flat: true },
+    { look: 'hd_harbor_island_b', x: 40.4, y: 30.6, w: 96 }
   ]
 };
 
@@ -2352,16 +2442,25 @@ const SPEC_FORGOTTEN_KINGDOM = {
     rock: [112, 108, 100], rockL: [132, 128, 118], rockD: [92, 88, 82],
     woods: [48, 52, 44], woodsL: [62, 66, 56], woodsD: [36, 40, 34]
   },
-  ground: { grass: 'grassD', path: 'stone', patWeight: 0.44, mul: [0.96, 0.94, 0.9], wash: [186, 178, 148, 0.3] },
+  /* 2026-12-01 (2) — 영무 님 잊혀진 왕국 시트: 이끼 낀 고대 석조 바닥 결 */
+  ground: {
+    grass: 'hd_ruins_floor_a_patch', grassBright: 'hd_ruins_floor_e_patch', path: 'hd_ruins_floor_i_patch',
+    stone: 'hd_ruins_floor_b_patch', rock: 'hd_ruins_floor_k_patch', water: 'hd_ruins_floor_c_patch',
+    patWeight: 0.94, mul: [1.0, 0.98, 0.92], wash: [186, 178, 148, 0.2]
+  },
   veil: { color: 0xb8a878, alpha: 0.12 },
-  treeTint: 0x9a9a78, rockTint: 0xd0c8b0, propTint: 0xe4dcc0,
+  treeTint: 0xb8b490, rockTint: 0xd8d0b8, propTint: 0xece4c8,
+  /* 2026-12-01 (2) — 왕국을 덮은 마른 고목과 이끼 낀 돌무더기 */
+  treeArt: ['lava_deadtree_a', 'lava_deadtree_c', 'swamp_tree_c'],
+  treeScale: 0.4,
+  rockArt: ['ruins_column_stub', 'canyon_butte_e', 'lava_rock_a'],
+  rockScale: 0.28,
   mini: { 0: '#8a8468', 1: '#9a8a68', 2: '#8a8474', 3: '#3c5468', 4: '#6a5a44', 5: '#3a4030', 6: '#6a6458', 7: '#a09a84' },
   ponds: [{ x: 12, y: 9, r: 2.4 }, { x: 34, y: 30, r: 2.2 }],
   rocks: [{ x: 39, y: 12, r: 1.6, v: 1 }, { x: 7, y: 29, r: 1.5, v: 1 }, { x: 27, y: 32, r: 1.3 }],
-  buildings: [
-    { x: 15, y: 22, w: 5, h: 4, kind: 'side', art: 'house_red' },
-    { x: 28, y: 13, w: 5, h: 4, kind: 'side', art: 'house_blue' }
-  ],
+  /* 2026-12-01 (2) — 잊혀진 왕국은 온전한 집이 남아 있지 않은 폐허입니다.
+   * 예전 민가 두 채를 걷어 내고, 그 자리에 무너진 성벽·탑 그림을 세웁니다(props). */
+  buildings: [],
   gates: [
     { to: 'magic_plains', side: 'N', at: 16 },
     { to: 'sun_desert', side: 'W', at: 23 },
@@ -2369,7 +2468,7 @@ const SPEC_FORGOTTEN_KINGDOM = {
     { to: 'volcano_island', side: 'S', at: 30 }
   ],
   trees: {
-    variants: [1, 0, 2],
+    variants: [1, 2, 0],
     clusters: [
       [4, 6], [10, 5], [17, 4], [24, 4], [31, 5], [38, 7], [41, 13], [42, 26],
       [40, 33], [33, 34], [25, 34], [17, 34], [10, 33], [5, 29], [4, 20],
@@ -2379,30 +2478,35 @@ const SPEC_FORGOTTEN_KINGDOM = {
       [15, 22, 4.0], [28, 13, 4.0], [12, 9, 3.2], [34, 30, 3.2], [39, 12, 2.6], [7, 29, 2.6]]
   },
   props: [
-    /* 무너진 왕좌 홀 — 아치와 기둥, 부서진 담 */
-    { look: 'ruin_arch', x: 23, y: 15.4, s: 1.25 },
-    { look: 'ruin_column', x: 19.4, y: 17.4, s: 1.1 },
-    { look: 'ruin_column', x: 26.6, y: 17.4, s: 1.1, flip: true },
-    { look: 'ruin_column', x: 18.0, y: 21.4, s: 1.0 },
-    { look: 'ruin_column', x: 28.0, y: 21.4, s: 1.0, flip: true },
-    { look: 'ruin_pillar_broken', x: 21.0, y: 22.6, s: 0.9 },
-    { look: 'ruin_wall_long', x: 15.4, y: 18.6, s: 0.8 },
-    { look: 'ruin_wall_long', x: 30.6, y: 18.6, s: 0.8, flip: true },
-    { look: 'ruin_wall_block', x: 12.6, y: 16.0, s: 0.85 },
-    { look: 'ruin_wall_block', x: 33.4, y: 16.0, s: 0.85, flip: true },
-    { look: 'ruin_stairs', x: 23, y: 23.4, s: 0.95 },
-    { look: 'relic_stele', x: 23, y: 19.6, s: 1.0 },
-    { look: 'ruin_block', x: 18.6, y: 24.4, s: 0.8 },
-    { look: 'ruin_block', x: 27.4, y: 24.4, s: 0.7, flip: true },
-    { look: 'v-statue', x: 12.4, y: 26.0, s: 1.0 },
-    { look: 'v-statue', x: 34.0, y: 22.6, s: 1.0, flip: true },
-    { glow: true, x: 23, y: 19.4, s: 0.9, color: 0xd8c88a, alpha: 0.2 },
-    { look: 'hd_flowers', x: 19.0, y: 20.4, s: 0.7, flat: true },
-    { look: 'hd_flowers', x: 27.0, y: 20.4, s: 0.7, flat: true },
-    { look: 'hd_bush_flower', x: 32.4, y: 26.4, s: 0.85 },
-    { look: 'hd_signpost', x: 25.4, y: 24.6, s: 1.1 },
-    { look: 'hd_rocks', x: 39, y: 12, s: 0.7 },
-    { look: 'hd_rocks', x: 7, y: 29, s: 0.65 }
+    /* 무너진 왕좌 홀 — 계단 위 대왕좌와 덩굴 낀 대아치 (2026-12-01 (2) 영무 님 왕국 시트) */
+    { look: 'hd_ruins_arch_c', x: 23, y: 14.0, h: 250 },
+    { look: 'hd_ruins_throne_grand', x: 23, y: 17.2, h: 168 },
+    { look: 'hd_ruins_column_a', x: 19.2, y: 17.6, h: 152 },
+    { look: 'hd_ruins_column_a', x: 26.8, y: 17.6, h: 152, flip: true },
+    { look: 'hd_ruins_column_b', x: 17.8, y: 21.4, h: 146 },
+    { look: 'hd_ruins_column_c', x: 28.2, y: 21.4, h: 150, flip: true },
+    { look: 'hd_ruins_column_short', x: 21.0, y: 22.8, h: 92 },
+    { look: 'hd_ruins_column_stub', x: 25.0, y: 22.8, h: 86, flip: true },
+    /* 무너진 성벽·성문 */
+    { look: 'hd_ruins_wall_a', x: 15.2, y: 19.0, w: 166 },
+    { look: 'hd_ruins_wall_b', x: 30.8, y: 19.0, w: 168, flip: true },
+    { look: 'hd_ruins_wall_window', x: 12.6, y: 15.6, w: 150 },
+    { look: 'hd_ruins_tower', x: 15.6, y: 23.4, h: 156 },
+    { look: 'hd_ruins_wall_b', x: 27.6, y: 13.2, w: 160, flip: true },
+    { look: 'hd_ruins_tower', x: 33.6, y: 15.2, h: 150, flip: true },
+    { look: 'hd_ruins_gate', x: 23, y: 24.6, h: 150 },
+    { look: 'hd_ruins_arch_a', x: 10.0, y: 24.4, h: 168 },
+    { look: 'hd_ruins_arch_b', x: 36.0, y: 24.0, h: 152, flip: true },
+    /* 기사 석상 — 왕국을 지키던 자들 */
+    { look: 'hd_ruins_statue_a', x: 12.4, y: 26.4, h: 148 },
+    { look: 'hd_ruins_statue_a', x: 34.0, y: 22.6, h: 148, flip: true },
+    { look: 'hd_ruins_statue_b', x: 20.2, y: 20.4, h: 126 },
+    { look: 'hd_ruins_statue_c', x: 26.4, y: 20.4, h: 104, flip: true },
+    /* 이끼 낀 대아치 아래 황금빛 */
+    { glow: true, x: 23, y: 19.4, s: 1.0, color: 0xd8c88a, alpha: 0.22 },
+    { look: 'hd_swamp_ribs', x: 8.6, y: 29.6, w: 120, flip: true },
+    { look: 'hd_lava_deadtree_a', x: 38.6, y: 28.6, h: 140 },
+    { look: 'hd_lava_deadtree_c', x: 6.4, y: 20.6, h: 132, flip: true }
   ]
 };
 
@@ -2492,7 +2596,7 @@ const SPEC_GLACIER_ISLAND = {
   w: 38, h: 34, seed: 20261217,
   hub: { x: 19, y: 17 }, hubR: 3.2,
   palette: {
-    grass: [196, 212, 232], grassL: [214, 228, 244], grassD: [176, 194, 220], tuft: [160, 178, 206], flower: [226, 240, 252],
+    grass: [199, 213, 232], grassL: [201, 215, 234], grassD: [197, 211, 230], tuft: [160, 178, 206], flower: [226, 240, 252],
     path: [176, 186, 204], pathL: [194, 202, 218], pathD: [158, 168, 186],
     waterM: [112, 152, 196], waterL: [136, 176, 214], waterHi: [188, 220, 244], foam: [226, 242, 252],
     stoneA: [176, 190, 212], stoneB: [166, 180, 202], stoneD: [148, 162, 186], stoneL: [194, 206, 226],
@@ -2501,9 +2605,19 @@ const SPEC_GLACIER_ISLAND = {
     rock: [126, 140, 164], rockL: [150, 164, 188], rockD: [104, 118, 142],
     woods: [56, 68, 90], woodsL: [72, 86, 110], woodsD: [42, 52, 72]
   },
-  ground: { grass: 'stone', path: 'grassD', patWeight: 0.5, mul: [1.04, 1.1, 1.26], wash: [220, 236, 252, 0.52] },
+  /* 2026-12-01 (2) — 영무 님 빙하 시트: 눈·얼음 바닥 결과 빙하 절벽 */
+  ground: {
+    grass: 'hd_glacier_snow_a_patch', grassBright: 'hd_glacier_snow_c_patch', path: 'hd_glacier_ice_brick_a_patch',
+    stone: 'hd_glacier_snow_rock_b_patch', rock: 'hd_glacier_crack_a_patch', water: 'hd_glacier_ice_a_patch',
+    patWeight: 0.42, mul: [0.96, 1.0, 1.08], wash: [220, 234, 252, 0.3]
+  },
   veil: { color: 0x9ecdf2, alpha: 0.16 },
-  treeTint: 0x4a5a76, rockTint: 0xd6ecff, propTint: 0xdfeefc,
+  treeTint: 0xa4b8d0, rockTint: 0xd8ecff, propTint: 0xe8f4ff,
+  /* 2026-12-01 (2) — 눈 덮인 소나무와 설원 바위 */
+  treeArt: ['glacier_pine_a', 'glacier_pine_b'],
+  treeScale: 0.4,
+  rockArt: ['glacier_rock_c', 'glacier_rock_b', 'glacier_rock_a'],
+  rockScale: 0.32,
   mini: { 0: '#c2d2e4', 1: '#b0bccc', 2: '#a2aec0', 3: '#7fa8d0', 4: '#5e6c80', 5: '#334254', 6: '#8e9cb0', 7: '#c8d6e6' },
   ponds: [
     { x: 1, y: 1, r: 5.0 }, { x: 37, y: 1, r: 5.0 }, { x: 1, y: 33, r: 5.0 }, { x: 37, y: 33, r: 5.0 },
@@ -2513,7 +2627,7 @@ const SPEC_GLACIER_ISLAND = {
   starPaving: [{ x: 19, y: 17, r: 3.6 }],
   gates: [{ to: 'academy', side: 'S', at: 19 }],
   trees: {
-    variants: [1, 1, 2],
+    variants: [0, 1, 0],
     clusters: [
       [5, 5], [11, 4], [17, 3], [24, 4], [31, 5], [34, 11], [34, 19], [33, 25],
       [28, 30], [21, 31], [14, 30], [8, 31], [4, 24], [4, 14]
@@ -2521,27 +2635,27 @@ const SPEC_GLACIER_ISLAND = {
     clear: [[19, 17, 6.0], [19, 26, 2.8], [8, 8, 3.0], [30, 9, 3.0], [29, 27, 3.0], [8, 27, 3.0]]
   },
   props: [
-    { look: 'hd_hall_crystal', x: 19, y: 13.4, s: 0.0, h: 118 },
-    { look: 'hd_hall_crystal', x: 15.4, y: 17.6, s: 0.0, h: 76, flip: true },
-    { look: 'hd_hall_crystal', x: 22.6, y: 17.6, s: 0.0, h: 88 },
-    { look: 'hd_hall_crystal', x: 22.0, y: 21.4, s: 0.0, h: 64, flip: true },
-    { look: 'ruin_arch', x: 19, y: 15.0, s: 1.05 },
-    { look: 'ruin_column', x: 16.0, y: 21.0, s: 1.0 },
-    { look: 'ruin_column', x: 22.4, y: 21.0, s: 1.0, flip: true },
+    /* 얼어붙은 수정 신전 — 섬 한가운데의 거대 얼음 수정과 눈 덮인 아치 */
+    { look: 'hd_glacier_crystal_a', x: 19, y: 13.2, h: 240 },
+    { look: 'hd_glacier_crystal_b', x: 15.0, y: 17.8, h: 110, flip: true },
+    { look: 'hd_glacier_crystal_b', x: 23.0, y: 17.6, h: 118 },
+    { look: 'hd_glacier_crystal_b', x: 22.2, y: 21.6, h: 88, flip: true },
+    { look: 'hd_glacier_arch_b', x: 19, y: 15.4, h: 190 },
+    { look: 'hd_ruins_column_a', x: 15.8, y: 21.2, h: 142 },
+    { look: 'hd_ruins_column_a', x: 22.2, y: 21.2, h: 142, flip: true },
+    /* 얼음 절벽 — 섬을 두른 빙하 벽 */
+    { look: 'hd_glacier_cliff_a', x: 6.4, y: 11.2, h: 280 },
+    { look: 'hd_glacier_cliff_a', x: 31.8, y: 12.6, h: 250, flip: true },
+    { look: 'hd_glacier_cliff_b', x: 6.2, y: 24.4, h: 176 },
+    { look: 'hd_glacier_cliff_b', x: 31.4, y: 25.6, h: 176, flip: true },
+    { look: 'hd_glacier_arch_a', x: 12.6, y: 27.6, h: 150 },
+    { look: 'hd_glacier_rock_c', x: 26.6, y: 12.6, h: 108 },
+    { look: 'hd_glacier_pine_a', x: 24.4, y: 24.6, h: 156 },
+    { look: 'hd_glacier_pine_b', x: 13.4, y: 12.4, h: 146, flip: true },
     { glow: true, x: 19, y: 16.6, s: 1.3, color: 0x9fdcff, alpha: 0.34 },
-    { glow: true, x: 15.4, y: 16.4, s: 0.7, color: 0xb8ecff, alpha: 0.26 },
-    { glow: true, x: 22.6, y: 16.4, s: 0.7, color: 0xc8c0ff, alpha: 0.24 },
-    { look: 'v-magic-blue', x: 19, y: 17, s: 1.25, flat: true },
-    { look: 'hd_stone_pillar', x: 12.4, y: 12.0, s: 1.05 },
-    { look: 'hd_stone_pillar', x: 25.6, y: 22.4, s: 1.05, flip: true },
-    { look: 'hd_rocks', x: 27.0, y: 14.0, s: 0.55 },
-    { look: 'hd_flowers', x: 16.4, y: 19.6, s: 0.7, flat: true },
-    { look: 'hd_flowers', x: 21.6, y: 19.6, s: 0.7, flat: true },
-    { look: 'hd_signpost', x: 17.4, y: 25.4, s: 1.1 },
-    { look: 'hd_rocks', x: 8, y: 8, s: 0.8 },
-    { look: 'hd_rocks', x: 30, y: 9, s: 0.75 },
-    { look: 'hd_rocks', x: 29, y: 27, s: 0.75 },
-    { look: 'hd_rocks', x: 8, y: 27, s: 0.7 }
+    { glow: true, x: 15.0, y: 16.6, s: 0.7, color: 0xb8ecff, alpha: 0.26 },
+    { glow: true, x: 23.0, y: 16.4, s: 0.7, color: 0xc8c0ff, alpha: 0.24 },
+    { look: 'v-magic-blue', x: 19, y: 17, s: 1.2, flat: true }
   ]
 };
 
@@ -2674,9 +2788,19 @@ const SPEC_LAVA_MOUNTAINS = {
     rock: [72, 62, 62], rockL: [94, 80, 78], rockD: [52, 44, 44],
     woods: [30, 24, 24], woodsL: [44, 34, 34], woodsD: [20, 15, 15]
   },
-  ground: { grass: 'stone', path: 'dirt', patWeight: 0.42, mul: [0.82, 0.7, 0.68], wash: [92, 40, 30, 0.3] },
-  veil: { color: 0x7a2414, alpha: 0.24 },
-  treeTint: 0x3c342e, rockTint: 0x7e645a, propTint: 0x936f66,
+  /* 2026-12-01 (2) — 영무 님 용암 시트: 현무암 바닥 결 + 용암 강·웅덩이 */
+  ground: {
+    grass: 'hd_lava_floor_a_patch', grassBright: 'hd_lava_floor_c_patch', path: 'hd_lava_floor_ember_patch',
+    stone: 'hd_lava_floor_big_patch', rock: 'hd_lava_floor_ash_patch', water: 'hd_lava_floor_flow_patch',
+    patWeight: 0.95, mul: [1.0, 0.94, 0.92], wash: [96, 40, 26, 0.16]
+  },
+  veil: { color: 0x7a2414, alpha: 0.2 },
+  treeTint: 0x9c8c86, rockTint: 0xb09a90, propTint: 0xc4a89c,
+  /* 2026-12-01 (2) — 불탄 고목과 현무암 절벽 */
+  treeArt: ['lava_deadtree_a', 'lava_deadtree_b', 'lava_deadtree_f'],
+  treeScale: 0.4,
+  rockArt: ['lava_cliff_b', 'lava_rock_a', 'lava_spike_f', 'lava_cliff_c'],
+  rockScale: 0.3,
   mini: { 0: '#54463f', 1: '#5c4b44', 2: '#4a403c', 3: '#b03c18', 4: '#3a3030', 5: '#1c1616', 6: '#4a403c', 7: '#6a5a54' },
   ponds: [
     { x: 12, y: 27, r: 2.4 }, { x: 13.4, y: 26.2, r: 1.5 },
@@ -2694,7 +2818,7 @@ const SPEC_LAVA_MOUNTAINS = {
     { to: 'volcano_island', side: 'S', at: 22 }
   ],
   trees: {
-    variants: [1, 1],
+    variants: [0, 1, 2],
     clusters: [
       [4, 5], [10, 4], [17, 4], [24, 4], [31, 5], [38, 6], [41, 15], [41, 26],
       [37, 33], [28, 34], [19, 34], [11, 33], [5, 30], [4, 18],
@@ -2704,24 +2828,39 @@ const SPEC_LAVA_MOUNTAINS = {
       [6, 26, 4.4], [16, 4, 4.0], [38, 30, 4.2], [30, 35, 3.6]]
   },
   props: [
-    { look: 'hd_cliff', x: 6, y: 26, s: 1.3, h: 150, tint: 0x8e7268 },
-    { look: 'hd_cliff', x: 16, y: 4, s: 1.2, h: 140, flip: true, tint: 0x8e7268 },
-    { look: 'hd_cliff', x: 38, y: 30, s: 1.25, h: 146, flip: true, tint: 0x8e7268 },
-    { look: 'hd_rocks', x: 30, y: 35, s: 0.9 },
-    { look: 'hd_rocks', x: 12, y: 22, s: 0.8 },
-    { look: 'hd_rocks', x: 33, y: 22, s: 0.85, flip: true },
-    { look: 'hd_stone_pillar', x: 18.4, y: 16.6, s: 1.1 },
-    { look: 'hd_stone_pillar', x: 26.0, y: 22.4, s: 1.05, flip: true },
-    { look: 'ruin_column', x: 14.6, y: 25.4, s: 0.95 },
-    { look: 'v-brazier', x: 19.6, y: 17.4, s: 1.1 },
-    { look: 'v-brazier', x: 24.4, y: 21.0, s: 1.1 },
-    { glow: true, x: 19.6, y: 16.8, s: 0.9, color: 0xff8a3a, alpha: 0.34 },
-    { glow: true, x: 24.4, y: 20.4, s: 0.9, color: 0xff8a3a, alpha: 0.3 },
+    /* 불타는 화산 — 산맥의 끝에서 연기를 뿔는 주봉 (2026-12-01 (2) 영무 님 용암 시트) */
+    { look: 'hd_lava_volcano', x: 16.4, y: 8.4, w: 300 },
+    { look: 'hd_lava_crater', x: 30.0, y: 10.6, h: 150 },
+    { look: 'hd_lava_pool', x: 35.0, y: 24.4, h: 130 },
+    /* 용암 강 — 현무암 단을 따라 흐르는 줄기 */
+    { look: 'hd_lava_river_a', x: 22.0, y: 15.4, h: 210, z: -1 },
+    { look: 'hd_lava_river_c', x: 22.2, y: 20.0, h: 160, flip: true, z: -1 },
+    { look: 'hd_lava_river_b', x: 38.4, y: 16.0, h: 180, flip: true },
+    /* 현무암 절벽·바위 단 */
+    { look: 'hd_lava_cliff_a', x: 6.0, y: 15.4, w: 190 },
+    { look: 'hd_lava_cliff_c', x: 36.4, y: 8.6, w: 190, flip: true },
+    { look: 'hd_lava_cliff_b', x: 7.4, y: 26.6, w: 200 },
+    { look: 'hd_lava_ledge', x: 29.4, y: 30.6, w: 150 },
+    { look: 'hd_lava_plateau', x: 13.0, y: 30.4, w: 170, flip: true },
+    /* 흑요석 가시·불꽃 수정 */
+    { look: 'hd_lava_spike_a', x: 12.6, y: 19.6, h: 120 },
+    { look: 'hd_lava_spike_b', x: 31.4, y: 18.6, h: 118, flip: true },
+    { look: 'hd_lava_spike_e', x: 25.6, y: 26.6, h: 108 },
+    { look: 'hd_lava_crystal_h', x: 26.6, y: 13.4, h: 108 },
+    { look: 'hd_lava_crystal_c', x: 8.4, y: 21.4, h: 62 },
+    { look: 'hd_lava_crystal_e', x: 33.4, y: 29.4, h: 56, flip: true },
+    { look: 'hd_lava_crystal_d', x: 18.4, y: 27.4, h: 50 },
+    /* 불탄 고목 */
+    { look: 'hd_lava_deadtree_f', x: 20.0, y: 24.6, h: 150 },
+    { look: 'hd_lava_deadtree_a', x: 10.4, y: 12.4, h: 140, flip: true },
+    { look: 'hd_lava_deadtree_b', x: 33.0, y: 21.4, h: 138 },
+    /* 열기 */
+    { glow: true, x: 19.6, y: 17.4, s: 1.1, color: 0xff8a3a, alpha: 0.3 },
+    { glow: true, x: 22.0, y: 17.6, s: 1.5, color: 0xff6a20, alpha: 0.26 },
     { glow: true, x: 9.6, y: 10.6, s: 1.2, color: 0xff6a20, alpha: 0.3 },
-    { glow: true, x: 30.0, y: 10.4, s: 1.1, color: 0xff6a20, alpha: 0.28 },
+    { glow: true, x: 30.0, y: 10.2, s: 1.2, color: 0xff6a20, alpha: 0.28 },
     { glow: true, x: 21.0, y: 30.6, s: 1.0, color: 0xff8a3a, alpha: 0.26 },
-    { look: 'hd_lantern_a', x: 20.4, y: 21.4, s: 1.0, post: 30 },
-    { look: 'hd_signpost', x: 23.6, y: 17.0, s: 1.1 }
+    { glow: true, x: 35.0, y: 24.0, s: 1.0, color: 0xff8a3a, alpha: 0.24 }
   ]
 };
 
@@ -2743,9 +2882,19 @@ const SPEC_VOLCANO_ISLAND = {
     rock: [68, 60, 60], rockL: [90, 78, 76], rockD: [48, 42, 42],
     woods: [28, 22, 22], woodsL: [42, 32, 32], woodsD: [18, 14, 14]
   },
-  ground: { grass: 'stone', path: 'dirt', patWeight: 0.4, mul: [0.86, 0.74, 0.7], wash: [88, 44, 34, 0.3] },
-  veil: { color: 0x6a1c10, alpha: 0.24 },
-  treeTint: 0x3a322e, rockTint: 0x7a6058, propTint: 0x8a645c,
+  /* 2026-12-01 (2) — 영무 님 용암 시트: 재를 덮은 현무암 바닥 + 분화구 */
+  ground: {
+    grass: 'hd_lava_floor_g_patch', grassBright: 'hd_lava_floor_a_patch', path: 'hd_lava_floor_c_patch',
+    stone: 'hd_lava_floor_big_patch', rock: 'hd_lava_floor_d_patch', water: 'hd_lava_floor_flow_patch',
+    patWeight: 0.9, mul: [0.96, 0.9, 0.88], wash: [96, 46, 34, 0.16]
+  },
+  veil: { color: 0x6a1c10, alpha: 0.2 },
+  treeTint: 0x9c8a84, rockTint: 0xae968c, propTint: 0xc0a094,
+  /* 2026-12-01 (2) — 불탄 고목과 현무암 바위 */
+  treeArt: ['lava_deadtree_b', 'lava_deadtree_d', 'lava_deadtree_g'],
+  treeScale: 0.4,
+  rockArt: ['lava_cliff_b', 'lava_rock_a', 'lava_spike_a', 'lava_cliff_c'],
+  rockScale: 0.3,
   mini: { 0: '#5a4c46', 1: '#5c4a42', 2: '#4a403c', 3: '#b4401a', 4: '#3a2e2c', 5: '#1e1818', 6: '#4a403c', 7: '#6a5a54' },
   ponds: [
     { x: 1, y: 1, r: 4.6 }, { x: 41, y: 1, r: 4.6 }, { x: 1, y: 35, r: 4.6 }, { x: 41, y: 35, r: 4.6 },
@@ -2762,7 +2911,7 @@ const SPEC_VOLCANO_ISLAND = {
     { to: 'dwarf_citadel', side: 'E', at: 14 }
   ],
   trees: {
-    variants: [1, 1],
+    variants: [0, 1, 2],
     clusters: [
       [5, 5], [11, 4], [17, 4], [25, 4], [31, 5], [37, 6], [39, 24], [37, 32],
       [30, 33], [15, 33], [8, 32], [4, 26], [4, 12]
@@ -2771,25 +2920,34 @@ const SPEC_VOLCANO_ISLAND = {
       [8, 13, 4.0], [34, 30, 4.0], [11, 29, 3.4], [20, 11, 3.6]]
   },
   props: [
-    /* 화산 분화구 — 검은 바위 고리와 용암 호수 */
-    { look: 'hd_cliff', x: 15, y: 9, s: 1.2, h: 138, tint: 0x8a7068 },
-    { look: 'hd_cliff', x: 25, y: 9, s: 1.2, h: 138, flip: true, tint: 0x8a7068 },
-    { look: 'hd_rocks', x: 8, y: 13, s: 0.9 },
-    { look: 'hd_rocks', x: 34, y: 30, s: 0.85, flip: true },
-    { look: 'hd_rocks', x: 11, y: 29, s: 0.8, flip: true },
+    /* 화산 분화구 — 검은 바위 고리와 용암 호수 (2026-12-01 (2) 영무 님 용암 시트) */
+    { look: 'hd_lava_crater', x: 20.0, y: 10.4, h: 210 },
+    { look: 'hd_lava_pool', x: 10.0, y: 19.2, h: 96 },
+    { look: 'hd_lava_pool', x: 32.0, y: 27.2, h: 88, flip: true },
+    { look: 'hd_lava_volcano', x: 33.0, y: 8.6, w: 230, flip: true },
+    /* 용암이 흐르는 줄기 */
+    { look: 'hd_lava_river_c', x: 15.4, y: 16.0, h: 170, z: -1, flip: true },
+    { look: 'hd_lava_river_a', x: 28.6, y: 22.0, h: 190, z: -1 },
+    /* 현무암 절벽·바위 단 */
+    { look: 'hd_lava_cliff_b', x: 8.2, y: 12.6, w: 180 },
+    { look: 'hd_lava_cliff_a', x: 34.0, y: 20.6, w: 170, flip: true },
+    { look: 'hd_lava_ledge', x: 11.2, y: 29.6, w: 140 },
+    { look: 'hd_lava_cliff_c', x: 38.4, y: 33.4, w: 150, flip: true },
+    /* 흑요석 가시·불꽃 수정 */
+    { look: 'hd_lava_spike_a', x: 14.0, y: 22.4, h: 118 },
+    { look: 'hd_lava_spike_b', x: 26.4, y: 20.0, h: 116, flip: true },
+    { look: 'hd_lava_spike_f', x: 30.4, y: 14.4, h: 108 },
+    { look: 'hd_lava_crystal_h', x: 24.0, y: 30.4, h: 100 },
+    { look: 'hd_lava_crystal_c', x: 8.4, y: 24.4, h: 58 },
+    { look: 'hd_lava_crystal_b', x: 35.2, y: 25.0, h: 50, flip: true },
+    /* 불탄 고목 */
+    { look: 'hd_lava_deadtree_a', x: 17.0, y: 26.6, h: 142 },
+    { look: 'hd_lava_deadtree_f', x: 30.0, y: 33.4, h: 132, flip: true },
+    /* 열기 */
     { glow: true, x: 20, y: 10.4, s: 1.6, color: 0xff7a2a, alpha: 0.4 },
     { glow: true, x: 20, y: 16.0, s: 1.0, color: 0xff6a20, alpha: 0.3 },
-    { glow: true, x: 10, y: 19, s: 0.9, color: 0xff8a3a, alpha: 0.28 },
-    { glow: true, x: 32, y: 27, s: 0.9, color: 0xff8a3a, alpha: 0.26 },
-    { look: 'v-spire', x: 13.6, y: 18.0, s: 1.2, tint: 0x5a3a34 },
-    { look: 'v-spire', x: 28.4, y: 18.0, s: 1.2, flip: true, tint: 0x5a3a34 },
-    { look: 'hd_stone_pillar', x: 17.0, y: 22.4, s: 1.1 },
-    { look: 'hd_stone_pillar', x: 25.0, y: 22.4, s: 1.1, flip: true },
-    { look: 'v-brazier', x: 21, y: 24.4, s: 1.15 },
-    { glow: true, x: 21, y: 23.8, s: 0.9, color: 0xff9a4a, alpha: 0.32 },
-    { look: 'ruin_column', x: 16.4, y: 28.4, s: 0.95 },
-    { look: 'ruin_block', x: 25.6, y: 28.4, s: 0.8, flip: true },
-    { look: 'hd_signpost', x: 23.4, y: 24.6, s: 1.1 }
+    { glow: true, x: 10, y: 19.2, s: 0.9, color: 0xff8a3a, alpha: 0.28 },
+    { glow: true, x: 32, y: 27.2, s: 0.9, color: 0xff8a3a, alpha: 0.26 }
   ]
 };
 

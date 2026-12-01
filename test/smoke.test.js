@@ -2372,9 +2372,13 @@ async function newCharacter(acc, name, gender) {
           const count = (w, code) => w.grid.reduce((n, t) => n + (t === code ? 1 : 0), 0);
 
           assert.ok(R9.swamp.world.ponds.length >= 5, '늪지 웅덩이 여러 개');
-          assert.ok(count(worlds.swamp, world9.TILE.WATER) > 100, '늪지 물 타일');
-          assert.strictEqual(R9.swamp.world.props.length, 10, '늪지 유적 장식 10개');
-          assert.ok(R9.swamp.world.ground && R9.swamp.world.ground.patWeight < 0.6, '늪지 바닥 색조');
+          assert.ok(count(worlds.swamp, world9.TILE.WATER) > 90, '늪지 물 타일');
+          assert.ok(R9.swamp.world.props.length >= 14, '늪지 화석·고목 장식');
+          assert.ok(R9.swamp.world.ground && /^hd_swamp_mud/.test(R9.swamp.world.ground.grass), '늪지 진흙 결 바닥');
+          assert.ok(R9.swamp.world.ground && R9.swamp.world.ground.water.indexOf('hd_swamp_poison') === 0,
+            '늪지 물은 보라 독 늪지 결');
+          assert.ok((R9.swamp.world.props || []).filter((p) => p.look && p.look.indexOf('hd_swamp_') === 0).length >= 8,
+            '늪지 전용 소품(용 두개골·갈비뼈·고목)');
           assert.ok(R9.swamp.world.veil && R9.swamp.world.veil.alpha > 0.1, '늪지 보랏빛 공기막');
 
           assert.strictEqual(R9.canyon.world.rockKeepsPath, true, '협곡 바위는 길을 덮지 않음');
@@ -2388,13 +2392,21 @@ async function newCharacter(acc, name, gender) {
           assert.ok(worlds.canyon.rocks.length < count(worlds.canyon, world9.TILE.ROCK) / 2,
             '바위 그림은 솎아 냄(' + worlds.canyon.rocks.length + '장)');
 
-          assert.strictEqual(R9.frost_peak.world.ground.grass, 'stone', '설원은 돌 결을 밝게');
-          assert.deepStrictEqual(R9.frost_peak.world.trees.variants, [2, 2, 2, 0], '전나무 숲');
+          assert.strictEqual(R9.frost_peak.world.ground.grass, 'hd_glacier_snow_a_patch', '설원은 눈 결');
+          assert.deepStrictEqual(R9.frost_peak.world.trees.variants, [0, 1, 0, 1], '전나무 숲');
           assert.ok(count(worlds.frost_peak, world9.TILE.WATER) > 40, '얼어붙은 물');
+          assert.ok(R9.frost_peak.world.treeArt.indexOf('glacier_pine_a') >= 0, '눈 덮인 소나무 그림');
+          assert.ok(R9.frost_peak.world.props.filter((p) => p.look && p.look.indexOf('hd_glacier_') === 0).length >= 8,
+            '설원 전용 소품(빙하 절벽·얼음 수정·눈 아치)');
 
           assert.deepStrictEqual(R9.frozen_ruins.world.stones, undefined);
           assert.ok(R9.frozen_ruins.world.plaza && R9.frozen_ruins.world.plaza.r >= 5, '중앙 폐허 광장');
           assert.ok(R9.frozen_ruins.world.props.length >= 12, '아치·기둥·계단·제단 장식');
+          assert.ok(R9.frozen_ruins.world.props.filter((p) => p.look && p.look.indexOf('hd_ruins_') === 0).length >= 12,
+            '얼어붙은 유적 전용 소품(대아치·기둥·기사 석상·왕좌)');
+          assert.ok(/^hd_canyon_dirt/.test(R9.canyon.world.ground.grass), '협곡은 마른 흙바닥 결');
+          assert.ok((R9.canyon.world.props || []).filter((p) => p.look && p.look.indexOf('hd_canyon_') === 0).length >= 6,
+            '협곡 전용 소품(붉은 바위탑·화석)');
           ok('Step 9 지도 생성 — 늪지 웅덩이 · 협곡 바위 벽 · 설원 · 유적',
             '물 ' + count(worlds.swamp, world9.TILE.WATER) + ' · 바위 ' + count(worlds.canyon, world9.TILE.ROCK) +
             ' · 장식 ' + (R9.swamp.world.props.length + R9.canyon.world.props.length +
@@ -4272,7 +4284,14 @@ async function newCharacter(acc, name, gender) {
         '이름 · 대사 · 계속하기 단추');
       assert.ok(html23.includes('계속하기'), '계속하기 단추 글자');
       assert.ok(/#npc-dialog \{[^}]*left: 0;[^}]*right: 0;[^}]*bottom: 0;/.test(html23), '화면 아래를 가로지르는 상자');
-      assert.ok(/#npc-dialog \.nd-card \{[\s\S]{0,400}?#3f3028|radial-gradient\(120% 130%/.test(html23), '어두운 갈색 바탕');
+      /* 2026-12-01 (2) — 대화창은 이제 영무 님 도트 UI 시트의 마호가니 패널(9-slice)입니다. */
+      assert.ok(/#npc-dialog \.nd-card \{[\s\S]{0,600}?ui_panel\.png/.test(html23), '마호가니 패널 9-slice');
+      assert.ok(/#npc-dialog \.nd-card \{[\s\S]{0,800}?ui_panel_wood\.png/.test(html23), '패널 안쪽 나무 결');
+      assert.ok(/#npc-dialog \.nd-name \{[\s\S]{0,1400}?ui_nameplate\.png/.test(html23), '이름표 배지 그림');
+      assert.ok(/#npc-dialog \.nd-text::after \{[\s\S]{0,1000}?ui_arrow\.png/.test(html23), '다음 화살표 커서 그림');
+      assert.ok(/#npc-dialog #nd-close \{[\s\S]{0,1000}?ui_close\.png/.test(html23), 'X 닫기 버튼 그림');
+      assert.ok(/#npc-dialog \.nd-btn \{[\s\S]{0,1400}?ui_btn\.png/.test(html23), '선택지 버튼 그림');
+      assert.ok(/@media \(max-width: 760px\)[\s\S]{0,600}?border-image-width: 26px/.test(html23), '휴대폰은 테두리를 줄임');
       assert.ok(/#npc-dialog \.nd-stand:not\(\.photo\) \{ display: none; \}/.test(html23), '일러스트 없는 NPC는 이름+상자만');
       assert.ok(/#npc-dialog \.nd-stand[\s\S]{0,600}?mask-image/.test(html23), '일러스트 아래 페이드');
       assert.ok(/@media \(max-width: 760px\)[\s\S]{0,400}#npc-dialog \.nd-stand/.test(html23), '모바일 크기 조정');
@@ -4590,10 +4609,25 @@ async function newCharacter(acc, name, gender) {
           assert.ok(RC.demon_citadel.world.props.filter((p) => p.look && p.look.indexOf('hd_demon_') === 0).length >= 30,
             '마왕의 성채 전용 소품');
           assert.ok(RC.forgotten_kingdom.world.walls.length > 0, '잊혀진 왕국 성벽 폐허');
+          assert.ok(/^hd_ruins_floor/.test(RC.forgotten_kingdom.world.ground.grass), '잊혀진 왕국 이끼 낀 석조 바닥');
+          assert.ok(RC.forgotten_kingdom.world.props.filter((p) => p.look && p.look.indexOf('hd_ruins_') === 0).length >= 15,
+            '잊혀진 왕국 전용 소품(왕좌·성벽·기사 석상)');
           assert.ok(RC.dwarf_citadel.world.walls.length > 0 && RC.dwarf_citadel.world.wallGaps.length >= 5,
             '드워프의 성채 성벽 + 성문 다섯');
-          assert.ok(RC.glacier_island.world.ground.wash && RC.glacier_island.world.ground.wash[3] > 0.4,
+          assert.ok(RC.glacier_island.world.ground.wash && RC.glacier_island.world.ground.wash[3] > 0.15,
             '빙하의 섬 눈빛');
+          assert.ok(/^hd_glacier_/.test(RC.glacier_island.world.ground.grass), '빙하의 섬 얼음 바닥');
+          assert.ok(RC.glacier_island.world.props.filter((p) => p.look && p.look.indexOf('hd_glacier_') === 0).length >= 10,
+            '빙하의 섬 전용 소품(거대 얼음 수정·눈 아치·빙하 절벽)');
+          assert.ok(/^hd_lava_floor/.test(RC.lava_mountains.world.ground.grass), '용암의 산맥 현무암 바닥');
+          assert.ok(RC.lava_mountains.world.props.filter((p) => p.look && p.look.indexOf('hd_lava_') === 0).length >= 14,
+            '용암의 산맥 전용 소품(화산·용암 강·불꽃 수정)');
+          assert.ok(RC.volcano_island.world.props.filter((p) => p.look && p.look.indexOf('hd_lava_') === 0).length >= 12,
+            '화산섬 전용 소품(분화구·흑요석 가시)');
+          assert.ok(RC.yailin_port.world.props.filter((p) => p.look && p.look.indexOf('hd_harbor_') === 0).length >= 20,
+            '예일린 항구 전용 소품(범선·부두·기중기·등대·푸른 난간)');
+          assert.ok(RC.lumina_island.world.props.filter((p) => p.look && p.look.indexOf('hd_lumina_') === 0).length >= 5,
+            '루미나 섬 전용 소품(거대 수정·룬 차원문)');
           assert.ok(RC.demon_citadel.world.veil && RC.demon_citadel.world.veil.alpha >= 0.15, '마왕의 성채 검붉은 공기');
           for (const k of ['lava_mountains', 'volcano_island']) {
             const p = RC[k].world.palette;

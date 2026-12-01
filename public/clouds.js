@@ -90,13 +90,13 @@ const MONSTER_CLOUDS = [
 
   /* ── 그림자 늪지 (권장 Lv.4~6) — 진흙·독·안개 ── */
   { id: 'swamp-a', map: 'swamp', name: '진흙 뿔짐승', element: 'earth', look: 'monster_earth2', tint: 0xa8987a,
-    x: 13, y: 13, r: 1.9, rx: 2.3, ry: 1.6, period: 55000, phase: 1.2, variant: 1,
+    x: 12, y: 15.5, r: 1.9, rx: 2.3, ry: 1.6, period: 55000, phase: 1.2, variant: 1,
     hp: 78, damage: [10, 14], exp: 32, tier: 3 },
   { id: 'swamp-b', map: 'swamp', name: '맹독 슬라임', element: 'water', look: 'monster_water', tint: 0x9fd07a,
     x: 27, y: 20, r: 1.85, rx: 2.4, ry: 1.7, period: 49000, phase: 3.6, variant: 2,
     hp: 72, damage: [9, 13], exp: 30, tier: 3 },
   { id: 'swamp-c', map: 'swamp', name: '안개 망령', element: 'wind', look: 'monster_fairy', tint: 0xb8d8c8,
-    x: 18, y: 27, r: 1.8, rx: 2.2, ry: 1.5, period: 61000, phase: 5.4, variant: 0,
+    x: 18.5, y: 26, r: 1.8, rx: 2.2, ry: 1.5, period: 61000, phase: 5.4, variant: 0,
     hp: 68, damage: [11, 15], exp: 31, tier: 3 },
   /* 2026-11-28 — 늪지 두 곳 더 (북쪽 수렁 · 서쪽 썩은 버들) */
   { id: 'swamp-d', map: 'swamp', name: '수렁 악어', element: 'water', look: 'monster_water', tint: 0x8fb060,
@@ -156,7 +156,7 @@ const MONSTER_CLOUDS = [
     hp: 145, damage: [16, 21], exp: 70, tier: 4 },
   /* 2026-11-28 — 유적 두 곳 더 (북쪽 무너진 회랑 · 동쪽 제단 뒤편) */
   { id: 'ruins-d', map: 'frozen_ruins', name: '서리 망령', element: 'wind', look: 'monster_fairy', tint: 0xc8dcf0,
-    x: 17.5, y: 4.5, r: 1.9, rx: 2.2, ry: 1.5, period: 52000, phase: 2.10, variant: 0,
+    x: 18, y: 4.5, r: 1.9, rx: 2.2, ry: 1.5, period: 52000, phase: 2.10, variant: 0,
     hp: 146, damage: [16, 22], exp: 69, tier: 4 },
   { id: 'ruins-e', map: 'frozen_ruins', name: '제단 수호석', element: 'earth', look: 'monster_earth2', tint: 0xaec4d8,
     x: 28.5, y: 12.5, r: 1.95, rx: 2.2, ry: 1.5, period: 59000, phase: 4.40, variant: 1,
