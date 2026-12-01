@@ -3292,8 +3292,8 @@
           if (by - d / 2 < topBar || by + d / 2 > f.vh - pad) fits = false;
         }
         if (fits) break;
-        R = Math.max(46, R - 4);
-        d = Math.max(minD, Math.round(d * 0.94));
+        R = Math.max(44, R - 4);
+        d = Math.max(44, Math.round(d * 0.94));
         cy = Math.max(topBar + R + 4, f.feetY - R + 4);
       }
 
