@@ -1889,7 +1889,8 @@ function buildContinentRegion(spec) {
   if (spec.rockTint != null) world.rockTint = spec.rockTint;
   if (spec.propTint != null) world.propTint = spec.propTint;
   if (spec.plaza) world.plaza = spec.plaza;
-  for (const k of ['ponds', 'streams', 'bridges', 'rocks', 'buildings', 'walls', 'wallGaps', 'blockers', 'starPaving', 'plots', 'stones']) {
+  for (const k of ['ponds', 'streams', 'bridges', 'rocks', 'buildings', 'walls', 'wallGaps', 'blockers', 'starPaving', 'plots', 'stones',
+    'treeArt', 'treeScale', 'rockArt', 'rockScale', 'rockLook', 'wallTint', 'wallStyle']) {
     if (spec[k]) world[k] = spec[k];
   }
 
@@ -2210,70 +2211,124 @@ const SPEC_SUN_DESERT = {
   w: 42, h: 36, seed: 20261214,
   hub: { x: 21, y: 18 }, hubR: 3.4,
   palette: {
-    grass: [214, 190, 138], grassL: [230, 206, 154], grassD: [196, 172, 122], tuft: [182, 158, 110], flower: [246, 210, 130],
-    path: [206, 178, 124], pathL: [222, 194, 140], pathD: [186, 158, 108],
-    waterM: [58, 146, 158], waterL: [76, 172, 178], waterHi: [146, 216, 208], foam: [206, 238, 226],
-    stoneA: [196, 168, 118], stoneB: [186, 158, 110], stoneD: [168, 140, 96], stoneL: [212, 186, 134],
-    stoneRim: [150, 122, 84], grout: [132, 106, 72],
-    sand: [224, 200, 148], sandD: [202, 176, 126],
-    rock: [178, 140, 96], rockL: [200, 162, 116], rockD: [152, 116, 78],
-    woods: [110, 84, 44], woodsL: [134, 104, 56], woodsD: [86, 64, 34]
+    grass: [228, 206, 162], grassL: [240, 220, 178], grassD: [208, 184, 140], tuft: [190, 166, 124], flower: [242, 216, 142],
+    path: [214, 188, 146], pathL: [228, 204, 162], pathD: [192, 164, 124],
+    waterM: [34, 96, 106], waterL: [46, 118, 126], waterHi: [86, 158, 162], foam: [162, 208, 200],
+    stoneA: [226, 202, 158], stoneB: [214, 190, 146], stoneD: [198, 172, 130], stoneL: [238, 216, 174],
+    stoneRim: [182, 154, 112], grout: [166, 138, 98],
+    sand: [238, 216, 168], sandD: [218, 194, 146],
+    rock: [206, 164, 116], rockL: [224, 184, 136], rockD: [176, 136, 92],
+    woods: [126, 96, 52], woodsL: [150, 118, 66], woodsD: [100, 76, 40]
   },
-  ground: { grass: 'dirt', path: 'dirt', patWeight: 0.5, mul: [1.16, 1.02, 0.74], wash: [232, 200, 140, 0.26] },
-  veil: { color: 0xffcf7a, alpha: 0.12 },
-  treeTint: 0xd8b878, rockTint: 0xe8c898, propTint: 0xf6dca8,
-  mini: { 0: '#c8a868', 1: '#b89860', 2: '#a88a58', 3: '#3f8a92', 4: '#8a6438', 5: '#5c4422', 6: '#a07a4c', 7: '#c0a070' },
+  /* 바닥 — 새 시트의 모래·갈라진 땅·자갈을 그대로 깝니다(이음매 없이 번지게 섞음). */
+  ground: {
+    grass: 'hd_desert_sand_a_patch', grassBright: 'hd_desert_sand_b_patch', path: 'hd_desert_crack_a_patch',
+    stone: 'hd_desert_sand_c_patch', rock: 'hd_desert_pebble_patch', water: 'none',
+    patWeight: 0.92, mul: [0.99, 0.97, 0.93], wash: [238, 214, 170, 0.06]
+  },
+  veil: { color: 0xffcf7a, alpha: 0.1 },
+  /* 숲 테두리는 잎 넓은 나무 대신 야자수 — 오아시스가 사막을 두르고 있습니다. */
+  treeArt: ['desert_palm_big', 'desert_palm_mid', 'desert_palm_small'],
+  treeScale: 0.5,
+  rockArt: ['desert_rock_a', 'desert_rock_b', 'desert_rock_d'],
+  rockScale: 0.42,
+  mini: { 0: '#e2c894', 1: '#d6bc88', 2: '#c9ac78', 3: '#3f8a92', 4: '#b08a52', 5: '#4e7a38', 6: '#b8864a', 7: '#d2b886' },
   ponds: [{ x: 31, y: 8.5, r: 2.8 }, { x: 10, y: 27, r: 2.2 }],
   rocks: [
     { x: 36, y: 15, r: 2.0, v: 1 }, { x: 5, y: 12, r: 1.8, v: 1 },
     { x: 15, y: 31, r: 1.6, v: 1 }, { x: 27, y: 30, r: 1.4 }, { x: 38, y: 27, r: 1.5, v: 1 }
   ],
   buildings: [
-    { x: 11, y: 15, w: 6, h: 4, kind: 'side', art: 'house_red' },
-    { x: 27, y: 21, w: 5, h: 4, kind: 'side', art: 'house_red' }
+    { x: 26, y: 17, w: 3, h: 3, kind: 'side', art: 'desert_house_a', artScale: 1.0 },
+    { x: 29, y: 20, w: 3, h: 3, kind: 'side', art: 'desert_house_c', artScale: 1.0, flip: true },
+    { x: 17, y: 20, w: 3, h: 3, kind: 'side', art: 'desert_house_e', artScale: 1.0 }
   ],
   starPaving: [{ x: 21, y: 18, r: 4.0 }],
   gates: [
-    { to: 'yailin_port', side: 'N', at: 13 },
-    { to: 'magic_plains', side: 'E', at: 12 },
-    { to: 'forgotten_kingdom', side: 'E', at: 27 }
+    { to: 'yailin_port', side: 'N', at: 13, noPosts: true },
+    { to: 'magic_plains', side: 'E', at: 12, noPosts: true },
+    { to: 'forgotten_kingdom', side: 'E', at: 27, noPosts: true }
   ],
   trees: {
-    variants: [1, 2, 0],
+    variants: [0, 1, 2],
     clusters: [
-      [4, 5], [10, 4], [17, 5], [24, 4], [31, 4], [38, 6], [39, 13], [38, 22],
-      [36, 31], [29, 33], [21, 33], [13, 33], [6, 30], [4, 22], [5, 17],
-      [16, 10], [25, 12], [17, 25], [25, 26], [8, 20]
+      [30, 6], [33, 10], [28, 9], [8, 25], [12, 26],
+      [17, 5], [25, 4], [37, 6], [39, 18], [36, 30], [24, 33], [8, 33], [4, 20]
     ],
-    clear: [[21, 18, 6.0], [13, 8, 2.8], [40, 12, 2.8], [40, 27, 2.8], [31, 8.5, 4.0], [10, 27, 3.4],
-      [14, 17, 4.4], [29, 23, 4.0], [34, 15, 3.4], [5, 12, 3.0], [15, 31, 2.8], [27, 30, 2.6]]
+    clear: [
+      [21, 18, 6.0], [13, 8, 2.8], [40, 12, 2.8], [40, 27, 2.8], [31, 8.5, 4.6], [10, 27, 4.2],
+      [14, 16, 4.6], [29, 19, 4.6], [18, 21, 4.0], [34, 15, 3.4], [5, 12, 3.0], [15, 31, 2.8], [27, 30, 2.6],
+      [38, 27, 2.8], [36, 15, 3.0]
+    ]
   },
   props: [
-    /* 신전 — 모래에 반쯤 잠긴 기둥과 아치, 무너진 담 */
-    { look: 'ruin_arch', x: 14, y: 16.4, s: 1.1 },
-    { look: 'ruin_column', x: 11.4, y: 18.4, s: 1.0 },
-    { look: 'ruin_column', x: 16.8, y: 18.4, s: 1.0, flip: true },
-    { look: 'ruin_wall_long', x: 10.6, y: 15.6, s: 0.72 },
-    { look: 'ruin_wall_block', x: 18.0, y: 17.0, s: 0.8, flip: true },
-    { look: 'v-statue', x: 29.6, y: 23.4, s: 1.0 },
-    { look: 'v-statue', x: 25.6, y: 25.0, s: 0.95, flip: true },
-    { look: 'ruin_block', x: 27.4, y: 20.4, s: 0.75 },
-    { look: 'ruin_stairs', x: 23.4, y: 22.4, s: 0.8, flip: true },
-    { look: 'v-magic-gold', x: 21, y: 18, s: 1.25, flat: true },
-    { glow: true, x: 21, y: 18, s: 1.2, color: 0xffc46a, alpha: 0.3 },
-    /* 오아시스 두 곳 */
-    { look: 'hd_bush_flower', x: 33.4, y: 9.0, s: 0.9 },
-    { look: 'hd_bush_flower', x: 29.0, y: 9.6, s: 0.85, flip: true },
-    { look: 'tree_fruit', x: 30.0, y: 6.6, s: 0.95 },
-    { look: 'hd_bush_flower', x: 11.4, y: 28.0, s: 0.85 },
-    { look: 'hd_bush_flower', x: 8.6, y: 26.0, s: 0.8, flip: true },
-    { look: 'hd_flowers', x: 24.6, y: 16.4, s: 0.75, flat: true },
-    { look: 'hd_flowers', x: 17.4, y: 20.6, s: 0.75, flat: true },
-    { look: 'hd_signpost', x: 18.6, y: 21.6, s: 1.1 },
-    { look: 'hd_lantern_a', x: 23.4, y: 15.6, s: 1.0, post: 28 },
-    { look: 'hd_rocks', x: 36, y: 15, s: 0.8 },
-    { look: 'hd_rocks', x: 5, y: 12, s: 0.75 },
-    { look: 'hd_rocks', x: 15, y: 31, s: 0.7 }
+    /* ── 중앙 광장 — 태양의 오벨리스크와 사암 문주 ── */
+    { look: 'hd_desert_obelisk', x: 21, y: 15.4, h: 186 },
+    { look: 'hd_desert_arch_c', x: 18.3, y: 16.7, w: 128 },
+    { look: 'hd_desert_arch_c', x: 23.7, y: 16.7, w: 128, flip: true },
+    { look: 'v-magic-gold', x: 21, y: 18, s: 1.2, flat: true },
+    { glow: true, x: 21, y: 17.2, s: 1.15, color: 0xffc46a, alpha: 0.26 },
+    { look: 'hd_desert_wellpost', x: 19.1, y: 18.6, h: 84 },
+    { look: 'hd_flowers', x: 24.4, y: 16.2, s: 0.7, flat: true },
+
+    /* ── 오아시스 상인의 교역소 (천막 두 채 + 짐) ── */
+    { look: 'hd_desert_tent', x: 22.9, y: 13.9, w: 196 },
+    { look: 'hd_desert_tent_small', x: 25.9, y: 13.4, w: 128 },
+    { look: 'hd_desert_house_b', x: 19.0, y: 13.6, w: 148 },
+    { look: 'hd_desert_cactus_small', x: 26.5, y: 15.2, h: 52 },
+    { look: 'hd_desert_arch_e', x: 17.2, y: 15.4, w: 126 },
+
+    /* ── 모래에 반쯤 잠긴 태양 신전 ── */
+    { look: 'hd_desert_colonnade', x: 12.2, y: 15.6, w: 224 },
+    { look: 'hd_desert_arch_a', x: 15.8, y: 17.2, w: 232 },
+    { look: 'hd_desert_arch_b', x: 10.6, y: 18.4, w: 150, flip: true },
+    { look: 'hd_desert_arch_d', x: 17.6, y: 19.2, w: 138 },
+    { look: 'hd_desert_rock_c', x: 9.6, y: 16.6, w: 62 },
+    { look: 'hd_desert_rock_e', x: 14.2, y: 19.4, w: 66 },
+    { look: 'hd_desert_rock_b', x: 18.4, y: 17.4, w: 84 },
+    { look: 'hd_desert_rock_c', x: 12.4, y: 20.0, w: 58, flip: true },
+    { glow: true, x: 14, y: 16.4, s: 1.0, color: 0xffc46a, alpha: 0.22 },
+    { look: 'hd_flowers', x: 16.4, y: 20.4, s: 0.7, flat: true },
+
+    /* ── 오아시스 ① (북동) ── */
+    { look: 'hd_desert_palm_pair', x: 32.8, y: 6.4, h: 150 },
+    { look: 'hd_desert_palm_big', x: 29.2, y: 6.8, h: 152 },
+    { look: 'hd_desert_palm_mid', x: 33.8, y: 9.6, h: 118 },
+    { look: 'hd_desert_cactus_pair', x: 34.4, y: 5.2, h: 84 },
+    { look: 'hd_desert_cactus_small', x: 28.8, y: 10.6, h: 52 },
+    { look: 'hd_desert_rock_f', x: 28.2, y: 11.7, w: 94 },
+
+    /* ── 오아시스 ② (남서) ── */
+    { look: 'hd_desert_palm_big', x: 8.4, y: 25.2, h: 148 },
+    { look: 'hd_desert_palm_small', x: 11.9, y: 25.6, h: 112 },
+    { look: 'hd_desert_cactus_tall', x: 13.0, y: 27.6, h: 96 },
+    { look: 'hd_desert_rock_b', x: 7.4, y: 28.8, w: 86 },
+
+    /* ── 사암 절벽 (바위 지대) ── */
+    { look: 'hd_desert_cliff_a', x: 34.9, y: 17.5, w: 176 },
+    { look: 'hd_desert_cliff_c', x: 37.6, y: 16.9, w: 168, flip: true },
+    { look: 'hd_desert_cliff_b', x: 5.2, y: 13.8, w: 178 },
+    { look: 'hd_desert_cliff_c', x: 15.4, y: 32.6, w: 168 },
+    { look: 'hd_desert_cliff_a', x: 27.2, y: 31.4, w: 160, flip: true },
+    { look: 'hd_desert_cliff_b', x: 38.4, y: 28.6, w: 162, flip: true },
+
+    /* ── 길목의 선인장·바위 (넓은 모래를 채우는 작은 것들) ── */
+    { look: 'hd_desert_cactus_wide', x: 24.8, y: 22.6, h: 96 },
+    { look: 'hd_desert_cactus_group', x: 12.6, y: 22.4, h: 92 },
+    { look: 'hd_desert_cactus_tall', x: 31.4, y: 24.4, h: 92 },
+    { look: 'hd_desert_cactus_pair', x: 19.4, y: 27.6, h: 78 },
+    { look: 'hd_desert_rock_a', x: 23.4, y: 28.6, w: 92, flip: true },
+    { look: 'hd_desert_rock_d', x: 33.4, y: 13.4, w: 96 },
+    { look: 'hd_desert_rock_a', x: 7.2, y: 19.4, w: 90 },
+    { look: 'hd_desert_rock_e', x: 29.4, y: 28.4, w: 64, flip: true },
+    { look: 'hd_desert_rock_f', x: 3.2, y: 24.6, w: 92 },
+
+    /* ── 성문 앞 아치 (포탈 자리) ── */
+    { look: 'hd_desert_arch_b', x: 13, y: 5.2, w: 168 },
+    { look: 'hd_desert_arch_c', x: 39.2, y: 12, w: 140, flip: true },
+    { look: 'hd_desert_arch_c', x: 39.2, y: 27, w: 140 },
+    { look: 'hd_desert_cactus_small', x: 15.2, y: 6.4, h: 50 },
+    { look: 'hd_desert_cactus_small', x: 10.8, y: 6.6, h: 46, flip: true }
   ]
 };
 
@@ -2501,56 +2556,103 @@ const SPEC_DEMON_CITADEL = {
   wallRing: { cx: 22, cy: 19, rx: 15.5, ry: 13.0, n: 110, w: 1.6 },
   straightLanes: true,
   palette: {
-    grass: [78, 56, 62], grassL: [92, 66, 72], grassD: [62, 44, 50], tuft: [58, 40, 46], flower: [176, 96, 110],
-    path: [88, 68, 70], pathL: [102, 80, 82], pathD: [72, 54, 58],
-    waterM: [120, 28, 18], waterL: [192, 62, 26], waterHi: [255, 164, 58], foam: [255, 200, 108],
-    stoneA: [78, 64, 70], stoneB: [70, 56, 62], stoneD: [58, 46, 52], stoneL: [92, 76, 82],
-    stoneRim: [44, 34, 40], grout: [36, 28, 34],
-    sand: [92, 72, 62], sandD: [78, 60, 52],
-    rock: [72, 56, 64], rockL: [92, 72, 80], rockD: [52, 40, 48],
-    woods: [30, 20, 28], woodsL: [44, 30, 40], woodsD: [20, 12, 20]
+    grass: [64, 52, 62], grassL: [80, 64, 74], grassD: [50, 40, 50], tuft: [46, 36, 46], flower: [176, 96, 110],
+    path: [82, 70, 82], pathL: [98, 84, 96], pathD: [64, 54, 66],
+    waterM: [104, 26, 16], waterL: [176, 54, 22], waterHi: [255, 140, 48], foam: [255, 152, 62],
+    stoneA: [74, 70, 84], stoneB: [66, 62, 76], stoneD: [54, 50, 64], stoneL: [92, 86, 102],
+    stoneRim: [42, 38, 50], grout: [32, 28, 40],
+    sand: [88, 74, 66], sandD: [74, 62, 56],
+    rock: [64, 56, 70], rockL: [84, 74, 90], rockD: [46, 40, 54],
+    woods: [26, 18, 26], woodsL: [38, 28, 38], woodsD: [16, 10, 16]
   },
-  ground: { grass: 'grassD', path: 'stone', patWeight: 0.42, mul: [0.8, 0.66, 0.72], wash: [86, 30, 44, 0.34] },
-  veil: { color: 0x5a1030, alpha: 0.3 },
-  treeTint: 0x33283a, rockTint: 0x7a5c6c, propTint: 0x8e5f70,
-  mini: { 0: '#4e3238', 1: '#5c4448', 2: '#4a3a44', 3: '#8c3624', 4: '#3a2a34', 5: '#20161c', 6: '#4a3a44', 7: '#6a4a52' },
-  ponds: [{ x: 8, y: 8, r: 2.4 }, { x: 36, y: 31, r: 2.2 }],
+  /* 바닥 — 새 시트의 흑요석 바닥 네 가지를 그대로 깝니다. */
+  ground: {
+    grass: 'hd_demon_floor_c_patch', grassBright: 'hd_demon_floor_d_patch', path: 'hd_demon_floor_b_patch',
+    stone: 'hd_demon_floor_a_patch', rock: 'hd_demon_floor_d_patch', water: 'hd_demon_floor_d_patch',
+    patWeight: 0.92, mul: [1.06, 0.98, 1.08], wash: [56, 20, 44, 0.12]
+  },
+  veil: { color: 0x5a1030, alpha: 0.28 },
+  /* 성벽을 흑요석 돌빛으로 그립니다(베이지 돌 성벽이 뜨지 않게). */
+  wallStyle: 'obsidian',
+  /* 성채 뜰에는 나무가 없습니다 — 흑요석 바닥과 수정·화로가 테두리를 이룹니다. */
+  rockArt: ['demon_rubble', 'demon_rubble_b', 'demon_crystal_red_a'],
+  rockScale: 0.44,
+  mini: { 0: '#3e3440', 1: '#4a3e4c', 2: '#3a3038', 3: '#8c3624', 4: '#2c2432', 5: '#1a121a', 6: '#4a3a44', 7: '#5c4a58' },
   ponds: [{ x: 8, y: 8, r: 2.4 }, { x: 36, y: 31, r: 2.2 }, { x: 10, y: 29, r: 2.3 }, { x: 11.4, y: 28.2, r: 1.4 }, { x: 33, y: 29, r: 1.9 }],
   rocks: [{ x: 38, y: 10, r: 1.6, v: 1 }, { x: 6, y: 32, r: 1.5, v: 1 }],
+  blockers: [{ x: 20, y: 9, w: 5, h: 3 }],
   gates: [
-    { to: 'dwarf_citadel', side: 'W', at: 16 },
-    { to: 'lava_mountains', side: 'S', at: 14 }
+    { to: 'dwarf_citadel', side: 'W', at: 16, noPosts: true },
+    { to: 'lava_mountains', side: 'S', at: 14, noPosts: true }
   ],
   trees: {
-    variants: [1, 1, 0],
-    clusters: [
-      [4, 5], [10, 4], [17, 4], [24, 5], [31, 4], [38, 6], [41, 14], [41, 26],
-      [38, 33], [30, 35], [22, 34], [14, 35], [6, 34], [4, 22],
-      [12, 14], [31, 15], [13, 24], [30, 25]
-    ],
-    clear: [[22, 19, 7.6], [8, 16, 2.8], [14, 30, 2.8], [8, 8, 3.2], [36, 31, 3.2], [38, 10, 2.6], [6, 32, 2.6]]
+    border: false,
+    variants: [0, 1, 2],
+    clusters: [],
+    clear: [[22, 19, 9.0], [8, 16, 3.0], [14, 30, 3.0], [8, 8, 3.2], [36, 31, 3.2]]
   },
   props: [
-    /* 검붉은 첨탑들 */
-    { look: 'v-spire', x: 14, y: 12.4, s: 1.5, tint: 0x6a3040 },
-    { look: 'v-spire', x: 30, y: 12.4, s: 1.5, flip: true, tint: 0x6a3040 },
-    { look: 'v-spire', x: 13.0, y: 22.6, s: 1.3, flip: true, tint: 0x6a3040 },
-    { look: 'v-spire', x: 31.0, y: 22.6, s: 1.3, tint: 0x6a3040 },
-    { look: 'v-spire', x: 22.0, y: 11.0, s: 1.7, tint: 0x7a3448 },
-    { look: 'hd_stone_pillar', x: 18.0, y: 15.4, s: 1.2 },
-    { look: 'hd_stone_pillar', x: 26.0, y: 15.4, s: 1.2, flip: true },
-    { look: 'v-banner', x: 17.4, y: 20.4, s: 1.2 },
-    { look: 'v-banner', x: 26.6, y: 20.4, s: 1.2, flip: true },
-    { look: 'v-brazier', x: 18.6, y: 18.0, s: 1.2 },
-    { look: 'v-brazier', x: 25.4, y: 18.0, s: 1.2 },
-    { look: 'hd_brazier', x: 22.0, y: 22.6, s: 1.15 },
-    { glow: true, x: 18.6, y: 17.4, s: 1.0, color: 0xff5a3a, alpha: 0.36 },
-    { glow: true, x: 25.4, y: 17.4, s: 1.0, color: 0xff5a3a, alpha: 0.34 },
-    { glow: true, x: 22.0, y: 22.0, s: 0.9, color: 0xff7a4a, alpha: 0.3 },
-    { glow: true, x: 22.0, y: 11.6, s: 1.1, color: 0xc04aff, alpha: 0.26 },
-    { look: 'v-gatehouse', x: 6.4, y: 15.4, s: 1.1 },
-    { look: 'hd_rocks', x: 38, y: 10, s: 0.75 },
-    { look: 'hd_rocks', x: 6, y: 32, s: 0.7 }
+    /* ── 고딕 마왕성 — 뜰 북쪽에 우뚝 선 성. 그림이 커서 소품으로 세우고 발치를 막습니다 ── */
+    { look: 'hd_demon_castle', x: 20.5, y: 11.0, w: 280, z: -3 },
+    { glow: true, x: 24.0, y: 10.6, s: 2.4, color: 0x8a2aff, alpha: 0.16 },
+
+    /* ── 계단 위 마왕의 왕좌 (성 앞) ── */
+    { look: 'hd_demon_plate_e', x: 23.0, y: 15.7, w: 214, flat: true },
+    { look: 'hd_demon_plate_e', x: 27.2, y: 13.7, w: 214, flat: true, flip: true },
+    { look: 'hd_demon_plate_a', x: 25.0, y: 15.0, w: 200, flat: true },
+    { look: 'hd_demon_throne_steps', x: 25.0, y: 14.0, h: 250 },
+    { look: 'hd_demon_gargoyle_d', x: 23.7, y: 15.3, h: 136 },
+    { look: 'hd_demon_gargoyle_c', x: 26.3, y: 12.7, h: 130, flip: true },
+    { look: 'hd_demon_banner_a', x: 22.0, y: 14.5, h: 196 },
+    { look: 'hd_demon_banner_b', x: 25.5, y: 11.0, h: 178, flip: true },
+    { glow: true, x: 25.0, y: 13.0, s: 1.2, color: 0xc04aff, alpha: 0.22 },
+    { look: 'hd_demon_brazier', x: 24.5, y: 18.5, h: 74 },
+    { look: 'hd_demon_brazier', x: 29.5, y: 13.5, h: 74 },
+    { glow: true, x: 24.5, y: 17.7, s: 0.95, color: 0xff5a3a, alpha: 0.3 },
+    { glow: true, x: 29.5, y: 12.7, s: 0.95, color: 0xff5a3a, alpha: 0.3 },
+
+    /* ── 보라 저주 수정 ── */
+    { look: 'hd_demon_crystal_purple_a', x: 20.0, y: 13.0, h: 120 },
+    { look: 'hd_demon_crystal_purple_d', x: 30.0, y: 10.6, h: 110 },
+    { look: 'hd_demon_crystal_purple_b', x: 17.6, y: 16.4, h: 118 },
+    { look: 'hd_demon_crystal_purple_c', x: 31.0, y: 17.4, h: 80 },
+    { glow: true, x: 20.0, y: 12.2, s: 1.0, color: 0xa04aff, alpha: 0.2 },
+    { glow: true, x: 30.0, y: 9.8, s: 1.0, color: 0xa04aff, alpha: 0.2 },
+
+    /* ── 서쪽 성문 (드워프의 성채로) ── */
+    { look: 'hd_demon_gate_lava', x: 2.9, y: 16.0, h: 196 },
+    { look: 'hd_demon_wall_long', x: 5.4, y: 14.0, h: 188 },
+    { look: 'hd_demon_wall_long', x: 5.4, y: 18.0, h: 188, flip: true },
+    { look: 'hd_demon_gargoyle_e', x: 3.0, y: 19.2, h: 104 },
+    { look: 'hd_demon_brazier_b', x: 6.8, y: 16.0, h: 58 },
+    { glow: true, x: 6.8, y: 15.4, s: 0.8, color: 0xff7a4a, alpha: 0.3 },
+
+    /* ── 남쪽 성문 (용암의 산맥으로) — 성벽 대문 ── */
+    { look: 'hd_demon_wall_gate', x: 14, y: 32.8, w: 226 },
+    { look: 'hd_demon_gargoyle_b', x: 10.6, y: 31.8, h: 126 },
+    { look: 'hd_demon_gargoyle_a', x: 17.6, y: 31.8, h: 126, flip: true },
+    { look: 'hd_demon_banner_b', x: 11.6, y: 34.2, h: 168 },
+    { look: 'hd_demon_banner_a', x: 16.4, y: 34.2, h: 176, flip: true },
+
+    /* ── 용암 웅덩이 빛 · 붉은 수정 ── */
+    { glow: true, x: 8, y: 8, s: 2.2, color: 0xff5a20, alpha: 0.3 },
+    { glow: true, x: 10, y: 29, s: 2.2, color: 0xff5a20, alpha: 0.32 },
+    { glow: true, x: 36, y: 31, s: 2.0, color: 0xff5a20, alpha: 0.28 },
+    { glow: true, x: 33, y: 29, s: 1.7, color: 0xff5a20, alpha: 0.26 },
+    { look: 'hd_demon_crystal_red_a', x: 12.6, y: 26.8, h: 92 },
+    { look: 'hd_demon_crystal_red_b', x: 34.6, y: 28.0, h: 106 },
+    { look: 'hd_demon_crystal_red_c', x: 6.8, y: 10.6, h: 98 },
+    { glow: true, x: 12.6, y: 26.2, s: 0.9, color: 0xff3a2a, alpha: 0.26 },
+    { glow: true, x: 34.6, y: 27.4, s: 0.9, color: 0xff3a2a, alpha: 0.24 },
+
+    /* ── 성채 뜰의 잔해와 부서진 기둥 ── */
+    { look: 'hd_demon_rubble', x: 11.6, y: 23.8, w: 96 },
+    { look: 'hd_demon_rubble_b', x: 31.8, y: 22.4, w: 96 },
+    { look: 'hd_demon_wall_steps', x: 16.6, y: 26.0, h: 150 },
+    { look: 'hd_demon_rubble', x: 27.6, y: 27.6, w: 84, flip: true },
+    { look: 'hd_demon_brazier_b', x: 22.0, y: 24.4, h: 56 },
+    { glow: true, x: 22.0, y: 23.8, s: 0.8, color: 0xff7a4a, alpha: 0.26 },
+    { look: 'hd_demon_brazier_b', x: 30.6, y: 18.6, h: 54 }
   ]
 };
 

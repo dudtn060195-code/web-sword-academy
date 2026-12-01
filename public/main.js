@@ -4016,7 +4016,7 @@
         this.addGroundShadow(c.x, c.y + 1, 60 * t.s, { h: 0.5, alpha: 0.46, depth: c.y + 1, dx: 0.26, dy: 0.45 });
         const tree = this.add.image(c.x, c.y + 4, this.treeKeys[t.v])
           .setOrigin(0.5, 1)
-          .setScale(t.s * 0.8)
+          .setScale(t.s * ((this.region.world && this.region.world.treeScale) || 0.8))
           .setDepth(c.y + 4);
         if (treeTint != null) tree.setTint(treeTint);
         tree.__edTree = { v: t.v, x: t.x, y: t.y, s: t.s };
@@ -4033,10 +4033,12 @@
           const jx = ((r.x * 37 + r.y * 61) % 11) - 5;
           const jy = ((r.x * 53 + r.y * 17) % 7) - 3;
           this.addGroundShadow(c.x + jx, c.y + 1, 60 * r.s, { h: 0.5, alpha: 0.44, depth: c.y + 1, dx: 0.24, dy: 0.42 });
-          const rk = rockLook === 'mossy' ? this.rockKeys[1] : this.rockKeys[r.v];
+          const rk = rockLook === 'mossy' ? this.rockKeys[1] : this.rockKeys[r.v % this.rockKeys.length];
+          // 2026-12-01 — 지역이 고른 바위 그림(world.rockArt)은 원본이 커서 축소 배율을 따로 받습니다.
+          const rockScale = (this.region.world && this.region.world.rockScale) || 0.74;
           const img = this.add.image(c.x + jx, c.y + 3 + jy, rk)
             .setOrigin(0.5, 1)
-            .setScale(0.74 * r.s)
+            .setScale(rockScale * r.s)
             .setDepth(c.y + 3);
           if (rockTint != null) {
             // Step 9 — 바위마다 밝기를 조금씩 달리해 넓은 바위 지대가 반복돼 보이지 않게
@@ -4057,6 +4059,8 @@
     buildWalls(tint) {
       const pieces = this.world.wallPieces || [];
       if (!pieces.length) return;
+      // 2026-12-01 — 지역이 성벽 색을 따로 정할 수 있습니다(마왕의 성채는 흑요석 빛).
+      if (this.region.world && this.region.world.wallTint != null) tint = this.region.world.wallTint;
       const key = makeWallTexture(this);
       this.wallSprites = [];
       for (const p of pieces) {

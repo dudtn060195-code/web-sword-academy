@@ -4581,7 +4581,14 @@ async function newCharacter(acc, name, gender) {
           assert.ok(RC.yailin_port.world.buildings.length >= 5, '예일린 항구는 건물이 있는 항구 도시');
           assert.ok((RC.yailin_port.world.bridges || []).length > 0, '예일린 항구 부두');
           assert.ok(RC.magic_plains.world.plots.length >= 2, '마법의 평원 밀밭');
-          assert.ok(RC.sun_desert.world.ground.grass === 'dirt', '태양의 사막 모래바닥');
+          assert.ok(/^hd_desert_sand/.test(RC.sun_desert.world.ground.grass), '태양의 사막 모래바닥');
+          assert.ok(RC.sun_desert.world.ground.path.indexOf('hd_desert_crack') === 0, '태양의 사막 갈라진 길바닥');
+          assert.ok(RC.sun_desert.world.props.filter((p) => p.look && p.look.indexOf('hd_desert_') === 0).length >= 30,
+            '태양의 사막 전용 소품');
+          assert.ok(RC.sun_desert.world.treeArt && RC.sun_desert.world.treeArt.length === 3, '태양의 사막 야자수 숲');
+          assert.ok(/^hd_demon_floor/.test(RC.demon_citadel.world.ground.grass), '마왕의 성채 흑요석 바닥');
+          assert.ok(RC.demon_citadel.world.props.filter((p) => p.look && p.look.indexOf('hd_demon_') === 0).length >= 30,
+            '마왕의 성채 전용 소품');
           assert.ok(RC.forgotten_kingdom.world.walls.length > 0, '잊혀진 왕국 성벽 폐허');
           assert.ok(RC.dwarf_citadel.world.walls.length > 0 && RC.dwarf_citadel.world.wallGaps.length >= 5,
             '드워프의 성채 성벽 + 성문 다섯');

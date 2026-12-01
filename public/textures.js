@@ -242,7 +242,19 @@ function bakeGround(scene, world) {
    *   ground.wash [r,g,b,a]              : 그 색으로 덮는 안개(늪기운·서리)
    * 늪지는 어두운 잔디 결, 서리 봉우리는 돌 결을 밝게 써서 눈밭처럼 보입니다. */
   const G = (world.cfg && world.cfg.ground) || {};
-  const patOf = (name, fallback) => (name && PAT[name]) ? PAT[name] : fallback;
+  /* 2026-12-01 — 바닥 결 이름은 HD_SET의 아무 그림이나 될 수 있습니다
+   * (사막은 모래·사구·갈라진 바닥, 마왕성은 흑요석 바닥). */
+  const PAT_EXTRA = {};
+  const patByName = (name) => {
+    if (!name) return null;
+    if (PAT[name]) return PAT[name];
+    if (String(name).indexOf('hd_') === 0) {
+      if (!(name in PAT_EXTRA)) PAT_EXTRA[name] = sheetPixels(scene, name);
+      return PAT_EXTRA[name];
+    }
+    return null;
+  };
+  const patOf = (name, fallback) => patByName(name) || fallback;
   const PAT_G = {
     grass: patOf(G.grass, PAT.grass),
     grassB: patOf(G.grassBright, PAT.grassB || PAT.grass),
@@ -252,6 +264,9 @@ function bakeGround(scene, world) {
     rock: patOf(G.rock, PAT.dirt)
   };
   const GMUL = Array.isArray(G.mul) && G.mul.length === 3 ? G.mul : null;
+  /* 2026-12-01 — ground.water: 'none' 이면 물결 패치를 섞지 않고 지역 색만 씁니다.
+   * (마왕의 성채 용암은 파란 물결 패치를 섞으면 회청색으로 뜹니다) */
+  const WATER_NO_PAT = G.water === 'none';
   const GWASH = Array.isArray(G.wash) && G.wash.length === 4 ? G.wash : null;
   // Step 9 — 시트 결의 비중 (지역 색을 더 강하게 낼 때 낮춥니다. 기본 0.86)
   const GSHEET = Number.isFinite(G.patWeight) ? Math.max(0, Math.min(1, G.patWeight)) : 0.62;
@@ -469,7 +484,7 @@ function bakeGround(scene, world) {
         // Step 10 — 돌바닥은 시트 결 비중을 낮춰 이끼 잡티 없이 고르게 (무늬가 또렷이 읽히게)
         // Step 12 — 물도 조금 낮춰 마을 팔레트의 푸른빛이 살게 합니다
         const sheetW = groundKind === TILE.STONE ? GSHEET * 0.45
-          : (groundKind === TILE.WATER ? GSHEET * 0.72 : GSHEET);
+          : (groundKind === TILE.WATER ? (WATER_NO_PAT ? 0 : GSHEET * 0.72) : GSHEET);
         // 시트 결(GSHEET) + 지금까지 계산한 명암·경계(나머지)를 섞어 이음매를 지웁니다.
         col = [
           Math.round(col2[0] * sheetW + col[0] * (1 - sheetW)),
@@ -715,6 +730,14 @@ function bakeIndoorGround(scene, world) {
 /* ─────────────────────── 나무 ─────────────────────── */
 
 function makeTreeTextures(scene) {
+  /* 2026-12-01 — 지역이 직접 고른 나무 그림(world.treeArt).
+   * 태양의 사막은 잎이 넓은 나무 대신 야자수 세 그루를 숲 테두리에 세웁니다. */
+  const art = (scene && scene.region && scene.region.world) ? scene.region.world.treeArt : null;
+  if (Array.isArray(art) && art.length && typeof hdKey === 'function') {
+    const keys = art.map((n) => hdKey(scene, n)).filter(Boolean);
+    if (keys.length >= 3) return keys.slice(0, 3);
+    if (keys.length) return [keys[0], keys[keys.length - 1], keys[0]];
+  }
   // Step 12 — 고품질 지역은 새 시트의 나무 세 그루 (활엽수 · 무성한 나무 · 열매 나무)
   if (hdMode(scene)) {
     const hd = ['tree_broad', 'tree_lush', 'tree_fruit'].map((n) => (typeof hdKey === 'function' ? hdKey(scene, n) : null));
@@ -798,6 +821,12 @@ function makeTreeTextures(scene) {
 
 /** 쿼터뷰 바위 3종 — 길을 막는 지형 */
 function makeRockTextures(scene) {
+  /* 2026-12-01 — 지역이 직접 고른 바위 그림(world.rockArt). */
+  const art = (scene && scene.region && scene.region.world) ? scene.region.world.rockArt : null;
+  if (Array.isArray(art) && art.length && typeof hdKey === 'function') {
+    const keys = art.map((n) => hdKey(scene, n)).filter(Boolean);
+    if (keys.length) return keys;
+  }
   // Step 12 — 고품질 지역은 새 시트의 돌무더기
   if (hdMode(scene)) {
     const hd = (typeof hdKey === 'function') ? hdKey(scene, 'rocks') : null;
@@ -2759,8 +2788,30 @@ function villageArt(scene, key, w, h, draw, outline) {
 
 /** 성벽 한 칸 — 성벽 위 길에 총안(merlon)을 세운 돌담.
  * 설계 좌표는 화면 픽셀(타일 폭 64 · 높이 104). */
+/* 성벽 그림의 두 가지 돌빛 — 지역이 world.wallStyle 로 고릅니다.
+ *   stone    : 고품질 시트의 베이지 돌(초보자의 마을·아카데미)
+ *   obsidian : 마왕의 성채의 검은 흑요석 성벽
+ */
+const WALL_STYLES = {
+  stone: {
+    l: '#b3a382', r: '#8f8167', top: '#c8b795', edge: '#4a3f30',
+    jointL: 'rgba(96,80,56,0.34)', jointR: 'rgba(74,60,42,0.38)',
+    seamL: 'rgba(112,94,68,0.26)', seamR: 'rgba(88,72,50,0.30)',
+    railL: '#a8987a', railLt: '#bfae8d', railR: '#8a7d64', railRt: '#a99a7b'
+  },
+  obsidian: {
+    l: '#3d3646', r: '#2b2632', top: '#4e4658', edge: '#100e16',
+    jointL: 'rgba(14,12,20,0.5)', jointR: 'rgba(10,8,14,0.55)',
+    seamL: 'rgba(30,26,40,0.42)', seamR: 'rgba(22,18,30,0.5)',
+    railL: '#463e52', railLt: '#5a5168', railR: '#332d3e', railRt: '#474055'
+  }
+};
+
 function makeWallTexture(scene) {
-  return villageArt(scene, 'v-wall', TW, 104, ({ px, poly }) => {
+  const world = (scene && scene.region && scene.region.world) || {};
+  const styleName = world.wallStyle === 'obsidian' ? 'obsidian' : 'stone';
+  const S = WALL_STYLES[styleName];
+  return villageArt(scene, styleName === 'obsidian' ? 'v-wall-obsidian' : 'v-wall', TW, 104, ({ px, poly }) => {
     const A = TW / 2;        // 32 — 타일 반폭
     const B = 16;            // 16 — 타일 반높이
     const HH = 56;           // 성벽 높이
@@ -2777,29 +2828,29 @@ function makeWallTexture(scene) {
     const Tt = up(Tv, HH);
 
     /* Step 12 — 고품질 시트의 베이지 돌빛에 맞춰 성벽을 다시 칠했습니다.
-     * (예전에는 흰빛이라 새 그림 옆에서 혼자 도드라졌습니다) */
+     * 2026-12-01 — 지역별 돌빛(WALL_STYLES)으로 뺐습니다. */
     // 벽 몸통 (빛 받는 왼면 / 그늘 오른면)
-    poly([Lv, Bv, Bt, Lt], '#b3a382');
-    poly([Bv, Rv, Rt, Bt], '#8f8167');
+    poly([Lv, Bv, Bt, Lt], S.l);
+    poly([Bv, Rv, Rt, Bt], S.r);
     // 성벽 위 길
-    poly([Lt, Tt, Rt, Bt], '#c8b795');
+    poly([Lt, Tt, Rt, Bt], S.top);
     // 바깥쪽 난간 그늘 (먼 쪽 두 변)
-    poly([Lt, Tt, [Tt[0], Tt[1] + 4], [Lt[0], Lt[1] + 4]], 'rgba(90,74,52,0.16)');
+    poly([Lt, Tt, [Tt[0], Tt[1] + 4], [Lt[0], Lt[1] + 4]], 'rgba(60,50,40,0.16)');
 
     // 돌 줄눈 (앞면)
     for (let i = 1; i <= 3; i++) {
       const y = by - B - (HH * i) / 4;
-      px(3 + i * 2, y + 1, A - 6, 2, 'rgba(96,80,56,0.34)');
-      px(A + 3, y + 5, A - 6, 2, 'rgba(74,60,42,0.38)');
+      px(3 + i * 2, y + 1, A - 6, 2, S.jointL);
+      px(A + 3, y + 5, A - 6, 2, S.jointR);
     }
     for (let i = 0; i < 3; i++) {
       const t = 0.18 + i * 0.3;
-      px(3 + (A - 8) * t, by - B - 8, 2, HH * 0.42, 'rgba(112,94,68,0.26)');
-      px(A + 6 + (A - 10) * t, by - B - 12, 2, HH * 0.46, 'rgba(88,72,50,0.30)');
+      px(3 + (A - 8) * t, by - B - 8, 2, HH * 0.42, S.seamL);
+      px(A + 6 + (A - 10) * t, by - B - 12, 2, HH * 0.46, S.seamR);
     }
     // 벽 아래쪽 살짝 그늘 — 위·아래가 한 덩이로 읽히게
-    poly([Lv, Bv, up(Bv, 10), up(Lv, 10)], 'rgba(64,52,36,0.10)');
-    poly([Bv, Rv, up(Rv, 10), up(Bv, 10)], 'rgba(58,46,32,0.16)');
+    poly([Lv, Bv, up(Bv, 10), up(Lv, 10)], 'rgba(40,34,30,0.10)');
+    poly([Bv, Rv, up(Rv, 10), up(Bv, 10)], 'rgba(34,28,26,0.16)');
 
     // 난간(총안·마루) — 먼 쪽 두 변에 낮은 담을 올립니다 (한 칸씩 이어져 어색한 돌기둥이 없게)
     const Cm = [A, by - B - 6];
@@ -2809,16 +2860,16 @@ function makeWallTexture(scene) {
       poly([p, q, up(q, PH), up(p, PH)], face);
       poly([up(p, PH), up(q, PH), up(inw(q, 0.16), PH), up(inw(p, 0.16), PH)], top);
     };
-    rail(Lt, Tt, '#a8987a', '#bfae8d');
-    rail(Tt, Rt, '#8a7d64', '#a99a7b');
+    rail(Lt, Tt, S.railL, S.railLt);
+    rail(Tt, Rt, S.railR, S.railRt);
     // 난간 밑 그늘
-    poly([Lt, Tt, up(Tt, 3), up(Lt, 3)], 'rgba(70,58,40,0.16)');
-    poly([Tt, Rt, up(Rt, 3), up(Tt, 3)], 'rgba(60,48,32,0.22)');
+    poly([Lt, Tt, up(Tt, 3), up(Lt, 3)], 'rgba(40,34,30,0.16)');
+    poly([Tt, Rt, up(Rt, 3), up(Tt, 3)], 'rgba(32,26,24,0.22)');
 
     // 밑동 그늘
-    poly([Lv, Bv, up(Bv, 6), up(Lv, 6)], 'rgba(48,38,24,0.16)');
-    poly([Bv, Rv, up(Rv, 6), up(Bv, 6)], 'rgba(44,34,22,0.24)');
-  }, '#4a3f30');
+    poly([Lv, Bv, up(Bv, 6), up(Lv, 6)], 'rgba(28,24,20,0.16)');
+    poly([Bv, Rv, up(Rv, 6), up(Bv, 6)], 'rgba(24,20,18,0.24)');
+  }, S.edge);
 }
 
 /* ── 개별 건물·소품 그림 ── */
