@@ -4349,6 +4349,24 @@ async function newCharacter(acc, name, gender) {
         }
         // 위층 난간이 계단 어귀에서 끊겨 있어야 계단이 난간에 막히지 않습니다
         assert.ok(/const gaps = \(f\.open \|\| \[\]\)/.test(tex22), '난간 틈(계단이 닿는 자리) 계산');
+        /* 2026-12-01 — 영무 님 "캐릭터가 밟고 있는 발판을 살짝 올려서 계단이랑 층 맞춰줘".
+         * 층계참 그림은 윗면 마름모를 참 칸 사각형에 포개야 합니다 — 그림 위(=마름모 뒤
+         * 꼭대기)가 참 칸의 뒤 꼭대기(Y(smin, e))와 같은 줄에 와야 아래층 오름판 꼭대기·
+         * 위층 오름판 발치와 단차 없이 맞물립니다. 세 계단 모두 같은 식을 씁니다. */
+        assert.ok(/const landArt = \(p\) => \{/.test(tex22), '층계참 굽기 함수(landArt)');
+        assert.ok(tex22.indexOf('LAND_RHW') > 0, '층계참 그림 속 윗면 마름모 폭(LAND_RHW)으로 맞춤');
+        assert.ok(tex22.indexOf('Y(smax, p.e0) - ext * 16') > 0,
+          '층계참 그림 위 = 참 칸 뒤 꼭대기(예전 +34 슬래브 내림 없음)');
+        assert.ok(tex22.indexOf('Y(smax, p.e0) + 34 - hpx') < 0, '예전 34px 내려 앉히던 식은 지움');
+        for (const [i, sp] of w22.stairParts.entries()) {
+          const { M } = sp;
+          const ext = (M.x1 - M.x0) + (M.y1 - M.y0);
+          const yTopArt = (M.x1 + M.y1) * 16 - M.e0 - ext * 16;   // 그림 위(=마름모 뒤 꼭대기) 줄
+          const yQuadTop = (M.x0 + M.y0) * 16 - M.e0;              // 참 칸 뒤 꼭대기 줄
+          assert.ok(Math.abs(yTopArt - yQuadTop) < 0.001,
+            (i + 1) + '번째 층계참 — 그림 윗면이 참 칸 뒤 꼭대기에 정확히 (' +
+            yTopArt.toFixed(2) + ' / ' + yQuadTop.toFixed(2) + ')');
+        }
         ok('본관 계단 — 모듈형 두 오름판 + 층계참 3벌 · 판 겹침 0 · 높이 이어짐 · 위층 난간 틈',
           w22.stairParts.map((x) => x.kLow + '→' + x.kHigh + '층 d' + x.d0 + '~' + x.d1.toFixed(1)
             + ' (발치 s' + x.sFoot.toFixed(1) + ')').join(' · '));

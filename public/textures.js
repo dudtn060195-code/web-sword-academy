@@ -4661,16 +4661,28 @@ function bakeHallScene(scene, world) {
       blit(im, X(dmin), Y(smax, p.e0) + 3 - hpx, wpx, hpx, !!p.flip);
       return true;
     };
+    /* 2026-12-01 — 영무 님 "캐릭터가 밟고 있는 발판을 살짝 올려서 계단이랑 층 맞춰줘".
+     * 층계참 그림(hall2_land_carpet)의 **윗면 마름모**를 참 칸 사각형에 정확히 포갭니다.
+     *   그림 속 윗면 마름모: 꼭대기(그림 x 103.5, y 0), 폭 191px, 높이 95.5px (2:1 아이소)
+     *   칸 사각형의 마름모: 폭 ext*32 · 높이 ext*16
+     * 예전에는 그림 폭을 칸 폭에 맞추고 슬래브 두께 34px 만큼 내려 앉혀서, 참 윗면이
+     * 아래층 오름판 꼭대기·위층 오름판 발치보다 10~15px 낮게(그리고 7% 작게) 그려져
+     * 캐릭터가 밟는 발판만 푹 꺼져 보였습니다. 이제 마름모의 뒤 꼭대기를 참 칸의
+     * 뒤 꼭대기(Y(smax,e) − ext*16)에, 좌우 중심을 칸 중심에 맞춥니다 — 오름판 두 장이
+     * 변으로 맞닿는 자리와 그림 윗면이 같은 높이가 됩니다. */
+    const LAND_RHW = 191;        // 그림 속 윗면 마름모 폭(px)
+    const LAND_TIPX = 103.5;     // … 마름모 꼭대기의 그림 x(px)
     const landArt = (p) => {
       const im = IM.landCarpet || IM.platformC || IM.platform || IM.landMarble;
       if (!im) return false;
       const ext = (p.x1 - p.x0) + (p.y1 - p.y0);
-      const wpx = ext * 32;
-      const hpx = wpx * im.height / im.width;
-      const dmin = p.x0 - p.y1;
       const smax = p.x1 + p.y1;
-      /* 참의 윗면이 참 높이(e0)에 오도록 슬래브 두께만큼 내려 앉힙니다 */
-      blit(im, X(dmin), Y(smax, p.e0) + 34 - hpx, wpx, hpx, false);
+      const dc = (p.x0 + p.x1) / 2 - (p.y0 + p.y1) / 2;   // 참 칸의 좌우 중심(d)
+      /* 카펫 참 그림은 윗면 마름모가 그림 안쪽(x 8~199)에 있어 그 폭으로 줄여야 하고,
+       * 다른 참 그림(대리석·플랫폼)은 그림 폭이 곰 마름모 폭이라고 봅니다. */
+      const k = im === IM.landCarpet ? ext * 32 / LAND_RHW : ext * 32 / im.width;
+      const left = im === IM.landCarpet ? X(dc) - LAND_TIPX * k : X(dc) - (im.width / 2) * k;
+      blit(im, left, Y(smax, p.e0) - ext * 16, im.width * k, im.height * k, false);
       return true;
     };
     /** 위층 어귀의 참 — 발코니 앞자락에서 계단 꼭대기까지 바닥을 이어 줍니다.
